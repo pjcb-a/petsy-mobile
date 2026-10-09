@@ -1,0 +1,122 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useMemo, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { colors, fontFamily, radius, spacing } from "@/styles/global";
+
+import { FilterChip } from "./FilterChip";
+import { FilterSheet } from "./FilterSheet";
+import { sampleSitters } from "./sampleSitters";
+import { SitterCard } from "./SitterCard";
+
+export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
+  const [query, setQuery] = useState("");
+  const [petType, setPetType] = useState<string | null>(null);
+  const [careType, setCareType] = useState<string | null>(initialCare ?? null);
+  const [multiPetOnly, setMultiPetOnly] = useState(false);
+  const [extendedStayOnly, setExtendedStayOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const sitters = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return sampleSitters.filter((sitter) => {
+      const searchable = [sitter.name, sitter.area, sitter.city, sitter.experience, ...sitter.petTypes, ...sitter.careTypes].join(" ").toLowerCase();
+      return (!term || searchable.includes(term))
+        && (!petType || sitter.petTypes.includes(petType))
+        && (!careType || sitter.careTypes.includes(careType))
+        && (!multiPetOnly || sitter.maxPets >= 3)
+        && (!extendedStayOnly || sitter.longStayNights >= 7);
+    });
+  }, [query, petType, careType, multiPetOnly, extendedStayOnly]);
+
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        data={sitters}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={(sitter) => sitter.id}
+        ListEmptyComponent={
+          <View style={styles.emptyCard}>
+            <Ionicons color={colors.primary} name="search-outline" size={28} />
+            <Text style={styles.emptyTitle}>No matches yet</Text>
+            <Text style={styles.emptyText}>Try another area, pet type, or care need.</Text>
+          </View>
+        }
+        ListHeaderComponent={
+          <View>
+            <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
+            <Text style={styles.title}>Care that feels like a good fit.</Text>
+            <Text style={styles.subtitle}>Explore sitters around Metro Manila.</Text>
+
+            <View style={styles.searchBar}>
+              <Ionicons color={colors.textMuted} name="search-outline" size={20} />
+              <TextInput
+                accessibilityLabel="Search sitters by name, area, or care need"
+                autoCapitalize="none"
+                onChangeText={setQuery}
+                placeholder="Name, area, or care need"
+                placeholderTextColor={colors.textMuted}
+                style={styles.searchInput}
+                value={query}
+              />
+              <Pressable accessibilityLabel="Open filters" accessibilityRole="button" onPress={() => setFiltersOpen(true)} style={styles.filterButton}>
+                <Ionicons color={colors.primary} name="options-outline" size={22} />
+              </Pressable>
+            </View>
+
+            <View style={styles.chips}>
+              <FilterChip label="Dogs" selected={petType === "Dogs"} onPress={() => setPetType(petType === "Dogs" ? null : "Dogs")} />
+              <FilterChip label="Cats" selected={petType === "Cats"} onPress={() => setPetType(petType === "Cats" ? null : "Cats")} />
+              <FilterChip label="Overnight" selected={careType === "Overnight care"} onPress={() => setCareType(careType === "Overnight care" ? null : "Overnight care")} />
+              <FilterChip label="3+ pets" selected={multiPetOnly} onPress={() => setMultiPetOnly(!multiPetOnly)} />
+            </View>
+
+            <View style={styles.resultsRow}>
+              <Text style={styles.results}>{sitters.length} {sitters.length === 1 ? "sitter" : "sitters"}</Text>
+              <Text style={styles.resultsHint}>Read profiles before planning care</Text>
+            </View>
+          </View>
+        }
+        renderItem={({ item }) => <SitterCard sitter={item} />}
+      />
+      <AppTabBar active="sitters" />
+      <FilterSheet
+        visible={filtersOpen}
+        petType={petType}
+        careType={careType}
+        multiPetOnly={multiPetOnly}
+        extendedStayOnly={extendedStayOnly}
+        onPetTypeChange={setPetType}
+        onCareTypeChange={setCareType}
+        onMultiPetOnlyChange={setMultiPetOnly}
+        onExtendedStayOnlyChange={setExtendedStayOnly}
+        onClose={() => setFiltersOpen(false)}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xxxl },
+  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1, marginBottom: spacing.sm },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29, lineHeight: 34, letterSpacing: -0.8, maxWidth: 320 },
+  subtitle: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
+  searchBar: { minHeight: 52, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: radius.input, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.md, marginTop: spacing.xxl },
+  searchInput: { flex: 1, minWidth: 0, height: 50, color: colors.text, fontFamily: fontFamily.regular, fontSize: 14, paddingVertical: 0 },
+  filterButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderLeftWidth: 1, borderLeftColor: colors.border },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.md },
+  resultsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm, marginTop: spacing.xxl, marginBottom: spacing.md },
+  results: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 14 },
+  resultsHint: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11, maxWidth: 150, textAlign: "right" },
+  separator: { height: spacing.md },
+  emptyCard: { alignItems: "center", gap: spacing.sm, padding: spacing.xxl, backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border },
+  emptyTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
+  emptyText: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, textAlign: "center" },
+});
