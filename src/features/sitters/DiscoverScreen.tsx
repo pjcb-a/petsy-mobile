@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
 import { FilterSheet } from "./FilterSheet";
@@ -104,7 +104,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   list: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xxxl },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
   eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1, marginBottom: spacing.sm },
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29, lineHeight: 34, letterSpacing: -0.8, maxWidth: 320 },
   subtitle: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },

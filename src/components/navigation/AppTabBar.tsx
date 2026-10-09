@@ -1,55 +1,120 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Link } from "expo-router";
+import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fontFamily, layout, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 type TabName = "home" | "sitters" | "requests";
 
 const tabs = [
-  { name: "home", label: "Home", href: "/home", icon: "home-outline", activeIcon: "home" },
-  { name: "sitters", label: "Find care", href: "/sitters", icon: "search-outline", activeIcon: "search" },
-  { name: "requests", label: "Care plans", href: "/requests", icon: "calendar-outline", activeIcon: "calendar" },
+  {
+    name: "home",
+    label: "Home",
+    href: "/home",
+    icon: "home-outline",
+    activeIcon: "home",
+  },
+  {
+    name: "sitters",
+    label: "Sitters",
+    href: "/sitters",
+    icon: "search-outline",
+    activeIcon: "search",
+  },
+  {
+    name: "requests",
+    label: "Plans",
+    href: "/requests",
+    icon: "calendar-outline",
+    activeIcon: "calendar",
+  },
 ] as const;
 
 export function AppTabBar({ active }: { active: TabName }) {
+  const [hovered, setHovered] = useState<TabName | null>(null);
+
   return (
-    <View accessibilityRole="tablist" style={styles.bar}>
-      {tabs.map((tab) => {
-        const selected = active === tab.name;
-        return (
-          <Link key={tab.name} href={tab.href} replace asChild>
+    <View pointerEvents="box-none" style={styles.positioner}>
+      <View accessibilityRole="tablist" style={styles.bar}>
+        {tabs.map((tab) => {
+          const selected = active === tab.name;
+          return (
             <Pressable
+              key={tab.name}
               accessibilityLabel={tab.label}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+              onPress={() => {
+                if (!selected) router.replace(tab.href);
+              }}
+              onHoverIn={() => setHovered(tab.name)}
+              onHoverOut={() =>
+                setHovered((current) =>
+                  current === tab.name ? null : current,
+                )
+              }
+              style={({ pressed }) => [
+                styles.tab,
+                selected && styles.selected,
+                hovered === tab.name && !selected && styles.hovered,
+                pressed && styles.pressed,
+              ]}
             >
               <Ionicons
                 color={selected ? colors.primary : colors.textMuted}
                 name={selected ? tab.activeIcon : tab.icon}
-                size={layout.iconSize}
+                size={layout.iconSize - 2}
               />
-              <Text style={[styles.label, selected && styles.activeLabel]}>{tab.label}</Text>
+              <Text style={[styles.label, selected && styles.activeLabel]}>
+                {tab.label}
+              </Text>
             </Pressable>
-          </Link>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: "row",
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-    paddingHorizontal: spacing.sm,
+  positioner: {
+    position: "absolute",
+    left: spacing.xl,
+    right: spacing.xl,
+    bottom: spacing.md,
+    alignItems: "center",
   },
-  tab: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 2 },
+  bar: {
+    width: "100%",
+    maxWidth: 430,
+    minHeight: 66,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-evenly",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: spacing.xs,
+    shadowColor: colors.text,
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  tab: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minHeight: 56,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  selected: { backgroundColor: colors.primarySoft },
+  hovered: { backgroundColor: colors.surfaceMuted },
+  pressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
   label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 11 },
   activeLabel: { color: colors.primary },
-  pressed: { opacity: 0.6 },
 });

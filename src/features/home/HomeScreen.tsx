@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Link } from "expo-router";
+import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import {
   Pressable,
@@ -15,7 +15,7 @@ import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useRequestStore } from "@/features/requests/RequestStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { sampleSitters } from "@/features/sitters/sampleSitters";
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -52,21 +52,20 @@ function CareOption({
   icon,
 }: (typeof careOptions)[number]) {
   return (
-    <Link href={{ pathname: "/sitters", params: { care } }} asChild>
-      <Pressable
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.careOption, pressed && styles.pressed]}
-      >
-        <View style={styles.careIcon}>
-          <Ionicons color={colors.primary} name={icon} size={23} />
-        </View>
-        <View style={styles.careText}>
-          <Text style={styles.careTitle}>{title}</Text>
-          <Text style={styles.careDetail}>{detail}</Text>
-        </View>
-        <Ionicons color={colors.primary} name="arrow-forward" size={20} />
-      </Pressable>
-    </Link>
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.navigate({ pathname: "/sitters", params: { care } })}
+      style={({ pressed }) => [styles.careOption, pressed && styles.pressed]}
+    >
+      <View style={styles.careIcon}>
+        <Ionicons color={colors.primary} name={icon} size={23} />
+      </View>
+      <View style={styles.careText}>
+        <Text style={styles.careTitle}>{title}</Text>
+        <Text style={styles.careDetail}>{detail}</Text>
+      </View>
+      <Ionicons color={colors.primary} name="arrow-forward" size={20} />
+    </Pressable>
   );
 }
 
@@ -75,7 +74,7 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <BrandMark compact />
           <View style={styles.location}>
@@ -91,23 +90,28 @@ export function HomeScreen() {
         <Text style={styles.welcome}>Welcome to Petsy.</Text>
         <Text style={styles.subtitle}>What does your pet need today?</Text>
 
-        <Link href="/sitters" asChild>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
-          >
-            <Text style={styles.heroEyebrow}>FIND THE RIGHT CARE</Text>
-            <Text style={styles.heroTitle}>A caring match is a tap away.</Text>
-            <View style={styles.heroAction}>
-              <Text style={styles.heroActionText}>Find a sitter</Text>
-              <Ionicons color={colors.text} name="arrow-forward" size={18} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate("/sitters")}
+          style={({ pressed }) => [styles.hero, pressed && styles.pressed]}
+        >
+          <View style={styles.heroTop}>
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroEyebrow}>FIND THE RIGHT CARE</Text>
+              <Text style={styles.heroTitle}>A caring match is a tap away.</Text>
             </View>
-          </Pressable>
-        </Link>
+            <View style={styles.heroMark}>
+              <Ionicons color={colors.primary} name="paw" size={29} />
+            </View>
+          </View>
+          <View style={styles.heroAction}>
+            <Text style={styles.heroActionText}>Find a sitter</Text>
+            <Ionicons color={colors.text} name="arrow-forward" size={18} />
+          </View>
+        </Pressable>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Choose a care need</Text>
-          <Text style={styles.sectionHint}>Start with what fits</Text>
         </View>
         <View style={styles.careList}>
           {careOptions.map((option) => (
@@ -115,34 +119,35 @@ export function HomeScreen() {
           ))}
         </View>
 
-        <Link href="/requests" asChild>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.plansCard,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.plansIcon}>
-              <Ionicons color={colors.text} name="calendar-outline" size={25} />
-            </View>
-            <View style={styles.plansText}>
-              <Text style={styles.plansTitle}>Your care plans</Text>
-              <Text style={styles.plansDetail}>
-                {isReady && drafts.length > 0
-                  ? `${drafts.length} saved ${drafts.length === 1 ? "request" : "requests"}`
-                  : "Keep the details ready for later"}
-              </Text>
-            </View>
-            <Ionicons color={colors.text} name="chevron-forward" size={20} />
-          </Pressable>
-        </Link>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate("/requests")}
+          style={({ pressed }) => [styles.plansCard, pressed && styles.pressed]}
+        >
+          <View style={styles.plansIcon}>
+            <Ionicons color={colors.text} name="calendar-outline" size={25} />
+          </View>
+          <View style={styles.plansText}>
+            <Text style={styles.plansTitle}>Your care plans</Text>
+            <Text style={styles.plansDetail}>
+              {isReady && drafts.length > 0
+                ? `${drafts.length} saved ${drafts.length === 1 ? "request" : "requests"}`
+                : "Keep the details ready for later"}
+            </Text>
+          </View>
+          <Ionicons color={colors.text} name="chevron-forward" size={20} />
+        </Pressable>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Get to know a sitter</Text>
-          <Link href="/sitters" style={styles.seeAll}>
-            See all
-          </Link>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.navigate("/sitters")}
+            style={styles.seeAllButton}
+          >
+            <Text style={styles.seeAll}>See all</Text>
+            <Ionicons color={colors.primary} name="arrow-forward" size={15} />
+          </Pressable>
         </View>
         <SitterCard sitter={sampleSitters[0]} />
       </ScrollView>
@@ -155,8 +160,8 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: {
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxxl,
+    paddingTop: spacing.lg,
+    paddingBottom: layout.floatingNavClearance,
   },
   topRow: {
     flexDirection: "row",
@@ -183,7 +188,7 @@ const styles = StyleSheet.create({
     fontSize: 29,
     lineHeight: 34,
     letterSpacing: -0.8,
-    marginTop: spacing.xxxl,
+    marginTop: spacing.xxl,
   },
   subtitle: {
     color: colors.textMuted,
@@ -193,13 +198,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   hero: {
-    minHeight: 250,
     marginTop: spacing.xxl,
     borderRadius: radius.modal,
     backgroundColor: colors.primary,
     padding: spacing.xl,
-    overflow: "hidden",
+    gap: spacing.xxl,
   },
+  heroTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  heroCopy: { flex: 1, minWidth: 0 },
+  heroMark: { width: 54, height: 54, borderRadius: 17, backgroundColor: colors.secondary, alignItems: "center", justifyContent: "center" },
   heroEyebrow: {
     color: colors.textOnPrimary,
     opacity: 0.9,
@@ -210,17 +217,13 @@ const styles = StyleSheet.create({
   heroTitle: {
     color: colors.textOnPrimary,
     fontFamily: fontFamily.extrabold,
-    fontSize: 26,
-    lineHeight: 30,
-    maxWidth: 235,
+    fontSize: 24,
+    lineHeight: 29,
     marginTop: spacing.sm,
     letterSpacing: -0.8,
   },
   heroAction: {
-    position: "absolute",
-    left: spacing.xl,
-    bottom: spacing.xl,
-    zIndex: 1,
+    alignSelf: "flex-start",
     minHeight: 44,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
@@ -234,16 +237,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.extrabold,
     fontSize: 13,
   },
-  heroArt: {
-    position: "absolute",
-    width: 176,
-    height: 180,
-    right: -12,
-    bottom: -8,
-  },
   sectionHeader: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
     marginTop: spacing.xxxl,
@@ -256,13 +252,9 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     letterSpacing: -0.3,
   },
-  sectionHint: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-  },
   careList: { gap: spacing.sm },
   careOption: {
+    width: "100%",
     minHeight: 70,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -295,11 +287,12 @@ const styles = StyleSheet.create({
   },
   plansCard: {
     marginTop: spacing.xxl,
-    minHeight: 85,
+    minHeight: 80,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radius.card,
     borderWidth: 1.5,
     borderColor: colors.text,
@@ -324,6 +317,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
   },
+  seeAllButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   seeAll: {
     color: colors.primary,
     fontFamily: fontFamily.extrabold,

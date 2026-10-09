@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Link } from "expo-router";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -10,41 +10,44 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
   const startingService = sitter.services.reduce((lowest, service) => service.price < lowest.price ? service : lowest);
 
   return (
-    <Link href={{ pathname: "/sitters/[id]", params: { id: sitter.id } }} asChild>
-      <Pressable accessibilityLabel={`View profile for ${sitter.name}`} accessibilityRole="button" style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-        <View style={styles.topRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.initials}>{sitter.initials}</Text>
-            <Ionicons color={colors.text} name="paw" size={13} style={styles.paw} />
-          </View>
-          <View style={styles.identity}>
-            <Text numberOfLines={1} style={styles.name}>{sitter.name}</Text>
-            <View style={styles.locationRow}><Ionicons color={colors.textMuted} name="location-outline" size={14} /><Text numberOfLines={1} style={styles.location}>{sitter.area}, {sitter.city}</Text></View>
-          </View>
-          <Ionicons color={colors.primary} name="arrow-forward" size={19} />
+    <Pressable
+      accessibilityLabel={`View profile for ${sitter.name}`}
+      accessibilityRole="button"
+      onPress={() => router.navigate({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      <View style={styles.topRow}>
+        <View style={styles.avatar}>
+          <Text style={styles.initials}>{sitter.initials}</Text>
+          <Ionicons color={colors.text} name="paw" size={13} style={styles.paw} />
         </View>
-
-        <Text numberOfLines={2} style={styles.experience}>{sitter.experience}</Text>
-
-        <View style={styles.tags}>
-          <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.maxPets} pets</Text></View>
-          <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.longStayNights} nights</Text></View>
+        <View style={styles.identity}>
+          <Text numberOfLines={1} style={styles.name}>{sitter.name}</Text>
+          <View style={styles.locationRow}><Ionicons color={colors.textMuted} name="location-outline" size={14} /><Text numberOfLines={1} style={styles.location}>{sitter.area}, {sitter.city}</Text></View>
         </View>
+        <Ionicons color={colors.primary} name="arrow-forward" size={19} />
+      </View>
 
-        <View style={styles.footer}>
-          <Text numberOfLines={1} style={styles.services}>{sitter.petTypes.join(" · ")} · {sitter.experienceYears} years caring</Text>
-          <View style={styles.priceBlock}>
-            <Text style={styles.from}>FROM</Text>
-            <Text style={styles.price}>{formatPeso(startingService.price)}<Text style={styles.unit}>/{startingService.unit}</Text></Text>
-          </View>
+      <Text numberOfLines={2} style={styles.experience}>{sitter.experience}</Text>
+
+      <View style={styles.tags}>
+        <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.maxPets} pets</Text></View>
+        <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.longStayNights} nights</Text></View>
+      </View>
+
+      <View style={styles.footer}>
+        <Text numberOfLines={1} style={styles.services}>{sitter.petTypes.join(" · ")} · {sitter.experienceYears} years caring</Text>
+        <View style={styles.priceBlock}>
+          <Text style={styles.from}>FROM</Text>
+          <Text style={styles.price}>{formatPeso(startingService.price)}<Text style={styles.unit}>/{startingService.unit}</Text></Text>
         </View>
-      </Pressable>
-    </Link>
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  card: { width: "100%", backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   pressed: { opacity: 0.75 },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: { width: 54, height: 54, borderRadius: 17, borderWidth: 1.5, borderColor: colors.text, backgroundColor: colors.secondary, alignItems: "center", justifyContent: "center" },

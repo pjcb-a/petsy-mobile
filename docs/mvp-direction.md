@@ -25,7 +25,7 @@ src/features/sitters/    Search, cards, profiles, seed records, types
 src/features/requests/   Care form, saved plans, local store
 src/components/          Shared navigation, branding, and controls
 src/styles/global.ts     Single source for color, spacing, radii
-assets/branding/         Original Petsy illustrations and app icon
+assets/branding/         Minimal paw app icon, adaptive icon, and splash mark
 ```
 
 The list routes use `src/app/sitters.tsx` and `src/app/requests.tsx` alongside their detail folders. This keeps Expo Router's SDK 57 typed routes stable on Windows while preserving the usual `/sitters` and `/requests` URLs.

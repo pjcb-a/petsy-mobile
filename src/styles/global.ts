@@ -121,6 +121,7 @@ export const layout = {
   controlHeight: 48,
   minimumTouchTarget: 44,
   iconSize: 24,
+  floatingNavClearance: 116,
 };
 
 export const theme = {

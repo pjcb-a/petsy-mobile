@@ -4,22 +4,22 @@
     "slug": "petsy-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/branding/petsy-app-icon.png",
+    "icon": "./assets/branding/petsy-paw-icon.png",
     "scheme": "petsy",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/branding/petsy-app-icon.png"
+      "icon": "./assets/branding/petsy-paw-icon.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#fffdf8",
-        "foregroundImage": "./assets/branding/petsy-app-icon.png"
+        "backgroundColor": "#00788a",
+        "foregroundImage": "./assets/branding/petsy-paw-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/branding/petsy-app-icon.png"
+      "favicon": "./assets/branding/petsy-paw-icon.png"
     },
     "plugins": [
       "expo-router",
@@ -27,8 +27,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#fffdf8",
-          "image": "./assets/branding/petsy-hero.png",
-          "imageWidth": 190
+          "image": "./assets/branding/petsy-paw-splash.png",
+          "imageWidth": 170
         }
       ]
     ],
