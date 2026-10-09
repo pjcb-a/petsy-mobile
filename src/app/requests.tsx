@@ -1,5 +1,5 @@
-import { RequestsScreen } from "@/features/requests/RequestsScreen";
+import { Redirect } from "expo-router";
 
 export default function RequestsRoute() {
-  return <RequestsScreen />;
+  return <Redirect href="/bookings" />;
 }

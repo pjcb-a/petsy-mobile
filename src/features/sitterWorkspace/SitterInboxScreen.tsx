@@ -1,0 +1,139 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { datesInRange, readableDate } from "@/features/availability/dates";
+import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { isDateBooked } from "@/features/bookings/bookingDates";
+import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
+import { useBookings, type Booking } from "@/features/bookings/BookingStore";
+import { ratingSummary } from "@/features/bookings/ratings";
+import { useRole } from "@/features/roles/RoleStore";
+import { useSitters } from "@/features/sitters/useSitters";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+
+function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespond: (status: "accepted" | "declined") => void; busy: boolean }) {
+  const [confirming, setConfirming] = useState<"accepted" | "declined" | null>(null);
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardTop}><View style={styles.ownerCopy}><Text style={styles.ownerName}>{booking.ownerName}</Text><Text style={styles.service}>{booking.serviceName} · {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"}</Text></View><BookingStatusBadge status={booking.status} /></View>
+      <Text style={styles.dates}>{readableDate(booking.startDate)} – {readableDate(booking.endDate)}</Text>
+      {booking.ownerAddress ? <Text style={styles.detail}>Care address: {booking.ownerAddress}</Text> : null}
+      <Text style={styles.detail}>{booking.petDetails}</Text>
+      <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>Contact: {booking.ownerContact}. Identity verification is not available yet.</Text></View>
+      {booking.careNotes ? <Text style={styles.detail}>Care notes: {booking.careNotes}</Text> : null}
+      {booking.introPreferred ? <Text style={styles.detail}>Owner prefers a meet-and-greet first.</Text> : null}
+      <View style={styles.chatBox}><Ionicons name="chatbubble-outline" size={18} color={colors.textMuted} /><Text style={styles.chatText}>In-app chat is coming later. Use the contact details above for now.</Text></View>
+      {booking.status === "pending" && (
+        confirming ? <View style={styles.confirmBox}><Text style={styles.confirmText}>{confirming === "accepted" ? "Accept this request?" : "Decline this request?"}</Text><View style={styles.actions}><Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirming(null)} style={styles.action}><Text style={styles.actionText}>Keep pending</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={() => { onRespond(confirming); setConfirming(null); }} style={styles.action}><Text style={styles.actionText}>{busy ? "Saving…" : "Confirm"}</Text></Pressable></View></View>
+          : <View style={styles.actions}><Pressable accessibilityRole="button" onPress={() => setConfirming("accepted")} style={styles.acceptButton}><Text style={styles.acceptText}>Accept</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setConfirming("declined")} style={styles.declineButton}><Text style={styles.declineText}>Decline</Text></Pressable></View>
+      )}
+    </View>
+  );
+}
+
+export function SitterInboxScreen() {
+  const { bookings, isReady, error, retryLoad, respondToBooking } = useBookings();
+  const { isReady: availabilityReady, error: availabilityError, isBlocked, retryLoad: retryAvailability } = useAvailability();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const { activeSitterId } = useRole();
+  const sitter = useSitters().find((item) => item.id === activeSitterId);
+  const rating = ratingSummary(bookings, activeSitterId);
+  const incoming = bookings.filter((booking) => booking.sitterId === activeSitterId && booking.status !== "draft").sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
+
+  async function handleRespond(id: string, status: "accepted" | "declined") {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      if (status === "accepted") {
+        const booking = bookings.find((item) => item.id === id);
+        if (!booking || !availabilityReady) {
+          setActionError("Availability is not ready. Try loading it again before accepting.");
+          return;
+        }
+        if (!sitter?.services.some((service) => service.name === booking.serviceName) || booking.petCount > sitter.maxPets) {
+          setActionError("This request no longer matches your services or pet capacity. Review your listing before accepting.");
+          return;
+        }
+        if (booking.serviceName === "Overnight care" && datesInRange(booking.startDate, booking.endDate).length - 1 > sitter.longStayNights) {
+          setActionError("This stay is longer than the limit on your listing.");
+          return;
+        }
+        if (datesInRange(booking.startDate, booking.endDate).some((date) => isBlocked(booking.sitterId, date) || isDateBooked(bookings, booking.sitterId, date, id))) {
+          setActionError("These dates are blocked or already booked. Update your calendar before accepting.");
+          return;
+        }
+      }
+      await respondToBooking(id, status);
+    }
+    catch { setActionError("The response could not be saved. Please try again."); }
+    finally { setBusyId(null); }
+  }
+
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <FlatList
+        data={isReady ? incoming : []}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.content}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={<View style={styles.header}>
+          <Text style={styles.eyebrow}>SITTER SPACE</Text>
+          <Text style={styles.title}>Booking requests</Text>
+          <Text style={styles.subtitle}>Review pet details before you respond.</Text>
+          <View style={styles.profileSelect}><Text style={styles.profileSelectText}>{sitter?.name ?? "Your sitter profile"}</Text><Ionicons name="paw-outline" size={19} color={colors.primary} /></View>
+          <Text style={styles.subtitle}>{rating ? `★ ${rating.average.toFixed(1)} reliability · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}` : "No reliability ratings yet"}</Text>
+          {availabilityError && <View style={styles.retryRow}><Text accessibilityRole="alert" style={styles.errorText}>{availabilityError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryAvailability(); }}><Text style={styles.retryText}>Try again</Text></Pressable></View>}
+          {actionError && <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text>}
+        </View>}
+        ListEmptyComponent={error ? <View style={styles.empty}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View> : !isReady ? <ActivityIndicator color={colors.primary} /> : <View style={styles.empty}><Ionicons name="mail-open-outline" size={30} color={colors.primary} /><Text style={styles.emptyTitle}>No requests for you yet</Text><Text style={styles.subtitle}>New booking requests will appear here.</Text></View>}
+        renderItem={({ item }) => <IncomingCard booking={item} busy={busyId === item.id} onRespond={(status) => { void handleRespond(item.id, status); }} />}
+      />
+      <AppTabBar active="inbox" mode="sitter" />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
+  header: { gap: spacing.sm, marginBottom: spacing.xl },
+  profileSelect: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.primarySoft, borderRadius: radius.input, paddingHorizontal: spacing.md, marginTop: spacing.md },
+  profileSelectText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  profileOptions: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, overflow: "hidden" },
+  profileOption: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  profileOptionText: { color: colors.text, fontFamily: fontFamily.regular, fontSize: 13 },
+  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29 },
+  subtitle: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  separator: { height: spacing.md },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
+  ownerCopy: { flex: 1, gap: spacing.xs },
+  ownerName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  service: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13 },
+  dates: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
+  detail: { color: colors.text, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  infoBox: { flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radius.input, backgroundColor: colors.primarySoft },
+  infoText: { flex: 1, color: colors.text, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  chatBox: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
+  chatText: { flex: 1, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  actions: { flexDirection: "row", gap: spacing.sm },
+  acceptButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.input, backgroundColor: colors.primary },
+  acceptText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 13 },
+  declineButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.input, backgroundColor: colors.errorSoft },
+  declineText: { color: colors.error, fontFamily: fontFamily.bold, fontSize: 13 },
+  confirmBox: { padding: spacing.md, backgroundColor: colors.warningSoft, borderRadius: radius.input, gap: spacing.sm },
+  confirmText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  action: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  actionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
+  empty: { alignItems: "center", gap: spacing.md, padding: spacing.xl, backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border },
+  emptyTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  errorText: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  retryRow: { gap: spacing.sm },
+  retryText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
+});

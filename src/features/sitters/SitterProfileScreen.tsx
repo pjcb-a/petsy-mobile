@@ -4,13 +4,18 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatPeso } from "./model";
-import { getSampleSitter } from "./sampleSitters";
+import { sitterLocation, useSitters } from "./useSitters";
+import { useBookings } from "@/features/bookings/BookingStore";
+import { ratingSummary } from "@/features/bookings/ratings";
 
 export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined }) {
-  const sitter = getSampleSitter(sitterId);
+  const sitter = useSitters().find((item) => item.id === sitterId);
+  const { bookings, isReady: ratingsReady, error: ratingsError } = useBookings();
+  const rating = sitter ? ratingSummary(bookings, sitter.id) : null;
 
   if (!sitter) {
     return (
@@ -34,14 +39,15 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
       <View style={styles.identityCard}>
         <View style={styles.avatar}><Text style={styles.initials}>{sitter.initials}</Text><Ionicons color={colors.text} name="paw" size={17} style={styles.avatarPaw} /></View>
         <Text style={styles.title}>{sitter.name}</Text>
-        <View style={styles.locationRow}><Ionicons color={colors.text} name="location-outline" size={16} /><Text style={styles.location}>{sitter.area}, {sitter.city}</Text></View>
-        <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care · {sitter.experienceYears} years of experience</Text>
+        <View style={styles.locationRow}><Ionicons color={colors.text} name="location-outline" size={16} /><Text style={styles.location}>{sitterLocation(sitter)}</Text></View>
+        <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care{sitter.experienceYears > 0 ? ` · ${sitter.experienceYears} years of experience` : ""}</Text>
+        <Text style={styles.identityNote}>{ratingsError ? "Ratings unavailable" : !ratingsReady ? "Loading ratings…" : rating ? `★ ${rating.average.toFixed(1)} reliability from ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}` : "No reliability ratings yet"}</Text>
       </View>
 
       <View style={styles.factGrid}>
         <View style={styles.fact}><Ionicons color={colors.primary} name="paw-outline" size={22} /><Text style={styles.factValue}>Up to {sitter.maxPets}</Text><Text style={styles.factLabel}>pets at once</Text></View>
-        <View style={styles.fact}><Ionicons color={colors.primary} name="moon-outline" size={22} /><Text style={styles.factValue}>{sitter.longStayNights} nights</Text><Text style={styles.factLabel}>longest stay</Text></View>
-        <View style={styles.fact}><Ionicons color={colors.primary} name="chatbubble-ellipses-outline" size={22} /><Text style={styles.factValue}>{sitter.introAvailable ? "Meet first" : "Ask first"}</Text><Text style={styles.factLabel}>introduction</Text></View>
+        {sitter.longStayNights > 0 && <View style={styles.fact}><Ionicons color={colors.primary} name="moon-outline" size={22} /><Text style={styles.factValue}>{sitter.longStayNights} nights</Text><Text style={styles.factLabel}>longest stay</Text></View>}
+        <View style={styles.fact}><Ionicons color={colors.primary} name="chatbubble-ellipses-outline" size={22} /><Text style={styles.factValue}>{sitter.introAvailable ? "Meet first" : "Not offered"}</Text><Text style={styles.factLabel}>introduction</Text></View>
       </View>
 
       <View style={styles.section}>
@@ -49,10 +55,10 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
         <Text style={styles.body}>{sitter.experience}</Text>
       </View>
 
-      <View style={styles.section}>
+      {sitter.careApproach ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Their care approach</Text>
         <Text style={styles.body}>{sitter.careApproach}</Text>
-      </View>
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Services & rates</Text>
@@ -69,9 +75,19 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
         </View>
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Availability</Text>
+        <AvailabilityCalendar sitterId={sitter.id} />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Before you book</Text>
+        <Text style={styles.body}>Identity verification and in-app chat are not available yet. You can request an introduction in the booking form.</Text>
+      </View>
+
       <View style={styles.cta}>
-        <Text style={styles.ctaNote}>Share your pet&apos;s routine and dates in a care plan.</Text>
-        <PrimaryButton label={`Plan care with ${sitter.name.split(" ")[0]}`} onPress={() => router.push({ pathname: "/requests/[id]", params: { id: sitter.id } })} />
+        <Text style={styles.ctaNote}>Share your pet&apos;s routine and dates in a booking request.</Text>
+        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => router.push({ pathname: "/bookings/new/[id]", params: { id: sitter.id } })} />
       </View>
     </Screen>
   );

@@ -1,0 +1,49 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { Screen } from "@/components/ui/Screen";
+import { readableDate } from "@/features/availability/dates";
+import { colors, fontFamily, radius, spacing } from "@/styles/global";
+
+import { BookingStatusBadge } from "./BookingStatusBadge";
+import { useBookings } from "./BookingStore";
+
+export function BookingReceiptScreen({ bookingId }: { bookingId: string | undefined }) {
+  const { bookings, isReady, error, retryLoad } = useBookings();
+  const booking = bookings.find((item) => item.id === bookingId);
+
+  if (!isReady) return <Screen>{error ? <><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></> : <ActivityIndicator color={colors.primary} />}</Screen>;
+  if (!booking) return <Screen><Text style={styles.title}>Request not found</Text><PrimaryButton label="View bookings" onPress={() => router.replace("/bookings")} /></Screen>;
+
+  return (
+    <Screen>
+      <View style={styles.icon}><Ionicons name="checkmark" size={40} color={colors.primary} /></View>
+      <Text style={styles.eyebrow}>BOOKING REQUEST</Text>
+      <Text style={styles.title}>Request recorded</Text>
+      <Text style={styles.body}>Your request for {booking.sitterName} is now in your booking list.</Text>
+      <View style={styles.summary}>
+        <BookingStatusBadge status={booking.status} />
+        <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
+        <Text style={styles.body}>{readableDate(booking.startDate)} – {readableDate(booking.endDate)}</Text>
+        <Text style={styles.body}>{booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} · {booking.ownerName}</Text>
+      </View>
+      <View style={styles.notice}><Ionicons name="information-circle-outline" size={20} color={colors.primary} /><Text style={styles.noticeText}>This request is stored on this device. Live delivery to another sitter account is not connected yet.</Text></View>
+      <View style={styles.actions}><PrimaryButton label="View booking status" onPress={() => router.replace({ pathname: "/bookings/status/[id]", params: { id: booking.id } })} /><PrimaryButton label="Browse sitters" onPress={() => router.replace("/sitters")} /></View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  icon: { width: 76, height: 76, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center", marginTop: spacing.xxxl, marginBottom: spacing.xl },
+  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 32, lineHeight: 38, marginTop: spacing.sm },
+  body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, marginTop: spacing.sm },
+  summary: { gap: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg, marginTop: spacing.xxxl },
+  summaryTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18 },
+  notice: { flexDirection: "row", gap: spacing.sm, backgroundColor: colors.primarySoft, borderRadius: radius.input, padding: spacing.md, marginTop: spacing.xl },
+  noticeText: { flex: 1, color: colors.text, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  actions: { gap: spacing.md, marginTop: spacing.xxxl },
+  error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 14, marginBottom: spacing.lg },
+});

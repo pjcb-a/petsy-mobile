@@ -4,26 +4,16 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/dates";
+import { useBookings, type BookingInput } from "@/features/bookings/BookingStore";
+import { isDateBooked } from "@/features/bookings/bookingDates";
 import type { Sitter } from "@/features/sitters/model";
+import { useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, fontSize, layout, radius, spacing } from "@/styles/global";
 
-import { useRequestStore } from "./RequestStore";
-import type { RequestDraftInput } from "./RequestStore";
-
-type Field = "serviceName" | "petCount" | "petDetails" | "startDate" | "endDate" | "timePreference" | "careNotes";
+type Field = "ownerName" | "ownerAddress" | "ownerContact" | "serviceName" | "petCount" | "petDetails" | "startDate" | "endDate" | "timePreference" | "careNotes";
 type FormErrors = Partial<Record<Field, string>>;
-
-function isoToday(): string {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-}
-
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
-}
 
 function formatDateInput(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 8);
@@ -32,19 +22,30 @@ function formatDateInput(value: string): string {
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
 }
 
-function validate(input: RequestDraftInput, sitter: Sitter): FormErrors {
+function validate(input: BookingInput, sitter: Sitter, isBlocked: (sitterId: string, date: string) => boolean): FormErrors {
   const errors: FormErrors = {};
+  if (input.ownerName.length < 2 || input.ownerName.length > 80) errors.ownerName = "Enter your name (2–80 characters).";
+  if (!input.ownerAddress || input.ownerAddress.length < 5 || input.ownerAddress.length > 200) errors.ownerAddress = "Enter the care address (5–200 characters).";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.ownerContact) && !/^\+?[0-9\s()-]{9,18}$/.test(input.ownerContact)) {
+    errors.ownerContact = "Enter a valid email or phone number.";
+  }
   if (!sitter.services.some((service) => service.name === input.serviceName)) errors.serviceName = "Choose a care service.";
   if (!Number.isInteger(input.petCount) || input.petCount < 1 || input.petCount > sitter.maxPets) {
     errors.petCount = `This sitter can care for up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"} at a time.`;
   }
   if (input.petDetails.length < 3) errors.petDetails = "Tell us about your pet or pets.";
   else if (input.petDetails.length > 300) errors.petDetails = "Keep pet details under 300 characters.";
-  if (!isIsoDate(input.startDate)) errors.startDate = "Enter a valid start date.";
-  else if (input.startDate < isoToday()) errors.startDate = "Choose today or a future date.";
-  if (!isIsoDate(input.endDate)) errors.endDate = "Enter a valid end date.";
-  else if (isIsoDate(input.startDate) && input.endDate < input.startDate) errors.endDate = "End date must be on or after the start date.";
+  if (!isValidIsoDate(input.startDate)) errors.startDate = "Enter a valid start date.";
+  else if (input.startDate < todayIso()) errors.startDate = "Choose today or a future date.";
+  if (!isValidIsoDate(input.endDate)) errors.endDate = "Enter a valid end date.";
+  else if (isValidIsoDate(input.startDate) && input.endDate < input.startDate) errors.endDate = "End date must be on or after the start date.";
   else if (input.serviceName === "Overnight care" && input.endDate === input.startDate) errors.endDate = "Overnight care needs a checkout date after the start date.";
+  if (!errors.startDate && !errors.endDate) {
+    const dates = datesInRange(input.startDate, input.endDate);
+    if (dates.length === 0 || dates.length > 366) errors.endDate = "Choose a stay shorter than one year.";
+    else if (input.serviceName === "Overnight care" && dates.length - 1 > sitter.longStayNights) errors.endDate = `This sitter offers stays of up to ${sitter.longStayNights} nights.`;
+    else if (dates.some((date) => isBlocked(sitter.id, date))) errors.startDate = "This sitter is unavailable on one or more selected dates.";
+  }
   if (input.timePreference.length > 80) errors.timePreference = "Keep the time preference under 80 characters.";
   if (input.careNotes.length > 1000) errors.careNotes = "Keep care notes under 1,000 characters.";
   return errors;
@@ -54,16 +55,21 @@ function ErrorText({ message }: { message?: string }) {
   return message ? <Text accessibilityRole="alert" style={styles.errorText}>{message}</Text> : null;
 }
 
-export function CareRequestForm({ sitter }: { sitter: Sitter }) {
-  const { isReady, storageError, saveDraft, retryLoad } = useRequestStore();
+export function BookingForm({ sitter }: { sitter: Sitter }) {
+  const { owner } = useProfiles();
+  const { bookings, isReady, error: storageError, createBooking, retryLoad } = useBookings();
+  const { isReady: availabilityReady, error: availabilityError, isBlocked, retryLoad: retryAvailability } = useAvailability();
+  const [ownerName, setOwnerName] = useState(owner?.name ?? "");
+  const [ownerAddress, setOwnerAddress] = useState(owner?.address ?? "");
+  const [ownerContact, setOwnerContact] = useState("");
   const [serviceName, setServiceName] = useState(sitter.services[0]?.name ?? "");
   const [serviceOpen, setServiceOpen] = useState(false);
-  const [petCount, setPetCount] = useState(1);
-  const [petDetails, setPetDetails] = useState("");
+  const [petCount, setPetCount] = useState(owner?.petCount ?? 1);
+  const [petDetails, setPetDetails] = useState(owner?.petDetails ?? "");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [timePreference, setTimePreference] = useState("");
-  const [careNotes, setCareNotes] = useState("");
+  const [careNotes, setCareNotes] = useState(owner?.careNeeds ?? "");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -75,9 +81,12 @@ export function CareRequestForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
-    const input: RequestDraftInput = {
+    const input: BookingInput = {
       sitterId: sitter.id,
       sitterName: sitter.name,
+      ownerName: ownerName.trim(),
+      ownerAddress: ownerAddress.trim(),
+      ownerContact: ownerContact.trim(),
       serviceName,
       petCount,
       petDetails: petDetails.trim(),
@@ -87,16 +96,16 @@ export function CareRequestForm({ sitter }: { sitter: Sitter }) {
       careNotes: careNotes.trim(),
       introPreferred,
     };
-    const nextErrors = validate(input, sitter);
+    const nextErrors = validate(input, sitter, (sitterId, date) => isBlocked(sitterId, date) || isDateBooked(bookings, sitterId, date));
     setErrors(nextErrors);
     setSaveError(null);
     if (Object.keys(nextErrors).length > 0) return;
     setIsSaving(true);
     try {
-      await saveDraft(input);
-      router.replace("/requests");
+      const booking = await createBooking(input);
+      router.replace({ pathname: "/bookings/receipt/[id]", params: { id: booking.id } });
     } catch {
-      setSaveError("Your draft could not be saved on this device. Please try again.");
+      setSaveError("Your request could not be recorded. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -104,6 +113,24 @@ export function CareRequestForm({ sitter }: { sitter: Sitter }) {
 
   return (
     <View style={styles.form}>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Your details</Text>
+        <View style={styles.field}>
+          <Text style={styles.label}>Your name</Text>
+          <TextInput accessibilityLabel="Your name" autoComplete="name" onChangeText={(value) => { setOwnerName(value); clearError("ownerName"); }} placeholder="Name the sitter can recognize" placeholderTextColor={colors.textMuted} style={styles.input} value={ownerName} />
+          <ErrorText message={errors.ownerName} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Care address</Text>
+          <TextInput accessibilityLabel="Care address" onChangeText={(value) => { setOwnerAddress(value); clearError("ownerAddress"); }} placeholder="Where care will take place" placeholderTextColor={colors.textMuted} style={styles.input} value={ownerAddress} />
+          <ErrorText message={errors.ownerAddress} />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Email or phone</Text>
+          <TextInput accessibilityLabel="Email or phone" autoCapitalize="none" keyboardType="email-address" onChangeText={(value) => { setOwnerContact(value); clearError("ownerContact"); }} placeholder="How the sitter can reach you" placeholderTextColor={colors.textMuted} style={styles.input} value={ownerContact} />
+          <ErrorText message={errors.ownerContact} />
+        </View>
+      </View>
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
           <View style={styles.stepMark}><Text style={styles.stepText}>1</Text></View>
@@ -194,10 +221,22 @@ export function CareRequestForm({ sitter }: { sitter: Sitter }) {
         )}
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Verification and communication</Text>
+        <View style={styles.localNote}>
+          <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
+          <Text style={styles.localNoteText}>Sitter identity verification is not available yet. Ask for an introduction before confirming care.</Text>
+        </View>
+        <View style={styles.localNote}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+          <Text style={styles.localNoteText}>In-app chat is coming later. This form does not send a chat message.</Text>
+        </View>
+      </View>
+
       <View style={styles.saveSection}>
         <View style={styles.localNote}>
           <Ionicons name="document-text-outline" size={20} color={colors.primary} />
-          <Text style={styles.localNoteText}>This saves a draft on your device. It does not contact the sitter.</Text>
+          <Text style={styles.localNoteText}>This request stays on this device until live delivery is connected. You can review its status in Bookings.</Text>
         </View>
         {storageError && (
           <View style={styles.storageError}>
@@ -207,8 +246,16 @@ export function CareRequestForm({ sitter }: { sitter: Sitter }) {
             </Pressable>
           </View>
         )}
+        {availabilityError && (
+          <View style={styles.storageError}>
+            <ErrorText message={availabilityError} />
+            <Pressable accessibilityRole="button" onPress={() => { void retryAvailability(); }} style={styles.retryButton}>
+              <Text style={styles.retryText}>Retry availability</Text>
+            </Pressable>
+          </View>
+        )}
         {saveError && <ErrorText message={saveError} />}
-        <PrimaryButton label={isSaving ? "Saving draft…" : "Save request draft"} disabled={!isReady || isSaving} onPress={() => { void handleSave(); }} />
+        <PrimaryButton label={isSaving ? "Recording request…" : "Request booking"} disabled={!isReady || !availabilityReady || isSaving} onPress={() => { void handleSave(); }} />
       </View>
     </View>
   );

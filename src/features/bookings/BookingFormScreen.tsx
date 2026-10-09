@@ -3,13 +3,13 @@ import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
-import { getSampleSitter } from "@/features/sitters/sampleSitters";
+import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, fontSize, radius, spacing } from "@/styles/global";
 
-import { CareRequestForm } from "./CareRequestForm";
+import { BookingForm } from "./BookingForm";
 
-export function CareRequestScreen({ sitterId }: { sitterId: string | undefined }) {
-  const sitter = getSampleSitter(sitterId);
+export function BookingFormScreen({ sitterId }: { sitterId: string | undefined }) {
+  const sitter = useSitters().find((item) => item.id === sitterId);
 
   if (!sitter) {
     return (
@@ -30,9 +30,9 @@ export function CareRequestScreen({ sitterId }: { sitterId: string | undefined }
         </Pressable>
       </Link>
 
-      <Text style={styles.eyebrow}>PLAN PET CARE</Text>
-      <Text style={styles.title}>A little about your pets</Text>
-      <Text style={styles.subtitle}>Gather the details that matter before reaching out about care.</Text>
+      <Text style={styles.eyebrow}>BOOK A PET SITTER</Text>
+      <Text style={styles.title}>Request care for your pets</Text>
+      <Text style={styles.subtitle}>Share your details, your pets&apos; needs, and the dates you have in mind.</Text>
 
       <View style={styles.sitterCard}>
         <View style={styles.avatar}><Text style={styles.initials}>{sitter.initials}</Text></View>
@@ -43,7 +43,7 @@ export function CareRequestScreen({ sitterId }: { sitterId: string | undefined }
         <Ionicons name="paw-outline" size={22} color={colors.primary} />
       </View>
 
-      <CareRequestForm sitter={sitter} />
+      <BookingForm sitter={sitter} />
     </Screen>
   );
 }

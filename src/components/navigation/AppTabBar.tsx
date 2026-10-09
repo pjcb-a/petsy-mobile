@@ -3,11 +3,12 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import type { AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-type TabName = "home" | "sitters" | "requests";
+type TabName = "home" | "dashboard" | "sitters" | "bookings" | "inbox" | "calendar" | "settings";
 
-const tabs = [
+const ownerTabs = [
   {
     name: "home",
     label: "Home",
@@ -23,16 +24,25 @@ const tabs = [
     activeIcon: "search",
   },
   {
-    name: "requests",
-    label: "Plans",
-    href: "/requests",
+    name: "bookings",
+    label: "Bookings",
+    href: "/bookings",
     icon: "calendar-outline",
     activeIcon: "calendar",
   },
+  { name: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings" },
 ] as const;
 
-export function AppTabBar({ active }: { active: TabName }) {
+const sitterTabs = [
+  { name: "dashboard", label: "Home", href: "/sitter/home", icon: "grid-outline", activeIcon: "grid" },
+  { name: "inbox", label: "Requests", href: "/sitter/inbox", icon: "mail-outline", activeIcon: "mail" },
+  { name: "calendar", label: "Calendar", href: "/sitter/calendar", icon: "calendar-outline", activeIcon: "calendar" },
+  { name: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings" },
+] as const;
+
+export function AppTabBar({ active, mode }: { active: TabName; mode: AppRole }) {
   const [hovered, setHovered] = useState<TabName | null>(null);
+  const tabs = mode === "owner" ? ownerTabs : sitterTabs;
 
   return (
     <View pointerEvents="box-none" style={styles.positioner}>
@@ -66,7 +76,7 @@ export function AppTabBar({ active }: { active: TabName }) {
                 name={selected ? tab.activeIcon : tab.icon}
                 size={layout.iconSize - 2}
               />
-              <Text style={[styles.label, selected && styles.activeLabel]}>
+              <Text numberOfLines={1} style={[styles.label, selected && styles.activeLabel]}>
                 {tab.label}
               </Text>
             </Pressable>
@@ -115,6 +125,6 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: colors.primarySoft },
   hovered: { backgroundColor: colors.surfaceMuted },
   pressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
-  label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 11 },
+  label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 10 },
   activeLabel: { color: colors.primary },
 });

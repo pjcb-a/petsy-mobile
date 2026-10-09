@@ -1,9 +1,7 @@
-import { useLocalSearchParams } from "expo-router";
-
-import { CareRequestScreen } from "@/features/requests/CareRequestScreen";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 export default function RequestRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  return <CareRequestScreen sitterId={id} />;
+  return <Redirect href={{ pathname: "/bookings/new/[id]", params: { id } }} />;
 }

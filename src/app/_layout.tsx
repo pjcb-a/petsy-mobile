@@ -6,7 +6,10 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { RequestProvider } from "@/features/requests/RequestStore";
+import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
+import { BookingProvider } from "@/features/bookings/BookingStore";
+import { ProfileProvider } from "@/features/profiles/ProfileStore";
+import { RoleProvider } from "@/features/roles/RoleStore";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -28,10 +31,16 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <RequestProvider>
-        <Stack screenOptions={{ headerShown: false }} />
-        <StatusBar style="dark" />
-      </RequestProvider>
+      <RoleProvider>
+        <ProfileProvider>
+          <AvailabilityProvider>
+            <BookingProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+              <StatusBar style="dark" />
+            </BookingProvider>
+          </AvailabilityProvider>
+        </ProfileProvider>
+      </RoleProvider>
     </SafeAreaProvider>
   );
 }

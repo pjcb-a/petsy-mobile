@@ -1,5 +1,7 @@
 import type { Sitter } from "./model";
 
+export const CURRENT_SITTER_ID = "mika-reyes";
+
 // Seed records for the frontend. Replace this source with a sitter API before launch.
 export const sampleSitters: Sitter[] = [
   {

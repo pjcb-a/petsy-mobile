@@ -28,7 +28,7 @@ export function WelcomeScreen() {
         <View style={styles.footer}>
           <PrimaryButton
             label="Get started"
-            onPress={() => router.replace("/home")}
+            onPress={() => router.replace("/choose-role")}
           />
           <Text style={styles.location}>
             Made for pet families around Metro Manila

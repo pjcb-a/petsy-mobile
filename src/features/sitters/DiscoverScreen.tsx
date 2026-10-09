@@ -8,7 +8,7 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
 import { FilterSheet } from "./FilterSheet";
-import { sampleSitters } from "./sampleSitters";
+import { useSitters } from "./useSitters";
 import { SitterCard } from "./SitterCard";
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
@@ -18,10 +18,11 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   const [multiPetOnly, setMultiPetOnly] = useState(false);
   const [extendedStayOnly, setExtendedStayOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const allSitters = useSitters();
 
   const sitters = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return sampleSitters.filter((sitter) => {
+    return allSitters.filter((sitter) => {
       const searchable = [sitter.name, sitter.area, sitter.city, sitter.experience, ...sitter.petTypes, ...sitter.careTypes].join(" ").toLowerCase();
       return (!term || searchable.includes(term))
         && (!petType || sitter.petTypes.includes(petType))
@@ -29,7 +30,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         && (!multiPetOnly || sitter.maxPets >= 3)
         && (!extendedStayOnly || sitter.longStayNights >= 7);
     });
-  }, [query, petType, careType, multiPetOnly, extendedStayOnly]);
+  }, [allSitters, query, petType, careType, multiPetOnly, extendedStayOnly]);
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -84,7 +85,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         renderItem={({ item }) => <SitterCard sitter={item} />}
       />
-      <AppTabBar active="sitters" />
+      <AppTabBar active="sitters" mode="owner" />
       <FilterSheet
         visible={filtersOpen}
         petType={petType}

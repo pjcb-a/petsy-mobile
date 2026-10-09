@@ -12,9 +12,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
-import { useRequestStore } from "@/features/requests/RequestStore";
+import { useBookings } from "@/features/bookings/BookingStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
-import { sampleSitters } from "@/features/sitters/sampleSitters";
+import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -70,7 +70,8 @@ function CareOption({
 }
 
 export function HomeScreen() {
-  const { drafts, isReady } = useRequestStore();
+  const { bookings, isReady } = useBookings();
+  const sitters = useSitters();
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -121,18 +122,18 @@ export function HomeScreen() {
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.navigate("/requests")}
+          onPress={() => router.navigate("/bookings")}
           style={({ pressed }) => [styles.plansCard, pressed && styles.pressed]}
         >
           <View style={styles.plansIcon}>
             <Ionicons color={colors.text} name="calendar-outline" size={25} />
           </View>
           <View style={styles.plansText}>
-            <Text style={styles.plansTitle}>Your care plans</Text>
+            <Text style={styles.plansTitle}>Your bookings</Text>
             <Text style={styles.plansDetail}>
-              {isReady && drafts.length > 0
-                ? `${drafts.length} saved ${drafts.length === 1 ? "request" : "requests"}`
-                : "Keep the details ready for later"}
+              {isReady && bookings.length > 0
+                ? `${bookings.length} ${bookings.length === 1 ? "request" : "requests"} to track`
+                : "Track requests and sitter responses"}
             </Text>
           </View>
           <Ionicons color={colors.text} name="chevron-forward" size={20} />
@@ -149,9 +150,9 @@ export function HomeScreen() {
             <Ionicons color={colors.primary} name="arrow-forward" size={15} />
           </Pressable>
         </View>
-        <SitterCard sitter={sampleSitters[0]} />
+        <SitterCard sitter={sitters[0]} />
       </ScrollView>
-      <AppTabBar active="home" />
+      <AppTabBar active="home" mode="owner" />
     </SafeAreaView>
   );
 }
