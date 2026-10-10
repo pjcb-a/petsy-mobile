@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
@@ -13,15 +13,10 @@ import { useProfiles } from "@/features/profiles/ProfileStore";
 import { formatPetAge } from "@/features/profiles/petAge";
 import { colors, fontFamily, fontSize, layout, radius, spacing } from "@/styles/global";
 
+import { BookingDateCalendar } from "./BookingDateCalendar";
+
 type Field = "ownerName" | "ownerAddress" | "ownerContact" | "serviceName" | "petCount" | "petDetails" | "startDate" | "endDate" | "timePreference" | "careNotes";
 type FormErrors = Partial<Record<Field, string>>;
-
-function formatDateInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-}
 
 function validate(input: BookingInput, sitter: Sitter, isBlocked: (sitterId: string, date: string) => boolean): FormErrors {
   const errors: FormErrors = {};
@@ -185,19 +180,28 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           <View style={styles.stepMark}><Text style={styles.stepText}>2</Text></View>
           <Text style={styles.sectionTitle}>When do you need care?</Text>
         </View>
-        <Text style={styles.helper}>Enter the first and last day, even for a longer stay.</Text>
-        <View style={styles.dateRow}>
-          <View style={styles.dateField}>
-            <Text style={styles.label}>Start date</Text>
-            <TextInput accessibilityLabel="Care start date" autoComplete="off" keyboardType="number-pad" maxLength={10} onChangeText={(value) => { setStartDate(formatDateInput(value)); clearError("startDate"); }} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} style={styles.input} value={startDate} />
-            <ErrorText message={errors.startDate} />
-          </View>
-          <View style={styles.dateField}>
-            <Text style={styles.label}>End date</Text>
-            <TextInput accessibilityLabel="Care end date" autoComplete="off" keyboardType="number-pad" maxLength={10} onChangeText={(value) => { setEndDate(formatDateInput(value)); clearError("endDate"); }} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} style={styles.input} value={endDate} />
-            <ErrorText message={errors.endDate} />
-          </View>
-        </View>
+        {isReady && availabilityReady ? (
+          <BookingDateCalendar
+            sitterId={sitter.id}
+            bookings={bookings}
+            isBlocked={isBlocked}
+            overnight={serviceName === "Overnight care"}
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(start, end) => {
+              setStartDate(start);
+              setEndDate(end);
+              clearError("startDate");
+              clearError("endDate");
+            }}
+          />
+        ) : storageError || availabilityError ? (
+          <Text style={styles.helper}>The sitter calendar could not load. Use the retry options below.</Text>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
+        <ErrorText message={errors.startDate} />
+        <ErrorText message={errors.endDate} />
         <View style={styles.field}>
           <Text style={styles.label}>Preferred time <Text style={styles.optional}>(optional)</Text></Text>
           <TextInput accessibilityLabel="Preferred care time" onChangeText={(value) => { setTimePreference(value); clearError("timePreference"); }} placeholder="e.g. Morning drop-off or 9 AM visit" placeholderTextColor={colors.textMuted} style={styles.input} value={timePreference} />
@@ -287,8 +291,6 @@ const styles = StyleSheet.create({
   petCounter: { alignSelf: "flex-start", minHeight: layout.controlHeight, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, overflow: "hidden", backgroundColor: colors.background },
   counterButton: { width: layout.controlHeight, height: layout.controlHeight, alignItems: "center", justifyContent: "center" },
   count: { minWidth: 40, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: fontSize.body, textAlign: "center" },
-  dateRow: { flexDirection: "row", gap: spacing.md },
-  dateField: { flex: 1, minWidth: 0, gap: spacing.sm },
   introRow: { minHeight: layout.minimumTouchTarget, flexDirection: "row", gap: spacing.md, alignItems: "flex-start", paddingVertical: spacing.xs },
   introCopy: { flex: 1, gap: spacing.xs },
   introTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: fontSize.sm },
