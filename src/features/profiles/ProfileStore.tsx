@@ -1,12 +1,41 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { PropsWithChildren } from "react";
 import type { CareService } from "@/features/sitters/model";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { PropsWithChildren } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { formatPetAge } from "./petAge";
 
 const KEY = "@petsy/profiles/v1";
 
-export type Schedule = { mode: "none" | "custom" | "weekly"; dates: string[]; weekdays: number[] };
-export type OwnerProfile = { name: string; address: string; petCount: number; petDetails: string; careNeeds: string; schedule: Schedule };
+export type Schedule = {
+  mode: "none" | "custom" | "weekly";
+  dates: string[];
+  weekdays: number[];
+};
+export type PetProfile = {
+  name: string;
+  birthday: string;
+  previousAge?: string;
+  breed: string;
+  temperament: string;
+  details: string;
+  careNeeds: string;
+  imageUri: string | null;
+};
+export type OwnerProfile = {
+  name: string;
+  address: string;
+  petCount: number;
+  schedule: Schedule;
+  pets: PetProfile[];
+};
 export type SitterListing = {
   petTypes: string[];
   experienceYears: number;
@@ -16,7 +45,13 @@ export type SitterListing = {
   introAvailable: boolean;
   services: CareService[];
 };
-export type SitterProfile = { name: string; address: string; description: string; schedule: Schedule; listing: SitterListing | null };
+export type SitterProfile = {
+  name: string;
+  address: string;
+  description: string;
+  schedule: Schedule;
+  listing: SitterListing | null;
+};
 type Profiles = { owner: OwnerProfile | null; sitter: SitterProfile | null };
 type ProfileValue = Profiles & {
   isReady: boolean;
@@ -32,50 +67,189 @@ const ProfileContext = createContext<ProfileValue | null>(null);
 function isSchedule(value: unknown): value is Schedule {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  return ["none", "custom", "weekly"].includes(String(item.mode)) && Array.isArray(item.dates)
-    && item.dates.every((date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date))
-    && Array.isArray(item.weekdays) && item.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6);
+  return (
+    ["none", "custom", "weekly"].includes(String(item.mode)) &&
+    Array.isArray(item.dates) &&
+    item.dates.every(
+      (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date),
+    ) &&
+    Array.isArray(item.weekdays) &&
+    item.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+  );
 }
 
-const serviceUnits: Record<string, CareService["unit"]> = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" };
+function isPetProfile(value: unknown): value is PetProfile {
+  if (!value || typeof value !== "object") return false;
+  const pet = value as Record<string, unknown>;
+  return (
+    typeof pet.name === "string" &&
+    (typeof pet.birthday === "string" || typeof pet.age === "string") &&
+    typeof pet.breed === "string" &&
+    typeof pet.temperament === "string" &&
+    typeof pet.details === "string" &&
+    typeof pet.careNeeds === "string" &&
+    (pet.imageUri === null || typeof pet.imageUri === "string")
+  );
+}
+
+export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
+  return !!profile &&
+    profile.name.trim().length >= 2 &&
+    profile.address.trim().length >= 5 &&
+    profile.petCount >= 1 &&
+    profile.petCount <= 20 &&
+    profile.pets.length === profile.petCount &&
+    profile.pets.every((pet) =>
+      pet.name.trim().length >= 2 &&
+      formatPetAge(pet.birthday) !== null &&
+      pet.breed.trim().length > 0 &&
+      pet.temperament.trim().length > 0 &&
+      pet.details.trim().length > 0 &&
+      pet.careNeeds.trim().length > 0,
+    );
+}
+
+const serviceUnits: Record<string, CareService["unit"]> = {
+  "Drop-in visits": "visit",
+  "Dog walking": "walk",
+  "Overnight care": "night",
+};
 
 export function isSitterListing(value: unknown): value is SitterListing {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  if (!Array.isArray(item.petTypes) || item.petTypes.length < 1 || !item.petTypes.every((pet) => pet === "Dogs" || pet === "Cats")) return false;
-  if (!Number.isInteger(item.experienceYears) || Number(item.experienceYears) < 0 || Number(item.experienceYears) > 50) return false;
-  if (typeof item.careApproach !== "string" || item.careApproach.length > 500) return false;
-  if (!Number.isInteger(item.maxPets) || Number(item.maxPets) < 1 || Number(item.maxPets) > 20) return false;
-  if (!Number.isInteger(item.longStayNights) || Number(item.longStayNights) < 0 || Number(item.longStayNights) > 60) return false;
-  if (typeof item.introAvailable !== "boolean" || !Array.isArray(item.services) || item.services.length < 1 || item.services.length > 3) return false;
+  if (
+    !Array.isArray(item.petTypes) ||
+    item.petTypes.length < 1 ||
+    !item.petTypes.every((pet) => pet === "Dogs" || pet === "Cats")
+  )
+    return false;
+  if (
+    !Number.isInteger(item.experienceYears) ||
+    Number(item.experienceYears) < 0 ||
+    Number(item.experienceYears) > 50
+  )
+    return false;
+  if (typeof item.careApproach !== "string" || item.careApproach.length > 500)
+    return false;
+  if (
+    !Number.isInteger(item.maxPets) ||
+    Number(item.maxPets) < 1 ||
+    Number(item.maxPets) > 20
+  )
+    return false;
+  if (
+    !Number.isInteger(item.longStayNights) ||
+    Number(item.longStayNights) < 0 ||
+    Number(item.longStayNights) > 60
+  )
+    return false;
+  if (
+    typeof item.introAvailable !== "boolean" ||
+    !Array.isArray(item.services) ||
+    item.services.length < 1 ||
+    item.services.length > 3
+  )
+    return false;
   const names = new Set<string>();
   for (const service of item.services) {
     if (!service || typeof service !== "object") return false;
     const entry = service as Record<string, unknown>;
-    if (typeof entry.name !== "string" || !serviceUnits[entry.name] || names.has(entry.name)) return false;
-    if (entry.unit !== serviceUnits[entry.name] || typeof entry.description !== "string" || entry.description.trim().length < 5 || entry.description.length > 120) return false;
-    if (!Number.isInteger(entry.price) || Number(entry.price) < 1 || Number(entry.price) > 100000) return false;
+    if (
+      typeof entry.name !== "string" ||
+      !serviceUnits[entry.name] ||
+      names.has(entry.name)
+    )
+      return false;
+    if (
+      entry.unit !== serviceUnits[entry.name] ||
+      typeof entry.description !== "string" ||
+      entry.description.trim().length < 5 ||
+      entry.description.length > 120
+    )
+      return false;
+    if (
+      !Number.isInteger(entry.price) ||
+      Number(entry.price) < 1 ||
+      Number(entry.price) > 100000
+    )
+      return false;
     names.add(entry.name);
   }
-  if (names.has("Overnight care") !== (Number(item.longStayNights) > 0)) return false;
+  if (names.has("Overnight care") !== Number(item.longStayNights) > 0)
+    return false;
   return true;
 }
 
-export function hasCompleteSitterProfile(profile: SitterProfile | null): boolean { return !!profile && isSitterListing(profile.listing); }
+export function hasCompleteSitterProfile(
+  profile: SitterProfile | null,
+): boolean {
+  return !!profile && isSitterListing(profile.listing);
+}
 
 function parseProfiles(raw: string | null): Profiles {
   if (raw === null) return empty;
   const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object") throw new Error("Invalid profiles");
+  if (!parsed || typeof parsed !== "object")
+    throw new Error("Invalid profiles");
   const value = parsed as Record<string, unknown>;
-  const owner = value.owner as OwnerProfile | null;
+  const owner = value.owner as Record<string, unknown> | null;
   const sitter = value.sitter as SitterProfile | null;
-  if (owner !== null && (!owner || typeof owner.name !== "string" || typeof owner.address !== "string" || !Number.isInteger(owner.petCount)
-    || typeof owner.petDetails !== "string" || typeof owner.careNeeds !== "string" || !isSchedule(owner.schedule))) throw new Error("Invalid owner profile");
-  if (sitter !== null && (!sitter || typeof sitter.name !== "string" || typeof sitter.address !== "string"
-    || typeof sitter.description !== "string" || !isSchedule(sitter.schedule)
-    || (sitter.listing != null && !isSitterListing(sitter.listing)))) throw new Error("Invalid sitter profile");
-  return { owner, sitter: sitter ? { ...sitter, listing: sitter.listing ?? null } : null };
+  if (
+    owner !== null &&
+    (!owner ||
+      typeof owner.name !== "string" ||
+      typeof owner.address !== "string" ||
+      !Number.isInteger(owner.petCount) ||
+      Number(owner.petCount) < 1 ||
+      Number(owner.petCount) > 20 ||
+      !isSchedule(owner.schedule) ||
+      (Array.isArray(owner.pets)
+        ? owner.pets.length !== owner.petCount || !owner.pets.every(isPetProfile)
+        : typeof owner.petDetails !== "string" || typeof owner.careNeeds !== "string"))
+  )
+    throw new Error("Invalid owner profile");
+  if (
+    sitter !== null &&
+    (!sitter ||
+      typeof sitter.name !== "string" ||
+      typeof sitter.address !== "string" ||
+      typeof sitter.description !== "string" ||
+      !isSchedule(sitter.schedule) ||
+      (sitter.listing != null && !isSitterListing(sitter.listing)))
+  )
+    throw new Error("Invalid sitter profile");
+  return {
+    owner: owner
+      ? {
+          name: owner.name as string,
+          address: owner.address as string,
+          petCount: owner.petCount as number,
+          schedule: owner.schedule as Schedule,
+          pets: Array.isArray(owner.pets)
+            ? (owner.pets as Record<string, unknown>[]).map((pet) => ({
+                name: pet.name as string,
+                birthday: typeof pet.birthday === "string" ? pet.birthday : "",
+                previousAge: typeof pet.birthday === "string" ? undefined : pet.age as string,
+                breed: pet.breed as string,
+                temperament: pet.temperament as string,
+                details: pet.details as string,
+                careNeeds: pet.careNeeds as string,
+                imageUri: pet.imageUri as string | null,
+              }))
+            : Array.from({ length: owner.petCount as number }, (_, index) => ({
+                name: "",
+                birthday: "",
+                breed: "",
+                temperament: "",
+                details: index === 0 ? owner.petDetails as string : "",
+                careNeeds: index === 0 ? owner.careNeeds as string : "",
+                imageUri: null,
+              })),
+        }
+      : null,
+    sitter: sitter ? { ...sitter, listing: sitter.listing ?? null } : null,
+  };
 }
 
 export function ProfileProvider({ children }: PropsWithChildren) {
@@ -86,27 +260,56 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   const retryLoad = useCallback(async () => {
     setIsReady(false);
     setError(null);
-    try { setProfiles(parseProfiles(await AsyncStorage.getItem(KEY))); setIsReady(true); }
-    catch { setError("Your profiles could not be loaded. Please try again."); }
+    try {
+      setProfiles(parseProfiles(await AsyncStorage.getItem(KEY)));
+      setIsReady(true);
+    } catch {
+      setError("Your profiles could not be loaded. Please try again.");
+    }
   }, []);
 
-  useEffect(() => { const timer = setTimeout(() => { void retryLoad(); }, 0); return () => clearTimeout(timer); }, [retryLoad]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void retryLoad();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [retryLoad]);
 
-  const save = useCallback(async (next: Profiles) => {
-    if (!isReady) throw new Error("Profiles are still loading.");
-    setError(null);
-    try { await AsyncStorage.setItem(KEY, JSON.stringify(next)); setProfiles(next); }
-    catch { setError("Your profile could not be saved. Please try again."); throw new Error("Could not save profile"); }
-  }, [isReady]);
+  const save = useCallback(
+    async (next: Profiles) => {
+      if (!isReady) throw new Error("Profiles are still loading.");
+      setError(null);
+      try {
+        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        setProfiles(next);
+      } catch {
+        setError("Your profile could not be saved. Please try again.");
+        throw new Error("Could not save profile");
+      }
+    },
+    [isReady],
+  );
 
-  const saveOwner = useCallback((owner: OwnerProfile) => save({ ...profiles, owner }), [profiles, save]);
-  const saveSitter = useCallback((sitter: SitterProfile) => save({ ...profiles, sitter }), [profiles, save]);
-  const value = useMemo(() => ({ ...profiles, isReady, error, saveOwner, saveSitter, retryLoad }), [profiles, isReady, error, saveOwner, saveSitter, retryLoad]);
-  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+  const saveOwner = useCallback(
+    (owner: OwnerProfile) => save({ ...profiles, owner }),
+    [profiles, save],
+  );
+  const saveSitter = useCallback(
+    (sitter: SitterProfile) => save({ ...profiles, sitter }),
+    [profiles, save],
+  );
+  const value = useMemo(
+    () => ({ ...profiles, isReady, error, saveOwner, saveSitter, retryLoad }),
+    [profiles, isReady, error, saveOwner, saveSitter, retryLoad],
+  );
+  return (
+    <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>
+  );
 }
 
 export function useProfiles() {
   const value = useContext(ProfileContext);
-  if (!value) throw new Error("useProfiles must be used inside ProfileProvider.");
+  if (!value)
+    throw new Error("useProfiles must be used inside ProfileProvider.");
   return value;
 }

@@ -6,7 +6,14 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-type TabName = "home" | "dashboard" | "sitters" | "bookings" | "inbox" | "calendar" | "settings";
+type TabName =
+  | "home"
+  | "dashboard"
+  | "sitters"
+  | "bookings"
+  | "inbox"
+  | "calendar"
+  | "settings";
 
 const ownerTabs = [
   {
@@ -30,19 +37,59 @@ const ownerTabs = [
     icon: "calendar-outline",
     activeIcon: "calendar",
   },
-  { name: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings" },
+  {
+    name: "settings",
+    label: "Settings",
+    href: "/settings",
+    icon: "settings-outline",
+    activeIcon: "settings",
+  },
 ] as const;
 
 const sitterTabs = [
-  { name: "dashboard", label: "Home", href: "/sitter/home", icon: "grid-outline", activeIcon: "grid" },
-  { name: "inbox", label: "Requests", href: "/sitter/inbox", icon: "mail-outline", activeIcon: "mail" },
-  { name: "calendar", label: "Calendar", href: "/sitter/calendar", icon: "calendar-outline", activeIcon: "calendar" },
-  { name: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings" },
+  {
+    name: "dashboard",
+    label: "Home",
+    href: "/sitters/home",
+    icon: "grid-outline",
+    activeIcon: "grid",
+  },
+  {
+    name: "inbox",
+    label: "Requests",
+    href: "/sitters/inbox",
+    icon: "mail-outline",
+    activeIcon: "mail",
+  },
+  {
+    name: "calendar",
+    label: "Calendar",
+    href: "/sitters/calendar",
+    icon: "calendar-outline",
+    activeIcon: "calendar",
+  },
+  {
+    name: "settings",
+    label: "Settings",
+    href: "/settings",
+    icon: "settings-outline",
+    activeIcon: "settings",
+  },
 ] as const;
 
-export function AppTabBar({ active, mode }: { active: TabName; mode: AppRole }) {
+export function AppTabBar({
+  active,
+  mode,
+}: {
+  active: TabName;
+  mode: AppRole;
+}) {
   const [hovered, setHovered] = useState<TabName | null>(null);
   const tabs = mode === "owner" ? ownerTabs : sitterTabs;
+
+  const handleTabPress = (href: string) => {
+    router.replace(href as Parameters<typeof router.replace>[0]);
+  };
 
   return (
     <View pointerEvents="box-none" style={styles.positioner}>
@@ -56,13 +103,11 @@ export function AppTabBar({ active, mode }: { active: TabName; mode: AppRole }) 
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {
-                if (!selected) router.replace(tab.href);
+                if (!selected) handleTabPress(tab.href);
               }}
               onHoverIn={() => setHovered(tab.name)}
               onHoverOut={() =>
-                setHovered((current) =>
-                  current === tab.name ? null : current,
-                )
+                setHovered((current) => (current === tab.name ? null : current))
               }
               style={({ pressed }) => [
                 styles.tab,
@@ -76,7 +121,10 @@ export function AppTabBar({ active, mode }: { active: TabName; mode: AppRole }) 
                 name={selected ? tab.activeIcon : tab.icon}
                 size={layout.iconSize - 2}
               />
-              <Text numberOfLines={1} style={[styles.label, selected && styles.activeLabel]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.label, selected && styles.activeLabel]}
+              >
                 {tab.label}
               </Text>
             </Pressable>

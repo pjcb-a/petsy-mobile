@@ -11,7 +11,11 @@ import {
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { Screen } from "@/components/ui/Screen";
-import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import {
+  hasCompleteOwnerProfile,
+  hasCompleteSitterProfile,
+  useProfiles,
+} from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useRole, type AppRole } from "./RoleStore";
@@ -34,11 +38,11 @@ export function RoleChoiceScreen() {
       await chooseRole(nextRole);
       router.replace(
         nextRole === "owner"
-          ? owner
+          ? hasCompleteOwnerProfile(owner)
             ? "/home"
             : "/setup-profile"
           : hasCompleteSitterProfile(sitter)
-            ? "/sitter/home"
+            ? "/sitters/home"
             : "/setup-profile",
       );
     } catch {

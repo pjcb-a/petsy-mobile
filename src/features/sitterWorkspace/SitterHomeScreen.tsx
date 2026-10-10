@@ -45,8 +45,8 @@ export function SitterHomeScreen() {
 
       <Text style={styles.sectionTitle}>Manage care</Text>
       {error && <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { void retryLoad(); }}><Text style={styles.editText}>Try again</Text></Pressable></View>}
-      <Action icon="mail-outline" title="Booking requests" detail={isReady ? `${pending} ${pending === 1 ? "request" : "requests"} waiting for a response` : "Review requests from pet owners"} onPress={() => router.push("/sitter/inbox")} />
-      <Action icon="calendar-outline" title="Availability" detail={schedule} onPress={() => router.push("/sitter/calendar")} />
+      <Action icon="mail-outline" title="Booking requests" detail={isReady ? `${pending} ${pending === 1 ? "request" : "requests"} waiting for a response` : "Review requests from pet owners"} onPress={() => router.push("/sitters/inbox")} />
+      <Action icon="calendar-outline" title="Availability" detail={schedule} onPress={() => router.push("/sitters/calendar")} />
       <Text style={styles.localNote}>Listing changes and requests are currently stored on this device.</Text>
     </ScrollView>
     <AppTabBar active="dashboard" mode="sitter" />

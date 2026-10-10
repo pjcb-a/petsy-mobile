@@ -10,6 +10,7 @@ import { useBookings, type BookingInput } from "@/features/bookings/BookingStore
 import { isDateBooked } from "@/features/bookings/bookingDates";
 import type { Sitter } from "@/features/sitters/model";
 import { useProfiles } from "@/features/profiles/ProfileStore";
+import { formatPetAge } from "@/features/profiles/petAge";
 import { colors, fontFamily, fontSize, layout, radius, spacing } from "@/styles/global";
 
 type Field = "ownerName" | "ownerAddress" | "ownerContact" | "serviceName" | "petCount" | "petDetails" | "startDate" | "endDate" | "timePreference" | "careNotes";
@@ -65,11 +66,15 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [serviceName, setServiceName] = useState(sitter.services[0]?.name ?? "");
   const [serviceOpen, setServiceOpen] = useState(false);
   const [petCount, setPetCount] = useState(owner?.petCount ?? 1);
-  const [petDetails, setPetDetails] = useState(owner?.petDetails ?? "");
+  const [petDetails, setPetDetails] = useState(
+    owner?.pets.map((pet) => `${pet.name} (${formatPetAge(pet.birthday) ?? "age unknown"}, ${pet.breed}): ${pet.temperament}. ${pet.details}`).join("\n").slice(0, 300) ?? "",
+  );
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [timePreference, setTimePreference] = useState("");
-  const [careNotes, setCareNotes] = useState(owner?.careNeeds ?? "");
+  const [careNotes, setCareNotes] = useState(
+    owner?.pets.map((pet) => `${pet.name}: ${pet.careNeeds}`).join("\n").slice(0, 1000) ?? "",
+  );
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);

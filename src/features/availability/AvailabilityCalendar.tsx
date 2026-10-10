@@ -1,15 +1,14 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Calendar, type CalendarProps } from "react-native-calendars";
 
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { isDateBooked } from "@/features/bookings/bookingDates";
 import { useBookings } from "@/features/bookings/BookingStore";
+import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useAvailability } from "./AvailabilityStore";
+import { calendarTheme } from "./calendarTheme";
 import { localIsoDate, todayIso } from "./dates";
-
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 export function AvailabilityCalendar({ sitterId, editable = false }: { sitterId: string; editable?: boolean }) {
   const [monthOffset, setMonthOffset] = useState(0);
@@ -17,15 +16,28 @@ export function AvailabilityCalendar({ sitterId, editable = false }: { sitterId:
   const { isReady, error, isBlocked, toggleDate, retryLoad } = useAvailability();
   const { bookings, isReady: bookingsReady, error: bookingsError, retryLoad: retryBookings } = useBookings();
   const ready = isReady && bookingsReady;
-  const month = useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth() + monthOffset, 1, 12);
-  }, [monthOffset]);
-  const year = month.getFullYear();
-  const monthIndex = month.getMonth();
-  const firstWeekday = month.getDay();
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const cells = [...Array<null>(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
+  const now = new Date();
+  const month = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1, 12);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const today = todayIso();
+  const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
+
+  if (ready) {
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = localIsoDate(new Date(month.getFullYear(), month.getMonth(), day, 12));
+      const past = date < today;
+      const booked = isDateBooked(bookings, sitterId, date);
+      const blocked = isBlocked(sitterId, date);
+      const status = booked ? "booked" : blocked ? "unavailable" : "open";
+      markedDates[date] = {
+        selected: true,
+        selectedColor: past ? colors.surfaceMuted : booked ? colors.successSoft : blocked ? colors.warningSoft : colors.primarySoft,
+        selectedTextColor: past ? colors.textMuted : booked ? colors.success : blocked ? colors.warning : colors.primary,
+        disableTouchEvent: !editable || past || booked,
+        accessibilityLabel: `${month.toLocaleDateString("en-PH", { month: "long" })} ${day}, ${month.getFullYear()}: ${status}`,
+      };
+    }
+  }
 
   async function handleToggle(date: string) {
     setActionError(null);
@@ -35,15 +47,6 @@ export function AvailabilityCalendar({ sitterId, editable = false }: { sitterId:
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable accessibilityLabel="Previous month" accessibilityRole="button" disabled={monthOffset === 0} onPress={() => setMonthOffset((value) => value - 1)} style={styles.monthButton}>
-          <Ionicons name="chevron-back" size={20} color={monthOffset === 0 ? colors.borderStrong : colors.primary} />
-        </Pressable>
-        <Text style={styles.monthTitle}>{month.toLocaleDateString("en-PH", { month: "long", year: "numeric" })}</Text>
-        <Pressable accessibilityLabel="Next month" accessibilityRole="button" onPress={() => setMonthOffset((value) => value + 1)} style={styles.monthButton}>
-          <Ionicons name="chevron-forward" size={20} color={colors.primary} />
-        </Pressable>
-      </View>
       {!ready && !error && !bookingsError && <ActivityIndicator color={colors.primary} style={styles.loading} />}
       {error && (
         <View style={styles.errorBox}>
@@ -58,58 +61,35 @@ export function AvailabilityCalendar({ sitterId, editable = false }: { sitterId:
         </View>
       )}
       {actionError && <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text>}
-      {ready && <><View style={styles.grid}>
-        {WEEKDAYS.map((day, index) => <Text key={`${day}-${index}`} style={styles.weekday}>{day}</Text>)}
-        {cells.map((day, index) => {
-          if (day === null) return <View key={`blank-${index}`} style={styles.dayCell} />;
-          const date = localIsoDate(new Date(year, monthIndex, day, 12));
-          const past = date < todayIso();
-          const blocked = isBlocked(sitterId, date);
-          const booked = isDateBooked(bookings, sitterId, date);
-          return (
-            <View key={date} style={styles.dayCell}>
-              <Pressable
-                accessibilityLabel={`${month.toLocaleDateString("en-PH", { month: "long" })} ${day}, ${year}: ${booked ? "booked" : blocked ? "unavailable" : "open"}`}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !editable || past || booked, selected: blocked || booked }}
-                disabled={!editable || past || booked}
-                onPress={() => { void handleToggle(date); }}
-                style={({ pressed }) => [styles.dayButton, blocked && styles.blockedDay, booked && styles.bookedDay, past && styles.pastDay, pressed && styles.pressed]}
-              >
-                <Text style={[styles.dayText, blocked && styles.blockedText, booked && styles.bookedText, past && styles.pastText]}>{day}</Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-      <View style={styles.legend}>
-        <View style={styles.legendItem}><View style={styles.openDot} /><Text style={styles.legendText}>Open</Text></View>
-        <View style={styles.legendItem}><View style={styles.blockedDot} /><Text style={styles.legendText}>Unavailable</Text></View>
-        <View style={styles.legendItem}><View style={styles.bookedDot} /><Text style={styles.legendText}>Booked</Text></View>
-      </View>
-      <Text style={styles.note}>{editable ? "Tap a date to change your availability." : "Availability is a planning guide until a sitter confirms your request."}</Text></>}
+      {ready && <>
+        <Calendar
+          initialDate={localIsoDate(month)}
+          minDate={today}
+          markedDates={markedDates}
+          onDayPress={(day) => {
+            if (!editable || day.dateString < today || isDateBooked(bookings, sitterId, day.dateString)) return;
+            void handleToggle(day.dateString);
+          }}
+          onMonthChange={(date) => setMonthOffset((date.year - now.getFullYear()) * 12 + date.month - now.getMonth() - 1)}
+          disableArrowLeft={monthOffset === 0}
+          disableAllTouchEventsForDisabledDays
+          hideExtraDays
+          theme={calendarTheme}
+        />
+        <View style={styles.legend}>
+          <View style={styles.legendItem}><View style={styles.openDot} /><Text style={styles.legendText}>Open</Text></View>
+          <View style={styles.legendItem}><View style={styles.blockedDot} /><Text style={styles.legendText}>Unavailable</Text></View>
+          <View style={styles.legendItem}><View style={styles.bookedDot} /><Text style={styles.legendText}>Booked</Text></View>
+        </View>
+        <Text style={styles.note}>{editable ? "Tap a date to change your availability." : "Availability is a planning guide until a sitter confirms your request."}</Text>
+      </>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.md, gap: spacing.md },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  monthButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  monthTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
   loading: { marginVertical: spacing.md },
-  grid: { flexDirection: "row", flexWrap: "wrap" },
-  weekday: { width: "14.2857%", textAlign: "center", color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12, paddingVertical: spacing.sm },
-  dayCell: { width: "14.2857%", alignItems: "center", paddingVertical: 2 },
-  dayButton: { width: "100%", maxWidth: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
-  blockedDay: { backgroundColor: colors.warningSoft },
-  bookedDay: { backgroundColor: colors.successSoft },
-  pastDay: { backgroundColor: colors.surfaceMuted },
-  pressed: { opacity: 0.7 },
-  dayText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
-  blockedText: { color: colors.warning },
-  bookedText: { color: colors.success },
-  pastText: { color: colors.textMuted },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   openDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary },
