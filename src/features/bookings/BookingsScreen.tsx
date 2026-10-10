@@ -6,10 +6,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { readableDate } from "@/features/availability/dates";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BookingStatusBadge } from "./BookingStatusBadge";
+import { formatBookingDates } from "./bookingDates";
 import { useBookings, type Booking } from "./BookingStore";
 
 function BookingRow({ booking, onDelete, deleting }: { booking: Booking; onDelete: () => void; deleting: boolean }) {
@@ -22,7 +22,7 @@ function BookingRow({ booking, onDelete, deleting }: { booking: Booking; onDelet
         </View>
         <BookingStatusBadge status={booking.status} />
       </View>
-      <Text style={styles.dates}>{readableDate(booking.startDate)} – {readableDate(booking.endDate)}</Text>
+      <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
       {booking.status === "draft" ? (
         <View style={styles.draftActions}>
           <Text style={styles.note}>Saved before booking requests were added. Start a new request to include your contact details.</Text>

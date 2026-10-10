@@ -4,10 +4,10 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { readableDate } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { BookingStatusBadge } from "./BookingStatusBadge";
+import { formatBookingDates } from "./bookingDates";
 import { useBookings } from "./BookingStore";
 
 export function BookingReceiptScreen({ bookingId }: { bookingId: string | undefined }) {
@@ -26,7 +26,7 @@ export function BookingReceiptScreen({ bookingId }: { bookingId: string | undefi
       <View style={styles.summary}>
         <BookingStatusBadge status={booking.status} />
         <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
-        <Text style={styles.body}>{readableDate(booking.startDate)} – {readableDate(booking.endDate)}</Text>
+        <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
         <Text style={styles.body}>{booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} · {booking.ownerName}</Text>
       </View>
       <View style={styles.notice}><Ionicons name="information-circle-outline" size={20} color={colors.primary} /><Text style={styles.noticeText}>This request is stored on this device. Live delivery to another sitter account is not connected yet.</Text></View>

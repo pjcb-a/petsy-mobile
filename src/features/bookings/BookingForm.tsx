@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
-import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/dates";
+import { isValidIsoDate, todayIso } from "@/features/availability/dates";
 import { useBookings, type BookingInput } from "@/features/bookings/BookingStore";
 import { isDateBooked } from "@/features/bookings/bookingDates";
 import type { Sitter } from "@/features/sitters/model";
@@ -15,7 +15,7 @@ import { colors, fontFamily, fontSize, layout, radius, spacing } from "@/styles/
 
 import { BookingDateCalendar } from "./BookingDateCalendar";
 
-type Field = "ownerName" | "ownerAddress" | "ownerContact" | "serviceName" | "petCount" | "petDetails" | "startDate" | "endDate" | "timePreference" | "careNotes";
+type Field = "ownerName" | "ownerAddress" | "ownerContact" | "serviceName" | "petCount" | "petDetails" | "dates" | "timePreference" | "careNotes";
 type FormErrors = Partial<Record<Field, string>>;
 
 function validate(input: BookingInput, sitter: Sitter, isBlocked: (sitterId: string, date: string) => boolean): FormErrors {
@@ -31,17 +31,11 @@ function validate(input: BookingInput, sitter: Sitter, isBlocked: (sitterId: str
   }
   if (input.petDetails.length < 3) errors.petDetails = "Tell us about your pet or pets.";
   else if (input.petDetails.length > 300) errors.petDetails = "Keep pet details under 300 characters.";
-  if (!isValidIsoDate(input.startDate)) errors.startDate = "Enter a valid start date.";
-  else if (input.startDate < todayIso()) errors.startDate = "Choose today or a future date.";
-  if (!isValidIsoDate(input.endDate)) errors.endDate = "Enter a valid end date.";
-  else if (isValidIsoDate(input.startDate) && input.endDate < input.startDate) errors.endDate = "End date must be on or after the start date.";
-  else if (input.serviceName === "Overnight care" && input.endDate === input.startDate) errors.endDate = "Overnight care needs a checkout date after the start date.";
-  if (!errors.startDate && !errors.endDate) {
-    const dates = datesInRange(input.startDate, input.endDate);
-    if (dates.length === 0 || dates.length > 366) errors.endDate = "Choose a stay shorter than one year.";
-    else if (input.serviceName === "Overnight care" && dates.length - 1 > sitter.longStayNights) errors.endDate = `This sitter offers stays of up to ${sitter.longStayNights} nights.`;
-    else if (dates.some((date) => isBlocked(sitter.id, date))) errors.startDate = "This sitter is unavailable on one or more selected dates.";
-  }
+  if (input.dates.length === 0) errors.dates = "Choose at least one care date.";
+  else if (input.dates.some((date) => !isValidIsoDate(date) || date < todayIso())) errors.dates = "Choose today or future dates.";
+  else if (new Set(input.dates).size !== input.dates.length) errors.dates = "Choose each care date only once.";
+  else if (input.serviceName === "Overnight care" && input.dates.length > sitter.longStayNights) errors.dates = `This sitter offers up to ${sitter.longStayNights} nights.`;
+  else if (input.dates.some((date) => isBlocked(sitter.id, date))) errors.dates = "This sitter is unavailable on one or more selected dates.";
   if (input.timePreference.length > 80) errors.timePreference = "Keep the time preference under 80 characters.";
   if (input.careNotes.length > 1000) errors.careNotes = "Keep care notes under 1,000 characters.";
   return errors;
@@ -64,8 +58,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [petDetails, setPetDetails] = useState(
     owner?.pets.map((pet) => `${pet.name} (${formatPetAge(pet.birthday) ?? "age unknown"}, ${pet.breed}): ${pet.temperament}. ${pet.details}`).join("\n").slice(0, 300) ?? "",
   );
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [timePreference, setTimePreference] = useState("");
   const [careNotes, setCareNotes] = useState(
     owner?.pets.map((pet) => `${pet.name}: ${pet.careNeeds}`).join("\n").slice(0, 1000) ?? "",
@@ -90,8 +83,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       serviceName,
       petCount,
       petDetails: petDetails.trim(),
-      startDate,
-      endDate,
+      dates: selectedDates,
       timePreference: timePreference.trim(),
       careNotes: careNotes.trim(),
       introPreferred,
@@ -185,14 +177,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             sitterId={sitter.id}
             bookings={bookings}
             isBlocked={isBlocked}
-            overnight={serviceName === "Overnight care"}
-            startDate={startDate}
-            endDate={endDate}
-            onChange={(start, end) => {
-              setStartDate(start);
-              setEndDate(end);
-              clearError("startDate");
-              clearError("endDate");
+            selectedDates={selectedDates}
+            onChange={(dates) => {
+              setSelectedDates(dates);
+              clearError("dates");
             }}
           />
         ) : storageError || availabilityError ? (
@@ -200,8 +188,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         ) : (
           <ActivityIndicator color={colors.primary} />
         )}
-        <ErrorText message={errors.startDate} />
-        <ErrorText message={errors.endDate} />
+        <ErrorText message={errors.dates} />
         <View style={styles.field}>
           <Text style={styles.label}>Preferred time <Text style={styles.optional}>(optional)</Text></Text>
           <TextInput accessibilityLabel="Preferred care time" onChangeText={(value) => { setTimePreference(value); clearError("timePreference"); }} placeholder="e.g. Morning drop-off or 9 AM visit" placeholderTextColor={colors.textMuted} style={styles.input} value={timePreference} />

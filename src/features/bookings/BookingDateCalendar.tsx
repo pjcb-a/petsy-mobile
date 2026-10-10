@@ -3,12 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { calendarTheme } from "@/features/availability/calendarTheme";
-import {
-  datesInRange,
-  localIsoDate,
-  readableDate,
-  todayIso,
-} from "@/features/availability/dates";
+import { localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { isDateBooked } from "./bookingDates";
@@ -18,26 +13,21 @@ type Props = {
   sitterId: string;
   bookings: Booking[];
   isBlocked: (sitterId: string, date: string) => boolean;
-  overnight: boolean;
-  startDate: string;
-  endDate: string;
-  onChange: (startDate: string, endDate: string) => void;
+  selectedDates: string[];
+  onChange: (dates: string[]) => void;
 };
 
 export function BookingDateCalendar({
   sitterId,
   bookings,
   isBlocked,
-  overnight,
-  startDate,
-  endDate,
+  selectedDates,
   onChange,
 }: Props) {
   const [visibleMonth, setVisibleMonth] = useState(() => {
     const now = new Date();
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
-  const [selectionError, setSelectionError] = useState<string | null>(null);
   const today = todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -48,84 +38,51 @@ export function BookingDateCalendar({
     const past = date < today;
     const booked = isDateBooked(bookings, sitterId, date);
     const blocked = isBlocked(sitterId, date);
-    const inRange =
-      startDate && endDate && date >= startDate && date <= endDate;
-    const endpoint = date === startDate || (endDate && date === endDate);
+    const selected = selectedDates.includes(date);
     const status = booked ? "booked" : blocked ? "unavailable" : "open";
 
     markedDates[date] = {
       selected: true,
-      selectedColor: past
-        ? colors.surfaceMuted
+      selectedColor: selected
+        ? colors.primary
+        : past
+          ? colors.surfaceMuted
         : booked
           ? colors.errorSoft
           : blocked
             ? colors.warningSoft
-            : endpoint
-              ? colors.primary
-              : inRange
-                ? colors.primarySoft
-                : colors.surface,
-      selectedTextColor: past
-        ? colors.textMuted
+            : colors.surface,
+      selectedTextColor: selected
+        ? colors.textOnPrimary
+        : past
+          ? colors.textMuted
         : booked
           ? colors.error
           : blocked
             ? colors.warning
-            : endpoint
-              ? colors.textOnPrimary
-              : inRange
-                ? colors.primary
-                : colors.text,
-      disableTouchEvent: past || booked || blocked,
-      accessibilityLabel: `${readableDate(date)}: ${status}${endpoint && !past && !booked && !blocked ? ", selected" : ""}`,
+            : colors.text,
+      disableTouchEvent: !selected && (past || booked || blocked),
+      accessibilityLabel: `${readableDate(date)}: ${selected ? "selected" : status}`,
     };
   }
 
   function chooseDate(date: string) {
+    if (selectedDates.includes(date)) {
+      onChange(selectedDates.filter((selected) => selected !== date));
+      return;
+    }
     if (
       date < today ||
       isBlocked(sitterId, date) ||
       isDateBooked(bookings, sitterId, date)
     )
       return;
-    setSelectionError(null);
-
-    if (!startDate || (endDate && endDate !== startDate) || date <= startDate) {
-      onChange(date, overnight ? "" : date);
-      return;
-    }
-
-    const range = datesInRange(startDate, date);
-    if (range.length === 0 || range.length > 366) {
-      setSelectionError("Choose a date range shorter than one year.");
-      return;
-    }
-    if (
-      range.some(
-        (day) =>
-          isBlocked(sitterId, day) || isDateBooked(bookings, sitterId, day),
-      )
-    ) {
-      setSelectionError(
-        "That range includes an unavailable or booked day. Choose another end date.",
-      );
-      return;
-    }
-    onChange(startDate, date);
+    onChange([...selectedDates, date].sort());
   }
-
-  const guidance = !startDate
-    ? "Tap an open date to start your request."
-    : !endDate || (endDate === startDate && overnight)
-      ? "Now choose a later open date for checkout."
-      : endDate === startDate
-        ? "Tap a later open date to extend the request, or continue with one day."
-        : "Tap another open date to start a new selection.";
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.help}>{guidance}</Text>
+      <Text style={styles.help}>Tap each day you need care. Tap a selected day again to remove it.</Text>
       <Calendar
         initialDate={visibleMonth}
         minDate={today}
@@ -161,31 +118,21 @@ export function BookingDateCalendar({
       </View>
       <View style={styles.dateSummary}>
         <Text style={styles.summaryText}>
-          <Text style={styles.summaryLabel}>Start: </Text>
-          {startDate ? readableDate(startDate) : "Choose a date"}
+          <Text style={styles.summaryLabel}>Selected dates: </Text>
+          {selectedDates.length > 0 ? selectedDates.map(readableDate).join(" · ") : "Choose dates"}
         </Text>
-        <Text style={styles.summaryText}>
-          <Text style={styles.summaryLabel}>End: </Text>
-          {endDate ? readableDate(endDate) : "Choose a date"}
-        </Text>
-        {startDate ? (
+        {selectedDates.length > 0 ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              onChange("", "");
-              setSelectionError(null);
+              onChange([]);
             }}
             style={styles.resetButton}
           >
-            <Text style={styles.resetText}>Choose different dates</Text>
+            <Text style={styles.resetText}>Clear dates</Text>
           </Pressable>
         ) : null}
       </View>
-      {selectionError && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {selectionError}
-        </Text>
-      )}
     </View>
   );
 }
@@ -261,11 +208,5 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fontFamily.bold,
     fontSize: 12,
-  },
-  error: {
-    color: colors.error,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 18,
   },
 });

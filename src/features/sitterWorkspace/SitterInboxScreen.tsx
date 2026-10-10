@@ -5,9 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { datesInRange, readableDate } from "@/features/availability/dates";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
-import { isDateBooked } from "@/features/bookings/bookingDates";
+import { formatBookingDates, isDateBooked } from "@/features/bookings/bookingDates";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
 import { useBookings, type Booking } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
@@ -20,7 +19,7 @@ function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespon
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}><View style={styles.ownerCopy}><Text style={styles.ownerName}>{booking.ownerName}</Text><Text style={styles.service}>{booking.serviceName} · {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"}</Text></View><BookingStatusBadge status={booking.status} /></View>
-      <Text style={styles.dates}>{readableDate(booking.startDate)} – {readableDate(booking.endDate)}</Text>
+      <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
       {booking.ownerAddress ? <Text style={styles.detail}>Care address: {booking.ownerAddress}</Text> : null}
       <Text style={styles.detail}>{booking.petDetails}</Text>
       <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>Contact: {booking.ownerContact}. Identity verification is not available yet.</Text></View>
@@ -59,11 +58,11 @@ export function SitterInboxScreen() {
           setActionError("This request no longer matches your services or pet capacity. Review your listing before accepting.");
           return;
         }
-        if (booking.serviceName === "Overnight care" && datesInRange(booking.startDate, booking.endDate).length - 1 > sitter.longStayNights) {
-          setActionError("This stay is longer than the limit on your listing.");
+        if (booking.serviceName === "Overnight care" && booking.dates.length > sitter.longStayNights) {
+          setActionError("This request has more nights than the limit on your listing.");
           return;
         }
-        if (datesInRange(booking.startDate, booking.endDate).some((date) => isBlocked(booking.sitterId, date) || isDateBooked(bookings, booking.sitterId, date, id))) {
+        if (booking.dates.some((date) => isBlocked(booking.sitterId, date) || isDateBooked(bookings, booking.sitterId, date, id))) {
           setActionError("These dates are blocked or already booked. Update your calendar before accepting.");
           return;
         }
