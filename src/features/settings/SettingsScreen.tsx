@@ -169,7 +169,7 @@ export function SettingsScreen() {
           onPress={() => router.push("/choose-role")}
           style={styles.infoRow2}
         >
-          <Ionicons name="person-outline" color={colors.primary} size={23} />
+          <Ionicons name="shuffle" color={colors.primary} size={23} />
           <View style={styles.rowCopy}>
             <Text style={styles.rowTitleSwitchAccount}>Switch account</Text>
           </View>
