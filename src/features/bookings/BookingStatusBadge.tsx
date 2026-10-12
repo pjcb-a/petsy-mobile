@@ -5,13 +5,13 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import type { BookingStatus } from "./BookingStore";
 
 export function statusLabel(status: BookingStatus): string {
-  return status === "draft" ? "Saved draft" : status === "pending" ? "Pending response" : status === "accepted" ? "Accepted" : "Declined";
+  return status === "draft" ? "Saved draft" : status === "pending" ? "Pending response" : status === "accepted" ? "Accepted" : status === "cancelled" ? "Cancelled" : "Declined";
 }
 
 export function BookingStatusBadge({ status }: { status: BookingStatus }) {
   return (
-    <View style={[styles.badge, status === "accepted" ? styles.accepted : status === "declined" ? styles.declined : status === "draft" ? styles.draft : styles.pending]}>
-      <Text style={[styles.label, status === "accepted" ? styles.acceptedText : status === "declined" ? styles.declinedText : status === "draft" ? styles.draftText : styles.pendingText]}>{statusLabel(status)}</Text>
+    <View style={[styles.badge, status === "accepted" ? styles.accepted : status === "declined" ? styles.declined : status === "cancelled" ? styles.cancelled : status === "draft" ? styles.draft : styles.pending]}>
+      <Text style={[styles.label, status === "accepted" ? styles.acceptedText : status === "declined" ? styles.declinedText : status === "cancelled" ? styles.cancelledText : status === "draft" ? styles.draftText : styles.pendingText]}>{statusLabel(status)}</Text>
     </View>
   );
 }
@@ -21,10 +21,12 @@ const styles = StyleSheet.create({
   pending: { backgroundColor: colors.warningSoft },
   accepted: { backgroundColor: colors.successSoft },
   declined: { backgroundColor: colors.errorSoft },
+  cancelled: { backgroundColor: colors.surfaceMuted },
   draft: { backgroundColor: colors.surfaceMuted },
   label: { fontFamily: fontFamily.bold, fontSize: 11 },
   pendingText: { color: colors.warning },
   acceptedText: { color: colors.success },
   declinedText: { color: colors.error },
+  cancelledText: { color: colors.textMuted },
   draftText: { color: colors.textMuted },
 });

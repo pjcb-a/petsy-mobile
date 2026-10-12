@@ -116,16 +116,32 @@ export function SettingsScreen() {
           }}
         />
 
-        {role === "owner" ? <OwnerProfileSettings profile={owner} /> : (
+        {role === "owner" ? (
+          <OwnerProfileSettings profile={owner} />
+        ) : (
           <>
             <Text style={styles.sectionTitle}>Your profile</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push("/setup-profile")} style={styles.infoRow}>
-              <Ionicons name="person-outline" color={colors.primary} size={23} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/setup-profile")}
+              style={styles.infoRow}
+            >
+              <Ionicons
+                name="person-outline"
+                color={colors.primary}
+                size={23}
+              />
               <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>Edit sitter details and availability</Text>
+                <Text style={styles.rowTitle}>
+                  Edit sitter details and availability
+                </Text>
                 <Text style={styles.rowDetail}>{sitter?.name}</Text>
               </View>
-              <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+              <Ionicons
+                name="chevron-forward"
+                color={colors.primary}
+                size={20}
+              />
             </Pressable>
           </>
         )}
@@ -147,6 +163,28 @@ export function SettingsScreen() {
           title="Stored on this device"
           detail="Profiles, ratings, requests, and availability are saved locally. They do not sync to another device yet."
         />
+        <Text style={styles.sectionTitle}>Login</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/choose-role")}
+          style={styles.infoRow2}
+        >
+          <Ionicons name="person-outline" color={colors.primary} size={23} />
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitleSwitchAccount}>Switch account</Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/")}
+          style={styles.infoRow3}
+        >
+          <Ionicons name="log-out-outline" color={colors.error} size={23} />
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitleLogoutAccount}>Log out</Text>
+          </View>
+        </Pressable>
       </ScrollView>
       <AppTabBar active="settings" mode={role} />
     </SafeAreaView>
@@ -270,7 +308,9 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
-  pressed: { opacity: 0.75 },
+  pressed: {
+    opacity: 0.75,
+  },
   infoRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -281,15 +321,56 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.card,
   },
-  rowCopy: { flex: 1, gap: spacing.xs },
-  rowTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  infoRow2: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+  },
+  infoRow3: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.errorSoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+  },
+  rowCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  rowTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
+  rowTitleSwitchAccount: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
+  rowTitleLogoutAccount: {
+    color: colors.error,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
   rowDetail: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,
     fontSize: 12,
     lineHeight: 18,
   },
-  error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  error: {
+    color: colors.error,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+  },
   retry: {
     color: colors.primary,
     fontFamily: fontFamily.bold,

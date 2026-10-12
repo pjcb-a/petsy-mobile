@@ -20,6 +20,7 @@ function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespon
     <View style={styles.card}>
       <View style={styles.cardTop}><View style={styles.ownerCopy}><Text style={styles.ownerName}>{booking.ownerName}</Text><Text style={styles.service}>{booking.serviceName} · {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"}</Text></View><BookingStatusBadge status={booking.status} /></View>
       <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
+      {booking.status === "cancelled" ? <Text style={styles.detail}>The owner cancelled this request.</Text> : null}
       {booking.ownerAddress ? <Text style={styles.detail}>Care address: {booking.ownerAddress}</Text> : null}
       <Text style={styles.detail}>{booking.petDetails}</Text>
       <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>Contact: {booking.ownerContact}. Identity verification is not available yet.</Text></View>

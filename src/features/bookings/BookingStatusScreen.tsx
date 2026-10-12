@@ -8,6 +8,7 @@ import { Screen } from "@/components/ui/Screen";
 import { todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
+import { BookingActions } from "./BookingActions";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { formatBookingDates } from "./bookingDates";
 import { useBookings } from "./BookingStore";
@@ -25,7 +26,7 @@ export function BookingStatusScreen({ bookingId }: { bookingId: string | undefin
       <Text style={styles.eyebrow}>BOOKING STATUS</Text>
       <Text style={styles.title}>{booking.sitterName}</Text>
       <BookingStatusBadge status={booking.status} />
-      <Text style={styles.statusExplanation}>{booking.status === "pending" ? "Waiting for the sitter to respond in this app." : booking.status === "accepted" ? "The sitter accepted this request in this app. Confirm details directly before care begins." : booking.status === "declined" ? "The sitter declined this request. You can look for another match." : "This older care plan has not been requested."}</Text>
+      <Text style={styles.statusExplanation}>{booking.status === "pending" ? "Waiting for the sitter to respond in this app." : booking.status === "accepted" ? "The sitter accepted this request in this app. Confirm details directly before care begins." : booking.status === "declined" ? "The sitter declined this request. You can look for another match." : booking.status === "cancelled" ? "You cancelled this request. Its dates are no longer booked." : "This older care plan has not been requested."}</Text>
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
@@ -35,6 +36,7 @@ export function BookingStatusScreen({ bookingId }: { bookingId: string | undefin
         <Text style={styles.detailLabel}>Pet details</Text><Text style={styles.detail}>{booking.petDetails}</Text>
         {booking.careNotes ? <><Text style={styles.detailLabel}>Care notes</Text><Text style={styles.detail}>{booking.careNotes}</Text></> : null}
       </View>
+      <BookingActions booking={booking} />
       {booking.rating ? <View style={styles.ratingCard}><Text style={styles.ratingTitle}>Your reliability rating</Text><Text style={styles.ratingScore}>{"★".repeat(booking.rating.score)}{"☆".repeat(5 - booking.rating.score)} · {booking.rating.score}/5</Text>{booking.rating.comment ? <Text style={styles.detail}>{booking.rating.comment}</Text> : null}</View>
         : booking.status === "accepted" && booking.dates[booking.dates.length - 1] < todayIso() ? <RatingForm bookingId={booking.id} /> : null}
       <View style={styles.placeholder}><Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} /><View style={styles.placeholderCopy}><Text style={styles.placeholderTitle}>Sitter verification</Text><Text style={styles.placeholderText}>Identity checks are not available in the app yet. Review the profile and arrange an introduction before care.</Text></View></View>

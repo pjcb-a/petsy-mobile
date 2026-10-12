@@ -6,7 +6,7 @@ import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/
 const STORAGE_KEY = "@petsy/booking-requests/v1";
 const OLD_DRAFT_KEY = "@petsy/care-request-drafts/v1";
 
-export type BookingStatus = "draft" | "pending" | "accepted" | "declined";
+export type BookingStatus = "draft" | "pending" | "accepted" | "declined" | "cancelled";
 
 export type BookingInput = {
   sitterId: string;
@@ -36,8 +36,9 @@ type BookingStoreValue = {
   error: string | null;
   createBooking: (input: BookingInput) => Promise<Booking>;
   respondToBooking: (id: string, status: "accepted" | "declined") => Promise<void>;
-  rateBooking: (id: string, score: number, comment: string) => Promise<void>;
+  cancelBooking: (id: string) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
+  rateBooking: (id: string, score: number, comment: string) => Promise<void>;
   retryLoad: () => Promise<void>;
 };
 
@@ -55,7 +56,7 @@ function isStoredBooking(value: unknown): value is Booking | LegacyBooking {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string" && typeof item.createdAt === "string"
-    && ["draft", "pending", "accepted", "declined"].includes(String(item.status))
+    && ["draft", "pending", "accepted", "declined", "cancelled"].includes(String(item.status))
     && typeof item.sitterId === "string" && typeof item.sitterName === "string"
     && typeof item.ownerName === "string" && (item.ownerAddress === undefined || typeof item.ownerAddress === "string") && typeof item.ownerContact === "string"
     && typeof item.serviceName === "string" && Number.isInteger(item.petCount)
@@ -155,6 +156,15 @@ export function BookingProvider({ children }: PropsWithChildren) {
     setBookings(next);
   }), [commit]);
 
+  const cancelBooking = useCallback((id: string) => commit(async () => {
+    const current = bookingsRef.current.find((item) => item.id === id);
+    if (!current || (current.status !== "pending" && current.status !== "accepted")) throw new Error("This booking can no longer be cancelled.");
+    const next = bookingsRef.current.map((item) => item.id === id ? { ...item, status: "cancelled" as const } : item);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    bookingsRef.current = next;
+    setBookings(next);
+  }), [commit]);
+
   const rateBooking = useCallback((id: string, score: number, comment: string) => commit(async () => {
     const current = bookingsRef.current.find((item) => item.id === id);
     if (!current || current.status !== "accepted" || current.dates[current.dates.length - 1] >= todayIso() || current.rating) throw new Error("This booking is not ready for a rating.");
@@ -174,7 +184,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
     setBookings(next);
   }), [commit]);
 
-  const value = useMemo(() => ({ bookings, isReady, error, createBooking, respondToBooking, rateBooking, deleteDraft, retryLoad }), [bookings, isReady, error, createBooking, respondToBooking, rateBooking, deleteDraft, retryLoad]);
+  const value = useMemo(() => ({ bookings, isReady, error, createBooking, respondToBooking, cancelBooking, deleteDraft, rateBooking, retryLoad }), [bookings, isReady, error, createBooking, respondToBooking, cancelBooking, deleteDraft, rateBooking, retryLoad]);
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;
 }
 
