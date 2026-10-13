@@ -32,7 +32,7 @@ export function BookingFormScreen({ sitterId }: { sitterId: string | undefined }
 
       <Text style={styles.eyebrow}>BOOK A PET SITTER</Text>
       <Text style={styles.title}>Request care for your pets</Text>
-      <Text style={styles.subtitle}>Share your details, your pets&apos; needs, and the dates you have in mind.</Text>
+      <Text style={styles.subtitle}>Review your profile and pets, then choose the care dates you have in mind.</Text>
 
       <View style={styles.sitterCard}>
         <View style={styles.avatar}><Text style={styles.initials}>{sitter.initials}</Text></View>
@@ -43,7 +43,7 @@ export function BookingFormScreen({ sitterId }: { sitterId: string | undefined }
         <Ionicons name="paw-outline" size={22} color={colors.primary} />
       </View>
 
-      <BookingForm sitter={sitter} />
+      <BookingForm key={sitter.id} sitter={sitter} />
     </Screen>
   );
 }

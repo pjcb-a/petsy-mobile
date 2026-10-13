@@ -81,10 +81,10 @@ function PetCard({ pet, index }: { pet: PetProfile; index: number }) {
         value={pet.birthday ? readableDate(pet.birthday) : "Not set"}
       />
       <Detail label="Temperament" value={pet.temperament || "Not set"} />
-      <Text numberOfLines={2} style={styles.detail}>
+      {/* <Text numberOfLines={2} style={styles.detail}>
         <Text style={styles.detailLabel}>Details: </Text>
         {pet.details || "Not set"}
-      </Text>
+      </Text> */}
       <Text numberOfLines={2} style={styles.detail}>
         <Text style={styles.detailLabel}>Care instructions: </Text>
         {pet.careNeeds || "Not set"}
@@ -120,6 +120,7 @@ export function OwnerProfileSettings({
         {profile ? (
           <>
             <Detail label="Name" value={profile.name} />
+            <Detail label="Email" value={profile.email || "Not set"} />
             <Detail label="Address or neighborhood" value={profile.address} />
             <Detail
               label="Preferred care days"
@@ -132,7 +133,27 @@ export function OwnerProfileSettings({
         )}
       </Pressable>
 
-      <Text style={styles.sectionTitle}>Pet profiles</Text>
+      <View style={styles.petAddContainer}>
+        <Text style={styles.sectionTitle}>Pet profiles</Text>
+
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/setup-profile",
+              params: { section: "owner" },
+            })
+          }
+          style={styles.petAddContent}
+        >
+          <Text style={styles.petAddButtonName}>Add pet</Text>
+          <Ionicons
+            name="add"
+            color={colors.text}
+            size={20}
+            style={styles.petAddButton}
+          />
+        </Pressable>
+      </View>
       {profile?.pets.length ? (
         profile.pets.map((pet, index) => (
           <PetCard key={index} pet={pet} index={index} />
@@ -169,6 +190,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
   },
+  petAddContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  petAddContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.primarySoft,
+    borderWidth: 6,
+    borderStyle: "solid",
+    borderColor: colors.primarySoft,
+    borderRadius: radius.button,
+    color: colors.primary,
+    gap: spacing.xs,
+  },
+  petAddButton: {
+    color: colors.primary,
+  },
+  petAddButtonName: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+  },
   cardTitle: {
     flex: 1,
     color: colors.text,
@@ -192,7 +236,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xs,
   },
-  petHeading: { flex: 1, gap: spacing.xs },
+  petHeading: {
+    flex: 1,
+    gap: spacing.xs,
+  },
   subline: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,

@@ -17,8 +17,8 @@ export function SitterCalendarScreen() {
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>YOUR AVAILABILITY</Text>
-        <Text style={styles.title}>Set your open dates</Text>
-        <Text style={styles.subtitle}>Editing {sitter?.name ?? "your profile"}. Your chosen pattern and date changes appear on your owner-facing profile.</Text>
+        <Text style={styles.title}>Set your open dates and times</Text>
+        <Text style={styles.subtitle}>Editing {sitter?.name ?? "your profile"}. Your chosen dates and times appear in booking requests.</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push("/setup-profile")} style={styles.patternButton}><Text style={styles.patternText}>Change {profile?.schedule.mode === "weekly" ? "weekly pattern" : profile?.schedule.mode === "custom" ? "chosen dates" : "schedule pattern"}</Text></Pressable>
         <AvailabilityCalendar sitterId={activeSitterId} editable />
       </ScrollView>

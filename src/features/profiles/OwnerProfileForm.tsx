@@ -18,6 +18,7 @@ import { Screen } from "@/components/ui/Screen";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BirthdayPicker } from "./BirthdayPicker";
+import { isValidEmail } from "./email";
 import { formatPetAge } from "./petAge";
 import type { OwnerProfile, PetProfile, Schedule } from "./ProfileStore";
 import { emptySchedule, SchedulePicker } from "./SchedulePicker";
@@ -47,6 +48,7 @@ function Field({
   onChange,
   placeholder,
   multiline = false,
+  emailField = false,
   error,
 }: {
   label: string;
@@ -54,6 +56,7 @@ function Field({
   onChange: (value: string) => void;
   placeholder: string;
   multiline?: boolean;
+  emailField?: boolean;
   error?: string;
 }) {
   return (
@@ -66,6 +69,9 @@ function Field({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
+        keyboardType={emailField ? "email-address" : undefined}
+        autoCapitalize={emailField ? "none" : undefined}
+        autoComplete={emailField ? "email" : undefined}
         textAlignVertical={multiline ? "top" : "center"}
         style={[styles.input, multiline && styles.multiline]}
       />
@@ -80,12 +86,14 @@ function Field({
 
 function validateOwner(
   name: string,
+  email: string,
   address: string,
   schedule: Schedule,
 ): Errors {
   const next: Errors = {};
   if (name.trim().length < 2 || name.trim().length > 80)
     next.name = "Enter a name between 2 and 80 characters.";
+  if (!isValidEmail(email)) next.email = "Enter a valid email address.";
   if (address.trim().length < 5 || address.trim().length > 200)
     next.address =
       "Enter an address or neighborhood between 5 and 200 characters.";
@@ -126,6 +134,7 @@ export function OwnerProfileForm({
   selectedPetIndex?: number;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [schedule, setSchedule] = useState(initial?.schedule ?? emptySchedule);
   const [petCount, setPetCount] = useState(initial?.petCount ?? 1);
@@ -208,6 +217,7 @@ export function OwnerProfileForm({
     try {
       await save({
         name: name.trim(),
+        email: email.trim(),
         address: address.trim(),
         schedule,
         petCount,
@@ -231,7 +241,7 @@ export function OwnerProfileForm({
 
   async function next() {
     if (step === 0) {
-      const nextErrors = validateOwner(name, address, schedule);
+      const nextErrors = validateOwner(name, email, address, schedule);
       setErrors(nextErrors);
       if (hasErrors(nextErrors)) return;
       if (mode === "owner" && initial && petCount <= initial.petCount) {
@@ -318,6 +328,17 @@ export function OwnerProfileForm({
             }}
             placeholder="Your full name"
             error={errors.name}
+          />
+          <Field
+            label="Email"
+            value={email}
+            onChange={(value) => {
+              setEmail(value);
+              clearError("email");
+            }}
+            placeholder="you@example.com"
+            emailField
+            error={errors.email}
           />
           <Field
             label="Address or neighborhood"

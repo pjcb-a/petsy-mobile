@@ -2,11 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
 import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/dates";
+import type { PetProfile } from "@/features/profiles/ProfileStore";
 
 const STORAGE_KEY = "@petsy/booking-requests/v1";
 const OLD_DRAFT_KEY = "@petsy/care-request-drafts/v1";
 
 export type BookingStatus = "draft" | "pending" | "accepted" | "declined" | "cancelled";
+export type BookingPet = Pick<PetProfile, "name" | "birthday" | "breed" | "temperament" | "details" | "careNeeds">;
 
 export type BookingInput = {
   sitterId: string;
@@ -16,6 +18,7 @@ export type BookingInput = {
   ownerContact: string;
   serviceName: string;
   petCount: number;
+  pets: BookingPet[];
   petDetails: string;
   dates: string[];
   timePreference: string;
@@ -44,7 +47,15 @@ type BookingStoreValue = {
 
 const BookingContext = createContext<BookingStoreValue | null>(null);
 
-type LegacyBooking = Omit<Booking, "dates"> & { startDate: string; endDate: string };
+type StoredBooking = Omit<Booking, "pets"> & { pets?: BookingPet[] };
+type LegacyBooking = Omit<StoredBooking, "dates"> & { startDate: string; endDate: string };
+
+function isBookingPet(value: unknown): value is BookingPet {
+  if (!value || typeof value !== "object") return false;
+  const pet = value as Record<string, unknown>;
+  return typeof pet.name === "string" && typeof pet.birthday === "string" && typeof pet.breed === "string"
+    && typeof pet.temperament === "string" && typeof pet.details === "string" && typeof pet.careNeeds === "string";
+}
 
 function legacyDates(startDate: string, endDate: string, serviceName: string): string[] {
   const dates = datesInRange(startDate, endDate);
@@ -52,7 +63,7 @@ function legacyDates(startDate: string, endDate: string, serviceName: string): s
   return serviceName === "Overnight care" && dates.length > 1 ? dates.slice(0, -1) : dates;
 }
 
-function isStoredBooking(value: unknown): value is Booking | LegacyBooking {
+function isStoredBooking(value: unknown): value is StoredBooking | LegacyBooking {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string" && typeof item.createdAt === "string"
@@ -60,6 +71,7 @@ function isStoredBooking(value: unknown): value is Booking | LegacyBooking {
     && typeof item.sitterId === "string" && typeof item.sitterName === "string"
     && typeof item.ownerName === "string" && (item.ownerAddress === undefined || typeof item.ownerAddress === "string") && typeof item.ownerContact === "string"
     && typeof item.serviceName === "string" && Number.isInteger(item.petCount)
+    && (item.pets === undefined || (Array.isArray(item.pets) && item.pets.every(isBookingPet)))
     && typeof item.petDetails === "string"
     && ((Array.isArray(item.dates) && item.dates.length > 0 && item.dates.every((date) => typeof date === "string" && isValidIsoDate(date)))
       || (typeof item.startDate === "string" && typeof item.endDate === "string" && legacyDates(item.startDate, item.endDate, String(item.serviceName)).length > 0))
@@ -76,10 +88,10 @@ function parseBookings(raw: string | null): Booking[] {
   if (raw === null) return [];
   const parsed: unknown = JSON.parse(raw);
   if (!Array.isArray(parsed) || !parsed.every(isStoredBooking)) throw new Error("Invalid saved bookings");
-  return parsed.map((item: Booking | LegacyBooking) => {
-    if ("dates" in item) return { ...item, dates: [...new Set(item.dates)].sort() };
+  return parsed.map((item: StoredBooking | LegacyBooking) => {
+    if ("dates" in item) return { ...item, pets: item.pets ?? [], dates: [...new Set(item.dates)].sort() };
     const { startDate, endDate, ...booking } = item;
-    return { ...booking, dates: legacyDates(startDate, endDate, item.serviceName) };
+    return { ...booking, pets: item.pets ?? [], dates: legacyDates(startDate, endDate, item.serviceName) };
   });
 }
 
@@ -96,8 +108,23 @@ function migrateDrafts(raw: string | null): Booking[] {
       || typeof item.careNotes !== "string" || typeof item.introPreferred !== "boolean") throw new Error("Invalid saved draft");
     const dates = legacyDates(item.startDate, item.endDate, item.serviceName);
     if (dates.length === 0) throw new Error("Invalid saved draft dates");
-    const { startDate: _startDate, endDate: _endDate, ...draft } = item;
-    return { ...draft, dates, ownerName: "", ownerContact: "", status: "draft" } as Booking;
+    return {
+      id: item.id,
+      createdAt: item.createdAt,
+      sitterId: item.sitterId,
+      sitterName: item.sitterName,
+      ownerName: "",
+      ownerContact: "",
+      serviceName: item.serviceName,
+      petCount: item.petCount as number,
+      pets: [],
+      petDetails: item.petDetails,
+      dates,
+      timePreference: item.timePreference,
+      careNotes: item.careNotes,
+      introPreferred: item.introPreferred,
+      status: "draft",
+    };
   });
 }
 

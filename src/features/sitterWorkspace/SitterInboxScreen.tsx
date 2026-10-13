@@ -7,6 +7,7 @@ import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { formatBookingDates, isDateBooked } from "@/features/bookings/bookingDates";
+import { formatBookingPets } from "@/features/bookings/bookingPets";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
 import { useBookings, type Booking } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
@@ -22,8 +23,9 @@ function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespon
       <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
       {booking.status === "cancelled" ? <Text style={styles.detail}>The owner cancelled this request.</Text> : null}
       {booking.ownerAddress ? <Text style={styles.detail}>Care address: {booking.ownerAddress}</Text> : null}
-      <Text style={styles.detail}>{booking.petDetails}</Text>
-      <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>Contact: {booking.ownerContact}. Identity verification is not available yet.</Text></View>
+      <Text style={styles.detail}>{formatBookingPets(booking.pets, booking.petDetails)}</Text>
+      <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>{booking.ownerContact.includes("@") ? "Email" : "Contact"}: {booking.ownerContact}. Identity verification is not available yet.</Text></View>
+      {booking.timePreference ? <Text style={styles.detail}>Preferred time: {booking.timePreference}</Text> : null}
       {booking.careNotes ? <Text style={styles.detail}>Care notes: {booking.careNotes}</Text> : null}
       {booking.introPreferred ? <Text style={styles.detail}>Owner prefers a meet-and-greet first.</Text> : null}
       <View style={styles.chatBox}><Ionicons name="chatbubble-outline" size={18} color={colors.textMuted} /><Text style={styles.chatText}>In-app chat is coming later. Use the contact details above for now.</Text></View>
@@ -37,7 +39,7 @@ function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespon
 
 export function SitterInboxScreen() {
   const { bookings, isReady, error, retryLoad, respondToBooking } = useBookings();
-  const { isReady: availabilityReady, error: availabilityError, isBlocked, retryLoad: retryAvailability } = useAvailability();
+  const { isReady: availabilityReady, error: availabilityError, isBlocked, getTimeSlots, retryLoad: retryAvailability } = useAvailability();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const { activeSitterId } = useRole();
@@ -65,6 +67,10 @@ export function SitterInboxScreen() {
         }
         if (booking.dates.some((date) => isBlocked(booking.sitterId, date) || isDateBooked(bookings, booking.sitterId, date, id))) {
           setActionError("These dates are blocked or already booked. Update your calendar before accepting.");
+          return;
+        }
+        if (booking.timePreference && booking.dates.some((date) => !getTimeSlots(booking.sitterId, date).includes(booking.timePreference))) {
+          setActionError("The requested time is no longer available on every selected date. Update your calendar before accepting.");
           return;
         }
       }

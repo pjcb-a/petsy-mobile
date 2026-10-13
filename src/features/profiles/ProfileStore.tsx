@@ -31,6 +31,7 @@ export type PetProfile = {
 };
 export type OwnerProfile = {
   name: string;
+  email: string;
   address: string;
   petCount: number;
   schedule: Schedule;
@@ -223,6 +224,7 @@ function parseProfiles(raw: string | null): Profiles {
     owner: owner
       ? {
           name: owner.name as string,
+          email: typeof owner.email === "string" ? owner.email : "",
           address: owner.address as string,
           petCount: owner.petCount as number,
           schedule: owner.schedule as Schedule,

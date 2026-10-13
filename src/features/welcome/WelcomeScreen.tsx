@@ -11,7 +11,6 @@ export function WelcomeScreen() {
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.markStage}>
-          <View style={styles.halo} />
           <BrandPaw size={116} />
           <Text style={styles.markCaption}>GOOD CARE, HAPPY PAWS</Text>
         </View>
@@ -56,14 +55,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: spacing.lg,
-  },
-  halo: {
-    position: "absolute",
-    width: 162,
-    height: 162,
-    borderRadius: 81,
-    top: 22,
-    backgroundColor: colors.secondary,
   },
   markCaption: {
     color: colors.primary,

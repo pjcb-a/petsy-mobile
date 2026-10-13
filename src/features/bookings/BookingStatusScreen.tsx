@@ -11,6 +11,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { BookingActions } from "./BookingActions";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { formatBookingDates } from "./bookingDates";
+import { formatBookingPets } from "./bookingPets";
 import { useBookings } from "./BookingStore";
 
 export function BookingStatusScreen({ bookingId }: { bookingId: string | undefined }) {
@@ -30,10 +31,11 @@ export function BookingStatusScreen({ bookingId }: { bookingId: string | undefin
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
+        {booking.timePreference ? <Row label="Preferred time" value={booking.timePreference} /> : null}
         <Row label="Pets" value={`${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`} />
         <Row label="Owner" value={booking.ownerName || "Not provided"} />
         {booking.ownerAddress ? <Row label="Care address" value={booking.ownerAddress} /> : null}
-        <Text style={styles.detailLabel}>Pet details</Text><Text style={styles.detail}>{booking.petDetails}</Text>
+        <Text style={styles.detailLabel}>Pet details</Text><Text style={styles.detail}>{formatBookingPets(booking.pets, booking.petDetails)}</Text>
         {booking.careNotes ? <><Text style={styles.detailLabel}>Care notes</Text><Text style={styles.detail}>{booking.careNotes}</Text></> : null}
       </View>
       <BookingActions booking={booking} />

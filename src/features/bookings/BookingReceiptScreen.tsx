@@ -27,6 +27,7 @@ export function BookingReceiptScreen({ bookingId }: { bookingId: string | undefi
         <BookingStatusBadge status={booking.status} />
         <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
         <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
+        {booking.timePreference ? <Text style={styles.body}>Preferred time: {booking.timePreference}</Text> : null}
         <Text style={styles.body}>{booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} · {booking.ownerName}</Text>
       </View>
       <View style={styles.notice}><Ionicons name="information-circle-outline" size={20} color={colors.primary} /><Text style={styles.noticeText}>This request is stored on this device. Live delivery to another sitter account is not connected yet.</Text></View>

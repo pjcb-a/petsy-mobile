@@ -237,14 +237,6 @@ export function SitterProfileForm({
           error={errors.description}
         />
         <Field
-          label="Your care approach (optional)"
-          value={careApproach}
-          onChange={setCareApproach}
-          placeholder="How you keep pets comfortable and owners informed"
-          multiline
-          error={errors.careApproach}
-        />
-        <Field
           label="Years of experience"
           value={experienceYears}
           onChange={(value) =>

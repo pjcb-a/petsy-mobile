@@ -143,6 +143,18 @@ export function SettingsScreen() {
                 size={20}
               />
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/sitters/calendar")}
+              style={styles.infoRow}
+            >
+              <Ionicons name="calendar-outline" color={colors.primary} size={23} />
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle}>Manage available dates and times</Text>
+                <Text style={styles.rowDetail}>Set the times owners can request</Text>
+              </View>
+              <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+            </Pressable>
           </>
         )}
 
@@ -155,7 +167,7 @@ export function SettingsScreen() {
         <InfoRow
           icon="chatbubble-outline"
           title="Messaging"
-          detail="In-app chat is planned. Booking requests currently use contact details supplied by the owner."
+          detail="In-app chat is planned. Booking requests include the owner's saved email."
         />
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow
@@ -323,7 +335,7 @@ const styles = StyleSheet.create({
   },
   infoRow2: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.primarySoft,
@@ -333,7 +345,7 @@ const styles = StyleSheet.create({
   },
   infoRow3: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: spacing.md,
     padding: spacing.md,
     backgroundColor: colors.errorSoft,
