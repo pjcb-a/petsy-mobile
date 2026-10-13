@@ -20,11 +20,15 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { BirthdayPicker } from "./BirthdayPicker";
 import { isValidEmail } from "./email";
 import { formatPetAge } from "./petAge";
-import type { OwnerProfile, PetProfile, Schedule } from "./ProfileStore";
-import { emptySchedule, SchedulePicker } from "./SchedulePicker";
+import { combinedPetNotes } from "./petNotes";
+import { breedOptionsFor, isPetGender, isPetType, PET_TYPES, temperamentOptionsFor, type PetType } from "./petOptions";
+import { PetSelectField } from "./PetSelectField";
+import type { OwnerProfile, PetProfile } from "./ProfileStore";
 
 const emptyPet = (): PetProfile => ({
   name: "",
+  petType: undefined,
+  gender: undefined,
   birthday: "",
   breed: "",
   temperament: "",
@@ -34,13 +38,6 @@ const emptyPet = (): PetProfile => ({
 });
 
 type Errors = Record<string, string | undefined>;
-
-function scheduleError(schedule: Schedule): string | undefined {
-  if (schedule.mode === "custom" && schedule.dates.length === 0)
-    return "Choose at least one date or use Not set.";
-  if (schedule.mode === "weekly" && schedule.weekdays.length === 0)
-    return "Choose at least one weekday or use Not set.";
-}
 
 function Field({
   label,
@@ -88,7 +85,6 @@ function validateOwner(
   name: string,
   email: string,
   address: string,
-  schedule: Schedule,
 ): Errors {
   const next: Errors = {};
   if (name.trim().length < 2 || name.trim().length > 80)
@@ -97,7 +93,6 @@ function validateOwner(
   if (address.trim().length < 5 || address.trim().length > 200)
     next.address =
       "Enter an address or neighborhood between 5 and 200 characters.";
-  next.schedule = scheduleError(schedule);
   return next;
 }
 
@@ -105,16 +100,18 @@ function validatePet(pet: PetProfile): Errors {
   const next: Errors = {};
   if (pet.name.trim().length < 2 || pet.name.trim().length > 80)
     next.name = "Enter a name between 2 and 80 characters.";
+  if (!pet.gender) next.gender = "Choose boy or girl.";
+  if (!pet.petType) next.petType = "Choose a pet type.";
   if (!formatPetAge(pet.birthday))
     next.birthday = "Enter a valid birthday on or before today.";
-  if (pet.breed.trim().length < 2 || pet.breed.trim().length > 80)
-    next.breed = "Enter a breed or mix between 2 and 80 characters.";
-  if (pet.temperament.trim().length < 3 || pet.temperament.trim().length > 200)
-    next.temperament = "Describe temperament in 3–200 characters.";
-  if (pet.details.trim().length < 3 || pet.details.trim().length > 500)
-    next.details = "Enter details in 3–500 characters.";
-  if (pet.careNeeds.trim().length < 3 || pet.careNeeds.trim().length > 1000)
-    next.careNeeds = "Enter care instructions in 3–1,000 characters.";
+  if (breedOptionsFor(pet.petType).length > 0 && !pet.breed.trim())
+    next.breed = "Choose a breed, Mixed breed, Other, or Unknown.";
+  else if (pet.breed.length > 80)
+    next.breed = "Keep the breed under 80 characters.";
+  if (!pet.temperament || !temperamentOptionsFor(pet.petType).includes(pet.temperament))
+    next.temperament = "Choose a temperament or Not sure.";
+  if (combinedPetNotes(pet).length > 2000)
+    next.details = "Keep additional details under 2,000 characters.";
   return next;
 }
 
@@ -136,7 +133,6 @@ export function OwnerProfileForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
-  const [schedule, setSchedule] = useState(initial?.schedule ?? emptySchedule);
   const [petCount, setPetCount] = useState(initial?.petCount ?? 1);
   const [pets, setPets] = useState<PetProfile[]>(initial?.pets ?? [emptyPet()]);
   const [step, setStep] = useState(mode === "pet" ? selectedPetIndex + 1 : 0);
@@ -158,13 +154,49 @@ export function OwnerProfileForm({
     setSaveError(null);
   }
 
-  function updatePet(field: keyof PetProfile, value: string | null) {
+  function updatePet<K extends keyof PetProfile>(field: K, value: PetProfile[K]) {
     setPets((current) => {
       const next = [...current];
       next[petIndex] = { ...(next[petIndex] ?? emptyPet()), [field]: value };
       return next;
     });
     clearError(field);
+  }
+
+  function updatePetNotes(value: string) {
+    setPets((current) => {
+      const next = [...current];
+      next[petIndex] = { ...(next[petIndex] ?? emptyPet()), details: value, careNeeds: "" };
+      return next;
+    });
+    clearError("details");
+  }
+
+  function changePetType(nextType: PetType) {
+    setPets((current) => {
+      const next = [...current];
+      const previous = next[petIndex] ?? emptyPet();
+      if (previous.petType === nextType) return current;
+      const allowedBreeds = breedOptionsFor(nextType);
+      const allowedTemperaments = temperamentOptionsFor(nextType);
+      const breed = allowedBreeds.includes(previous.breed) ? previous.breed : "";
+      const temperament = allowedTemperaments.includes(previous.temperament) ? previous.temperament : "";
+      // Older profiles have no pet type. Keep any displaced free-text values in notes.
+      const archived = !previous.petType ? [
+        previous.breed && !breed ? `Previously saved breed: ${previous.breed}` : "",
+        previous.temperament && !temperament ? `Previously saved temperament: ${previous.temperament}` : "",
+      ].filter(Boolean) : [];
+      next[petIndex] = {
+        ...previous,
+        petType: nextType,
+        breed,
+        temperament,
+        ...(archived.length ? { details: [combinedPetNotes(previous), ...archived].filter(Boolean).join("\n\n"), careNeeds: "" } : {}),
+      };
+      return next;
+    });
+    setErrors((current) => ({ ...current, petType: undefined, breed: undefined, temperament: undefined, details: undefined }));
+    setSaveError(null);
   }
 
   async function pickImage() {
@@ -219,10 +251,11 @@ export function OwnerProfileForm({
         name: name.trim(),
         email: email.trim(),
         address: address.trim(),
-        schedule,
         petCount,
         pets: profilePets.slice(0, petCount).map((item) => ({
           name: item.name.trim(),
+          petType: item.petType,
+          gender: item.gender,
           birthday: item.birthday,
           breed: item.breed.trim(),
           temperament: item.temperament.trim(),
@@ -241,7 +274,7 @@ export function OwnerProfileForm({
 
   async function next() {
     if (step === 0) {
-      const nextErrors = validateOwner(name, email, address, schedule);
+      const nextErrors = validateOwner(name, email, address);
       setErrors(nextErrors);
       if (hasErrors(nextErrors)) return;
       if (mode === "owner" && initial && petCount <= initial.petCount) {
@@ -350,21 +383,6 @@ export function OwnerProfileForm({
             placeholder="Street or area, Metro Manila"
             error={errors.address}
           />
-          <View>
-            <SchedulePicker
-              value={schedule}
-              onChange={(value) => {
-                setSchedule(value);
-                clearError("schedule");
-              }}
-              audience="owner"
-            />
-            {errors.schedule && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {errors.schedule}
-              </Text>
-            )}
-          </View>
           <View style={styles.field}>
             <Text style={styles.label}>Number of pets</Text>
             <View style={styles.counter}>
@@ -419,6 +437,25 @@ export function OwnerProfileForm({
             placeholder="Your pet's name"
             error={errors.name}
           />
+          <PetSelectField
+            label="Gender"
+            value={pet.gender ?? ""}
+            options={[
+              { label: "Boy", value: "Boy", icon: "male" },
+              { label: "Girl", value: "Girl", icon: "female" },
+            ]}
+            onChange={(value) => { if (isPetGender(value)) updatePet("gender", value); }}
+            placeholder="Choose boy or girl"
+            error={errors.gender}
+          />
+          <PetSelectField
+            label="Pet type"
+            value={pet.petType ?? ""}
+            options={PET_TYPES.map((type) => ({ label: type, value: type }))}
+            onChange={(value) => { if (isPetType(value)) changePetType(value); }}
+            placeholder="Choose pet type"
+            error={errors.petType}
+          />
           <View style={styles.field}>
             <Text style={styles.label}>Birthday</Text>
             <BirthdayPicker value={pet.birthday} onChange={(value) => updatePet("birthday", value)} />
@@ -437,35 +474,40 @@ export function OwnerProfileForm({
               </Text>
             )}
           </View>
-          <Field
-            label="Breed"
-            value={pet.breed}
-            onChange={(value) => updatePet("breed", value)}
-            placeholder="Breed or mix"
-            error={errors.breed}
-          />
-          <Field
+          {pet.petType && breedOptionsFor(pet.petType).length > 0 ? (
+            <PetSelectField
+              label="Breed"
+              value={pet.breed}
+              options={[
+                ...breedOptionsFor(pet.petType).map((breed) => ({ label: breed, value: breed })),
+                ...(pet.breed && !breedOptionsFor(pet.petType).includes(pet.breed)
+                  ? [{ label: `${pet.breed} (saved)`, value: pet.breed }]
+                  : []),
+              ]}
+              onChange={(value) => updatePet("breed", value)}
+              placeholder="Search and choose breed"
+              searchable
+              error={errors.breed}
+            />
+          ) : pet.petType ? (
+            <Text style={styles.agePreview}>Breed choices are not available for this pet type. Add any breed or species details below if needed.</Text>
+          ) : null}
+          <PetSelectField
             label="Temperament"
             value={pet.temperament}
+            options={temperamentOptionsFor(pet.petType).map((item) => ({ label: item, value: item }))}
             onChange={(value) => updatePet("temperament", value)}
-            placeholder="Calm, playful, shy..."
+            placeholder={pet.petType ? "Choose temperament" : "Choose pet type first"}
+            disabled={!pet.petType}
             error={errors.temperament}
           />
           <Field
-            label="Details"
-            value={pet.details}
-            onChange={(value) => updatePet("details", value)}
-            placeholder="Anything else a sitter should know"
+            label="Additional details and care instructions (optional)"
+            value={combinedPetNotes(pet)}
+            onChange={updatePetNotes}
+            placeholder="Feeding, medication, routines, or anything else a sitter should know"
             multiline
             error={errors.details}
-          />
-          <Field
-            label="Care instructions and needs"
-            value={pet.careNeeds}
-            onChange={(value) => updatePet("careNeeds", value)}
-            placeholder="Feeding, medication, routines, accessibility needs"
-            multiline
-            error={errors.careNeeds}
           />
           <View style={styles.field}>
             <Text style={styles.label}>

@@ -1,13 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
@@ -54,7 +48,9 @@ function CareOption({
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.navigate({ pathname: "/sitters", params: { care } })}
+      onPress={() =>
+        router.navigate({ pathname: "/sitters", params: { care } })
+      }
       style={({ pressed }) => [styles.careOption, pressed && styles.pressed]}
     >
       <View style={styles.careIcon}>
@@ -75,7 +71,10 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topRow}>
           <BrandMark compact />
           <View style={styles.location}>
@@ -84,7 +83,7 @@ export function HomeScreen() {
               name="location-outline"
               size={15}
             />
-            <Text style={styles.locationText}>Metro Manila</Text>
+            <Text style={styles.locationText}>Naga City</Text>
           </View>
         </View>
 
@@ -99,7 +98,9 @@ export function HomeScreen() {
           <View style={styles.heroTop}>
             <View style={styles.heroCopy}>
               <Text style={styles.heroEyebrow}>FIND THE RIGHT CARE</Text>
-              <Text style={styles.heroTitle}>A caring match is a tap away.</Text>
+              <Text style={styles.heroTitle}>
+                A caring match is a tap away.
+              </Text>
             </View>
             <View style={styles.heroMark}>
               <Ionicons color={colors.primary} name="paw" size={29} />
@@ -207,7 +208,14 @@ const styles = StyleSheet.create({
   },
   heroTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   heroCopy: { flex: 1, minWidth: 0 },
-  heroMark: { width: 54, height: 54, borderRadius: 17, backgroundColor: colors.secondary, alignItems: "center", justifyContent: "center" },
+  heroMark: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   heroEyebrow: {
     color: colors.textOnPrimary,
     opacity: 0.9,
@@ -318,7 +326,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
   },
-  seeAllButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  seeAllButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
   seeAll: {
     color: colors.primary,
     fontFamily: fontFamily.extrabold,

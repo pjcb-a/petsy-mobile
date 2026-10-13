@@ -3,12 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { PropsWithChildren } from "react";
 import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/dates";
 import type { PetProfile } from "@/features/profiles/ProfileStore";
+import { isPetGender, isPetType } from "@/features/profiles/petOptions";
 
 const STORAGE_KEY = "@petsy/booking-requests/v1";
 const OLD_DRAFT_KEY = "@petsy/care-request-drafts/v1";
 
 export type BookingStatus = "draft" | "pending" | "accepted" | "declined" | "cancelled";
-export type BookingPet = Pick<PetProfile, "name" | "birthday" | "breed" | "temperament" | "details" | "careNeeds">;
+export type BookingPet = Pick<PetProfile, "name" | "petType" | "gender" | "birthday" | "breed" | "temperament" | "details" | "careNeeds">;
 
 export type BookingInput = {
   sitterId: string;
@@ -53,7 +54,9 @@ type LegacyBooking = Omit<StoredBooking, "dates"> & { startDate: string; endDate
 function isBookingPet(value: unknown): value is BookingPet {
   if (!value || typeof value !== "object") return false;
   const pet = value as Record<string, unknown>;
-  return typeof pet.name === "string" && typeof pet.birthday === "string" && typeof pet.breed === "string"
+  return typeof pet.name === "string" && (pet.petType === undefined || isPetType(pet.petType))
+    && (pet.gender === undefined || isPetGender(pet.gender))
+    && typeof pet.birthday === "string" && typeof pet.breed === "string"
     && typeof pet.temperament === "string" && typeof pet.details === "string" && typeof pet.careNeeds === "string";
 }
 

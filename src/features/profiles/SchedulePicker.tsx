@@ -9,62 +9,212 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import type { Schedule } from "./ProfileStore";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const emptySchedule: Schedule = { mode: "none", dates: [], weekdays: [] };
+export const emptySchedule: Schedule = {
+  mode: "none",
+  dates: [],
+  weekdays: [],
+};
 
-export function SchedulePicker({ value, onChange, audience }: { value: Schedule; onChange: (next: Schedule) => void; audience: "owner" | "sitter" }) {
+export function SchedulePicker({
+  value,
+  onChange,
+  audience,
+}: {
+  value: Schedule;
+  onChange: (next: Schedule) => void;
+  audience: "owner" | "sitter";
+}) {
   const [monthOffset, setMonthOffset] = useState(0);
   const now = new Date();
-  const currentMonth = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1, 12);
+  const currentMonth = new Date(
+    now.getFullYear(),
+    now.getMonth() + monthOffset,
+    1,
+    12,
+  );
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 12, 0, 12);
   const today = todayIso();
   const maxDate = localIsoDate(lastDay);
-  const markedDates = Object.fromEntries(value.dates.map((date) => [date, { selected: true, selectedColor: colors.primary }]));
+  const markedDates = Object.fromEntries(
+    value.dates.map((date) => [
+      date,
+      { selected: true, selectedColor: colors.primary },
+    ]),
+  );
 
-  function chooseMode(mode: Schedule["mode"]) { onChange({ ...value, mode }); }
-  function toggleWeekday(day: number) { onChange({ ...value, weekdays: value.weekdays.includes(day) ? value.weekdays.filter((item) => item !== day) : [...value.weekdays, day].sort() }); }
-  function toggleDate(date: string) { onChange({ ...value, dates: value.dates.includes(date) ? value.dates.filter((item) => item !== date) : [...value.dates, date].sort() }); }
+  function chooseMode(mode: Schedule["mode"]) {
+    onChange({ ...value, mode });
+  }
+  function toggleWeekday(day: number) {
+    onChange({
+      ...value,
+      weekdays: value.weekdays.includes(day)
+        ? value.weekdays.filter((item) => item !== day)
+        : [...value.weekdays, day].sort(),
+    });
+  }
+  function toggleDate(date: string) {
+    onChange({
+      ...value,
+      dates: value.dates.includes(date)
+        ? value.dates.filter((item) => item !== date)
+        : [...value.dates, date].sort(),
+    });
+  }
 
-  return <View style={styles.wrapper}>
-    <Text style={styles.heading}>{audience === "sitter" ? "Available days" : "Preferred care days"} <Text style={styles.optional}>(optional)</Text></Text>
-    <Text style={styles.help}>{audience === "sitter" ? "Leave open to show every unblocked day. You can adjust dates later." : "Add dates if you already know when you may need care."}</Text>
-    <View style={styles.modeRow}>
-      {([["none", "Not set"], ["custom", "Pick dates"], ["weekly", "Repeat weekly"]] as const).map(([mode, label]) =>
-        <Pressable key={mode} accessibilityRole="radio" accessibilityState={{ selected: value.mode === mode }} onPress={() => chooseMode(mode)} style={[styles.modeButton, value.mode === mode && styles.activeMode]}><Text style={[styles.modeText, value.mode === mode && styles.activeText]}>{label}</Text></Pressable>)}
+  return (
+    <View style={styles.wrapper}>
+      <Text style={styles.help}>
+        {audience === "sitter"
+          ? "Leave open to show every unblocked day. You can adjust dates later."
+          : "Add dates if you already know when you may need care."}
+      </Text>
+      <View style={styles.modeRow}>
+        {(
+          [
+            ["none", "Not set"],
+            ["custom", "Pick dates"],
+            ["weekly", "Repeat weekly"],
+          ] as const
+        ).map(([mode, label]) => (
+          <Pressable
+            key={mode}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: value.mode === mode }}
+            onPress={() => chooseMode(mode)}
+            style={[
+              styles.modeButton,
+              value.mode === mode && styles.activeMode,
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeText,
+                value.mode === mode && styles.activeText,
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {value.mode === "weekly" && (
+        <View style={styles.weekRow}>
+          {DAYS.map((day, index) => (
+            <Pressable
+              key={day}
+              accessibilityLabel={day}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: value.weekdays.includes(index) }}
+              onPress={() => toggleWeekday(index)}
+              style={[
+                styles.weekdayButton,
+                value.weekdays.includes(index) && styles.selectedDay,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.weekdayText,
+                  value.weekdays.includes(index) && styles.selectedText,
+                ]}
+              >
+                {day.slice(0, 1)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {value.mode === "custom" && (
+        <View style={styles.calendar}>
+          <Calendar
+            initialDate={localIsoDate(currentMonth)}
+            minDate={today}
+            maxDate={maxDate}
+            markedDates={markedDates}
+            onDayPress={(day) => {
+              if (day.dateString >= today && day.dateString <= maxDate)
+                toggleDate(day.dateString);
+            }}
+            onMonthChange={(date) =>
+              setMonthOffset(
+                (date.year - now.getFullYear()) * 12 +
+                  date.month -
+                  now.getMonth() -
+                  1,
+              )
+            }
+            disableArrowLeft={monthOffset === 0}
+            disableArrowRight={monthOffset === 11}
+            disableAllTouchEventsForDisabledDays
+            hideExtraDays
+            theme={calendarTheme}
+          />
+          <Text style={styles.help}>
+            {value.dates.length} {value.dates.length === 1 ? "date" : "dates"}{" "}
+            selected. Move between months to add more.
+          </Text>
+        </View>
+      )}
     </View>
-    {value.mode === "weekly" && <View style={styles.weekRow}>{DAYS.map((day, index) => <Pressable key={day} accessibilityLabel={day} accessibilityRole="checkbox" accessibilityState={{ checked: value.weekdays.includes(index) }} onPress={() => toggleWeekday(index)} style={[styles.weekdayButton, value.weekdays.includes(index) && styles.selectedDay]}><Text style={[styles.weekdayText, value.weekdays.includes(index) && styles.selectedText]}>{day.slice(0, 1)}</Text></Pressable>)}</View>}
-    {value.mode === "custom" && <View style={styles.calendar}>
-      <Calendar
-        initialDate={localIsoDate(currentMonth)}
-        minDate={today}
-        maxDate={maxDate}
-        markedDates={markedDates}
-        onDayPress={(day) => { if (day.dateString >= today && day.dateString <= maxDate) toggleDate(day.dateString); }}
-        onMonthChange={(date) => setMonthOffset((date.year - now.getFullYear()) * 12 + date.month - now.getMonth() - 1)}
-        disableArrowLeft={monthOffset === 0}
-        disableArrowRight={monthOffset === 11}
-        disableAllTouchEventsForDisabledDays
-        hideExtraDays
-        theme={calendarTheme}
-      />
-      <Text style={styles.help}>{value.dates.length} {value.dates.length === 1 ? "date" : "dates"} selected. Move between months to add more.</Text>
-    </View>}
-  </View>;
+  );
 }
 
 const styles = StyleSheet.create({
   wrapper: { gap: spacing.md },
   heading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 15 },
   optional: { color: colors.textMuted, fontFamily: fontFamily.regular },
-  help: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  help: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+  },
   modeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  modeButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.pill, backgroundColor: colors.surface },
-  activeMode: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  modeText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12 },
+  modeButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  activeMode: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  modeText: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.bold,
+    fontSize: 12,
+  },
   activeText: { color: colors.primary },
-  weekRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.xs },
-  weekdayButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.borderStrong },
-  weekdayText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 13 },
+  weekRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  weekdayButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  weekdayText: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.bold,
+    fontSize: 13,
+  },
   selectedDay: { backgroundColor: colors.primary, borderColor: colors.primary },
   selectedText: { color: colors.textOnPrimary },
-  calendar: { gap: spacing.sm, padding: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card },
+  calendar: {
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+  },
 });

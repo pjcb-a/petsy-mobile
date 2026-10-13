@@ -11,8 +11,9 @@ import {
 } from "react";
 
 import { formatPetAge } from "./petAge";
+import { breedOptionsFor, isPetGender, isPetType, type PetGender, type PetType } from "./petOptions";
 
-const KEY = "@petsy/profiles/v1";
+export const PROFILE_STORAGE_KEY = "@petsy/profiles/v1";
 
 export type Schedule = {
   mode: "none" | "custom" | "weekly";
@@ -21,6 +22,8 @@ export type Schedule = {
 };
 export type PetProfile = {
   name: string;
+  petType?: PetType;
+  gender?: PetGender;
   birthday: string;
   previousAge?: string;
   breed: string;
@@ -34,7 +37,6 @@ export type OwnerProfile = {
   email: string;
   address: string;
   petCount: number;
-  schedule: Schedule;
   pets: PetProfile[];
 };
 export type SitterListing = {
@@ -84,6 +86,8 @@ function isPetProfile(value: unknown): value is PetProfile {
   const pet = value as Record<string, unknown>;
   return (
     typeof pet.name === "string" &&
+    (pet.petType === undefined || isPetType(pet.petType)) &&
+    (pet.gender === undefined || isPetGender(pet.gender)) &&
     (typeof pet.birthday === "string" || typeof pet.age === "string") &&
     typeof pet.breed === "string" &&
     typeof pet.temperament === "string" &&
@@ -93,6 +97,14 @@ function isPetProfile(value: unknown): value is PetProfile {
   );
 }
 
+export function hasCompletePetProfile(pet: Pick<PetProfile, "name" | "petType" | "gender" | "birthday" | "breed" | "temperament">): boolean {
+  return pet.name.trim().length >= 2 &&
+    formatPetAge(pet.birthday) !== null &&
+    pet.temperament.trim().length > 0 &&
+    (!pet.petType || !!pet.gender) &&
+    ((!!pet.petType && breedOptionsFor(pet.petType).length === 0) || pet.breed.trim().length > 0);
+}
+
 export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
   return !!profile &&
     profile.name.trim().length >= 2 &&
@@ -100,14 +112,7 @@ export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
     profile.petCount >= 1 &&
     profile.petCount <= 20 &&
     profile.pets.length === profile.petCount &&
-    profile.pets.every((pet) =>
-      pet.name.trim().length >= 2 &&
-      formatPetAge(pet.birthday) !== null &&
-      pet.breed.trim().length > 0 &&
-      pet.temperament.trim().length > 0 &&
-      pet.details.trim().length > 0 &&
-      pet.careNeeds.trim().length > 0,
-    );
+    profile.pets.every(hasCompletePetProfile);
 }
 
 const serviceUnits: Record<string, CareService["unit"]> = {
@@ -204,7 +209,6 @@ function parseProfiles(raw: string | null): Profiles {
       !Number.isInteger(owner.petCount) ||
       Number(owner.petCount) < 1 ||
       Number(owner.petCount) > 20 ||
-      !isSchedule(owner.schedule) ||
       (Array.isArray(owner.pets)
         ? owner.pets.length !== owner.petCount || !owner.pets.every(isPetProfile)
         : typeof owner.petDetails !== "string" || typeof owner.careNeeds !== "string"))
@@ -227,10 +231,11 @@ function parseProfiles(raw: string | null): Profiles {
           email: typeof owner.email === "string" ? owner.email : "",
           address: owner.address as string,
           petCount: owner.petCount as number,
-          schedule: owner.schedule as Schedule,
           pets: Array.isArray(owner.pets)
             ? (owner.pets as Record<string, unknown>[]).map((pet) => ({
                 name: pet.name as string,
+                petType: isPetType(pet.petType) ? pet.petType : undefined,
+                gender: isPetGender(pet.gender) ? pet.gender : undefined,
                 birthday: typeof pet.birthday === "string" ? pet.birthday : "",
                 previousAge: typeof pet.birthday === "string" ? undefined : pet.age as string,
                 breed: pet.breed as string,
@@ -241,6 +246,8 @@ function parseProfiles(raw: string | null): Profiles {
               }))
             : Array.from({ length: owner.petCount as number }, (_, index) => ({
                 name: "",
+                petType: undefined,
+                gender: undefined,
                 birthday: "",
                 breed: "",
                 temperament: "",
@@ -263,7 +270,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setIsReady(false);
     setError(null);
     try {
-      setProfiles(parseProfiles(await AsyncStorage.getItem(KEY)));
+      setProfiles(parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY)));
       setIsReady(true);
     } catch {
       setError("Your profiles could not be loaded. Please try again.");
@@ -282,7 +289,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       if (!isReady) throw new Error("Profiles are still loading.");
       setError(null);
       try {
-        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
         setProfiles(next);
       } catch {
         setError("Your profile could not be saved. Please try again.");

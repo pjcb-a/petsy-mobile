@@ -8,30 +8,8 @@ import type {
   PetProfile,
 } from "@/features/profiles/ProfileStore";
 import { formatPetAge } from "@/features/profiles/petAge";
+import { combinedPetNotes } from "@/features/profiles/petNotes";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
-
-const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
-
-function scheduleSummary(profile: OwnerProfile): string {
-  const schedule = profile.schedule;
-  if (schedule.mode === "none") return "Not set";
-  if (schedule.mode === "weekly")
-    return (
-      schedule.weekdays.map((day) => WEEKDAYS[day]).join(", ") || "Not set"
-    );
-  const dates = schedule.dates.map(readableDate);
-  return dates.length > 3
-    ? `${dates.slice(0, 3).join(", ")} +${dates.length - 3} more`
-    : dates.join(", ") || "Not set";
-}
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -71,7 +49,7 @@ function PetCard({ pet, index }: { pet: PetProfile; index: number }) {
         <View style={styles.petHeading}>
           <Text style={styles.cardTitle}>{pet.name || `Pet ${index + 1}`}</Text>
           <Text style={styles.subline}>
-            {[pet.breed, age].filter(Boolean).join(" · ")}
+            {[pet.petType, pet.breed, age].filter(Boolean).join(" · ")}
           </Text>
         </View>
         <Ionicons name="create-outline" color={colors.primary} size={20} />
@@ -80,14 +58,12 @@ function PetCard({ pet, index }: { pet: PetProfile; index: number }) {
         label="Birthday"
         value={pet.birthday ? readableDate(pet.birthday) : "Not set"}
       />
+      <Detail label="Pet type" value={pet.petType || "Not set"} />
+      <Detail label="Gender" value={pet.gender || "Not set"} />
       <Detail label="Temperament" value={pet.temperament || "Not set"} />
-      {/* <Text numberOfLines={2} style={styles.detail}>
-        <Text style={styles.detailLabel}>Details: </Text>
-        {pet.details || "Not set"}
-      </Text> */}
-      <Text numberOfLines={2} style={styles.detail}>
-        <Text style={styles.detailLabel}>Care instructions: </Text>
-        {pet.careNeeds || "Not set"}
+      <Text numberOfLines={3} style={styles.detail}>
+        <Text style={styles.detailLabel}>Additional details and care instructions: </Text>
+        {combinedPetNotes(pet) || "Not set"}
       </Text>
     </Pressable>
   );
@@ -122,10 +98,6 @@ export function OwnerProfileSettings({
             <Detail label="Name" value={profile.name} />
             <Detail label="Email" value={profile.email || "Not set"} />
             <Detail label="Address or neighborhood" value={profile.address} />
-            <Detail
-              label="Preferred care days"
-              value={scheduleSummary(profile)}
-            />
             <Detail label="Number of pets" value={String(profile.petCount)} />
           </>
         ) : (

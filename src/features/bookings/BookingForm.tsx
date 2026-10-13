@@ -20,9 +20,10 @@ import {
   type BookingInput,
 } from "@/features/bookings/BookingStore";
 import { isDateBooked } from "@/features/bookings/bookingDates";
-import { useProfiles } from "@/features/profiles/ProfileStore";
+import { hasCompletePetProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { formatPetAge } from "@/features/profiles/petAge";
+import { combinedPetNotes } from "@/features/profiles/petNotes";
 import type { Sitter } from "@/features/sitters/model";
 import {
   colors,
@@ -70,7 +71,7 @@ function validate(
   else if (input.petCount > sitter.maxPets) {
     errors.petCount = `This sitter can care for up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"} at a time.`;
   }
-  if (input.pets.length === 0 || input.pets.some((pet) => !pet.name.trim() || !formatPetAge(pet.birthday) || !pet.breed.trim() || !pet.temperament.trim() || !pet.details.trim() || !pet.careNeeds.trim()))
+  if (input.pets.length === 0 || input.pets.some((pet) => !hasCompletePetProfile(pet)))
     errors.petDetails = "Complete your registered pet profiles in Settings.";
   if (input.dates.length === 0) errors.dates = "Choose at least one care date.";
   else if (
@@ -148,8 +149,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
-    const pets: BookingPet[] = registeredPets.map(({ name, birthday, breed, temperament, details, careNeeds }) => ({
-      name, birthday, breed, temperament, details, careNeeds,
+    const pets: BookingPet[] = registeredPets.map(({ name, petType, gender, birthday, breed, temperament, details, careNeeds }) => ({
+      name, petType, gender, birthday, breed, temperament, details, careNeeds,
     }));
     const input: BookingInput = {
       sitterId: sitter.id,
@@ -160,7 +161,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       serviceName,
       petCount,
       pets,
-      petDetails: pets.map((pet) => `${pet.name} (${pet.breed})`).join(" · "),
+      petDetails: pets.map((pet) => `${pet.name}${pet.breed ? ` (${pet.breed})` : ""}`).join(" · "),
       dates: selectedDates,
       timePreference: selectedTime,
       careNotes: careNotes.trim(),
@@ -284,11 +285,12 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                 {pet.imageUri ? <Image accessibilityLabel={`${pet.name} photo`} source={{ uri: pet.imageUri }} style={styles.petImage} /> : <Ionicons name="paw-outline" size={22} color={colors.primary} />}
                 <Text style={styles.petName}>{pet.name || `Pet ${index + 1}`}</Text>
               </View>
-              <Text style={styles.petDetail}>Breed: {pet.breed || "Not set"}</Text>
+              <Text style={styles.petDetail}>Pet type: {pet.petType || "Not set"}</Text>
+              <Text style={styles.petDetail}>Gender: {pet.gender || "Not set"}</Text>
+              {pet.breed ? <Text style={styles.petDetail}>Breed: {pet.breed}</Text> : null}
               <Text style={styles.petDetail}>Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}{formatPetAge(pet.birthday) ? ` · ${formatPetAge(pet.birthday)}` : ""}</Text>
               <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
-              <Text style={styles.petDetail}>Details: {pet.details || "Not set"}</Text>
-              <Text style={styles.petDetail}>Care instructions and needs: {pet.careNeeds || "Not set"}</Text>
+              {combinedPetNotes(pet) ? <Text style={styles.petDetail}>Additional details and care instructions: {combinedPetNotes(pet)}</Text> : null}
             </View>
           ))}
           <Text style={styles.helper}>Review these details here. Update pet profiles in Settings.</Text>

@@ -8,7 +8,11 @@ type PrimaryButtonProps = {
   disabled?: boolean;
 };
 
-export function PrimaryButton({ label, onPress, disabled = false }: PrimaryButtonProps) {
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled = false,
+}: PrimaryButtonProps) {
   const isDisabled = disabled || !onPress;
 
   return (
@@ -17,7 +21,11 @@ export function PrimaryButton({ label, onPress, disabled = false }: PrimaryButto
       accessibilityState={{ disabled: isDisabled }}
       disabled={isDisabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, isDisabled && styles.disabled, pressed && !isDisabled && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        isDisabled && styles.disabled,
+        pressed && !isDisabled && styles.pressed,
+      ]}
     >
       <Text style={styles.label}>{label}</Text>
     </Pressable>
@@ -33,7 +41,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     paddingHorizontal: 20,
   },
-  disabled: { opacity: 0.45 },
-  pressed: { backgroundColor: colors.primaryHover },
-  label: { color: colors.textOnPrimary, fontFamily: fontFamily.extrabold, fontSize: 15 },
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    backgroundColor: colors.primaryHover,
+  },
+  label: {
+    color: colors.textOnPrimary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 15,
+  },
 });

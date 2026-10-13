@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Picker } from "@expo/ui/community/picker";
+import { Host, Picker, Row, Spacer } from "@expo/ui";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Calendar } from "react-native-calendars";
@@ -51,29 +51,43 @@ export function BirthdayPicker({ value, onChange }: { value: string; onChange: (
             </View>
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
               <Text style={styles.help}>Choose a year and month, then tap the day.</Text>
-              <View style={styles.pickerRow}>
-                <View style={styles.pickerColumn}>
+              <View style={styles.pickerFields}>
+                <View style={styles.pickerField}>
                   <Text style={styles.pickerLabel}>Year</Text>
-                  <Picker
-                    selectedValue={year}
-                    onValueChange={(nextYear) => {
-                      setYear(nextYear);
-                      if (nextYear === todayYear) setMonth((current) => Math.min(current, todayMonth));
-                    }}
-                    style={styles.picker}
-                  >
-                    {Array.from({ length: todayYear - FIRST_YEAR + 1 }, (_, index) => todayYear - index).map((option) => (
-                      <Picker.Item key={option} label={String(option)} value={option} />
-                    ))}
-                  </Picker>
+                  <View style={styles.pickerControl}>
+                    <Host matchContents={{ vertical: true }} colorScheme="light" style={styles.pickerHost}>
+                      <Row alignment="center" style={styles.pickerContent}>
+                        <Picker
+                          selectedValue={String(year)}
+                          onValueChange={(value) => {
+                            const nextYear = Number(value);
+                            setYear(nextYear);
+                            if (nextYear === todayYear) setMonth((current) => Math.min(current, todayMonth));
+                          }}
+                        >
+                          {Array.from({ length: todayYear - FIRST_YEAR + 1 }, (_, index) => todayYear - index).map((option) => (
+                            <Picker.Item key={option} label={String(option)} value={String(option)} />
+                          ))}
+                        </Picker>
+                        <Spacer flexible />
+                      </Row>
+                    </Host>
+                  </View>
                 </View>
-                <View style={styles.pickerColumn}>
+                <View style={styles.pickerField}>
                   <Text style={styles.pickerLabel}>Month</Text>
-                  <Picker selectedValue={month} onValueChange={setMonth} style={styles.picker}>
-                    {MONTHS.slice(0, year === todayYear ? todayMonth : 12).map((label, index) => (
-                      <Picker.Item key={label} label={label} value={index + 1} />
-                    ))}
-                  </Picker>
+                  <View style={styles.pickerControl}>
+                    <Host matchContents={{ vertical: true }} colorScheme="light" style={styles.pickerHost}>
+                      <Row alignment="center" style={styles.pickerContent}>
+                        <Picker selectedValue={String(month)} onValueChange={(value) => setMonth(Number(value))}>
+                          {MONTHS.slice(0, year === todayYear ? todayMonth : 12).map((label, index) => (
+                            <Picker.Item key={label} label={label} value={String(index + 1)} />
+                          ))}
+                        </Picker>
+                        <Spacer flexible />
+                      </Row>
+                    </Host>
+                  </View>
                 </View>
               </View>
               <Calendar
@@ -112,8 +126,10 @@ const styles = StyleSheet.create({
   closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   content: { gap: spacing.md, paddingBottom: spacing.sm },
   help: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
-  pickerRow: { flexDirection: "row", gap: spacing.sm },
-  pickerColumn: { flex: 1, minWidth: 0 },
+  pickerFields: { gap: spacing.md },
+  pickerField: { gap: spacing.xs },
   pickerLabel: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 12 },
-  picker: { minHeight: 48 },
+  pickerControl: { minHeight: 48, justifyContent: "center", borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input },
+  pickerHost: { width: "100%" },
+  pickerContent: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
 });

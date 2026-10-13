@@ -1,8 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,16 +17,21 @@ import { AppTabBar } from "@/components/navigation/AppTabBar";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
+  PROFILE_STORAGE_KEY,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import { useRole, type AppRole } from "@/features/roles/RoleStore";
+import { ROLE_STORAGE_KEY, useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 
 export function SettingsScreen() {
-  const { role, isReady, error, chooseRole } = useRole();
+  const { role, isReady, error, chooseRole, retryLoad: retryRole } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const {
     owner,
     sitter,
@@ -54,6 +61,28 @@ export function SettingsScreen() {
     }
   }
 
+  async function resetProfiles() {
+    if (resetting) return;
+    setResetting(true);
+    setResetError(null);
+    try {
+      const keys = [PROFILE_STORAGE_KEY, ROLE_STORAGE_KEY];
+      await AsyncStorage.multiRemove(keys);
+      const remaining = await AsyncStorage.multiGet(keys);
+      if (remaining.some(([, value]) => value !== null)) {
+        throw new Error("The saved profile is still present.");
+      }
+      setResetComplete(true);
+      await Promise.all([retryProfiles(), retryRole()]);
+      setConfirmingReset(false);
+      router.replace("/");
+    } catch {
+      setResetError("Your profiles could not be reset. Please try again.");
+    } finally {
+      setResetting(false);
+    }
+  }
+
   if (!isReady || (!profilesReady && !profilesError))
     return (
       <View style={styles.loading}>
@@ -76,7 +105,7 @@ export function SettingsScreen() {
         </Pressable>
       </View>
     );
-  if (!role) return <Redirect href="/choose-role" />;
+  if (!role) return <Redirect href={resetComplete ? "/" : "/choose-role"} />;
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -175,6 +204,20 @@ export function SettingsScreen() {
           title="Stored on this device"
           detail="Profiles, ratings, requests, and availability are saved locally. They do not sync to another device yet."
         />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setResetError(null);
+            setConfirmingReset(true);
+          }}
+          style={styles.infoRow3}
+        >
+          <Ionicons name="refresh-outline" color={colors.error} size={23} />
+          <View style={styles.rowCopy}>
+            <Text style={styles.rowTitleLogoutAccount}>Reset profiles and start over</Text>
+            <Text style={styles.rowDetail}>Return to the welcome screen</Text>
+          </View>
+        </Pressable>
         <Text style={styles.sectionTitle}>Login</Text>
         <Pressable
           accessibilityRole="button"
@@ -199,6 +242,30 @@ export function SettingsScreen() {
         </Pressable>
       </ScrollView>
       <AppTabBar active="settings" mode={role} />
+      <Modal
+        animationType="fade"
+        onRequestClose={() => { if (!resetting) setConfirmingReset(false); }}
+        transparent
+        visible={confirmingReset}
+      >
+        <View style={styles.overlay}>
+          <View accessibilityViewIsModal style={styles.dialog}>
+            <Text style={styles.dialogTitle}>Reset saved profiles?</Text>
+            <Text style={styles.dialogDescription}>
+              Your owner and sitter profiles will be removed from this device. Booking requests and availability will remain saved. You will return to the welcome screen.
+            </Text>
+            {resetError ? <Text accessibilityRole="alert" style={styles.error}>{resetError}</Text> : null}
+            <View style={styles.dialogActions}>
+              <Pressable accessibilityRole="button" disabled={resetting} onPress={() => setConfirmingReset(false)} style={[styles.dialogButton, styles.keepButton]}>
+                <Text style={styles.keepText}>Go back</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={resetting} onPress={() => { void resetProfiles(); }} style={[styles.dialogButton, styles.resetButton]}>
+                <Text style={styles.resetText}>{resetting ? "Resetting…" : "Reset profiles"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -389,4 +456,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: spacing.md,
   },
+  overlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(34, 35, 32, 0.48)",
+    padding: spacing.xl,
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.lg,
+    padding: spacing.xl,
+    borderRadius: radius.modal,
+    backgroundColor: colors.surface,
+  },
+  dialogTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
+  dialogDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  dialogActions: { flexDirection: "row", gap: spacing.sm },
+  dialogButton: { flex: 1, minHeight: layout.controlHeight, alignItems: "center", justifyContent: "center", borderRadius: radius.button, paddingHorizontal: spacing.sm },
+  keepButton: { borderWidth: 1, borderColor: colors.borderStrong },
+  resetButton: { backgroundColor: colors.error },
+  keepText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  resetText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 14 },
 });

@@ -4,7 +4,7 @@ import type { PropsWithChildren } from "react";
 
 import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
 
-const STORAGE_KEY = "@petsy/active-role/v1";
+export const ROLE_STORAGE_KEY = "@petsy/active-role/v1";
 
 export type AppRole = "owner" | "sitter";
 
@@ -28,7 +28,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
   const retryLoad = useCallback(async () => {
     setError(null);
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const stored = await AsyncStorage.getItem(ROLE_STORAGE_KEY);
       if (stored !== null && stored !== "owner" && stored !== "sitter") {
         throw new Error("Invalid saved role");
       }
@@ -50,7 +50,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
   const chooseRole = useCallback(async (nextRole: AppRole) => {
     setError(null);
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, nextRole);
+      await AsyncStorage.setItem(ROLE_STORAGE_KEY, nextRole);
       setRole(nextRole);
     } catch {
       setError("Could not save your role. Please try again.");
