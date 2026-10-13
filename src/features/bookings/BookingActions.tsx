@@ -45,6 +45,7 @@ export function BookingActions({ booking }: { booking: Booking }) {
   return (
     <View>
       <Pressable
+        accessibilityLabel={`${actionLabel} with ${booking.sitterName}`}
         accessibilityRole="button"
         onPress={() => setConfirming(true)}
         style={styles.actionButton}
@@ -107,16 +108,16 @@ export function BookingActions({ booking }: { booking: Booking }) {
 const styles = StyleSheet.create({
   actionButton: {
     minHeight: layout.minimumTouchTarget,
+    alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: colors.errorSoft,
   },
   actionText: {
     color: colors.error,
     fontFamily: fontFamily.bold,
     fontSize: 13,
-    backgroundColor: colors.errorSoft,
-    borderRadius: radius.button,
-    padding: spacing.sm,
   },
   overlay: {
     flex: 1,

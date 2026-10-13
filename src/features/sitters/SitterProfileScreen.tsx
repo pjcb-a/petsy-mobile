@@ -8,6 +8,7 @@ import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalend
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatPeso } from "./model";
+import { SitterRating } from "./SitterRating";
 import { sitterLocation, useSitters } from "./useSitters";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
@@ -39,9 +40,9 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
       <View style={styles.identityCard}>
         <View style={styles.avatar}><Text style={styles.initials}>{sitter.initials}</Text><Ionicons color={colors.text} name="paw" size={17} style={styles.avatarPaw} /></View>
         <Text style={styles.title}>{sitter.name}</Text>
+        <SitterRating rating={rating} isReady={ratingsReady} error={ratingsError} centered />
         <View style={styles.locationRow}><Ionicons color={colors.text} name="location-outline" size={16} /><Text style={styles.location}>{sitterLocation(sitter)}</Text></View>
         <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care{sitter.experienceYears > 0 ? ` · ${sitter.experienceYears} years of experience` : ""}</Text>
-        <Text style={styles.identityNote}>{ratingsError ? "Ratings unavailable" : !ratingsReady ? "Loading ratings…" : rating ? `★ ${rating.average.toFixed(1)} reliability from ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}` : "No reliability ratings yet"}</Text>
       </View>
 
       <View style={styles.factGrid}>

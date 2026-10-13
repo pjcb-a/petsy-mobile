@@ -48,6 +48,17 @@ type Field =
   | "careNotes";
 type FormErrors = Partial<Record<Field, string>>;
 
+function commonAvailableTimes(
+  dates: string[],
+  sitterId: string,
+  getTimeSlots: (sitterId: string, date: string) => string[],
+): string[] {
+  return dates.reduce<string[]>((common, date, index) => {
+    const times = getTimeSlots(sitterId, date);
+    return index === 0 ? [...times].sort() : common.filter((time) => times.includes(time));
+  }, []);
+}
+
 function validate(
   input: BookingInput,
   sitter: Sitter,
@@ -118,6 +129,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     getTimeSlots,
     retryLoad: retryAvailability,
   } = useAvailability();
+  const ownerName = owner?.name.trim() ?? "";
+  const ownerAddress = owner?.address.trim() ?? "";
+  const ownerEmail = owner?.email.trim() ?? "";
   const registeredPets = owner?.pets ?? [];
   const petCount = registeredPets.length;
   const [serviceName, setServiceName] = useState(
@@ -133,12 +147,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const availableTimes = useMemo(() => {
-    if (!availabilityReady || selectedDates.length === 0) return [];
-    const commonTimes = selectedDates.reduce<string[]>((common, date, index) => {
-      const times = getTimeSlots(sitter.id, date);
-      return index === 0 ? times : common.filter((time) => times.includes(time));
-    }, []);
-    return [...commonTimes].sort();
+    return availabilityReady ? commonAvailableTimes(selectedDates, sitter.id, getTimeSlots) : [];
   }, [availabilityReady, getTimeSlots, selectedDates, sitter.id]);
 
   const selectedTime = availableTimes.includes(timePreference) ? timePreference : "";
@@ -155,9 +164,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     const input: BookingInput = {
       sitterId: sitter.id,
       sitterName: sitter.name,
-      ownerName: owner?.name.trim() ?? "",
-      ownerAddress: owner?.address.trim() ?? "",
-      ownerContact: owner?.email.trim() ?? "",
+      ownerName,
+      ownerAddress,
+      ownerContact: ownerEmail,
       serviceName,
       petCount,
       pets,
@@ -198,17 +207,17 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         <Text style={styles.sectionTitle}>Your details</Text>
         <View style={styles.field}>
           <Text style={styles.label}>Your name</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{owner?.name || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerName || "Not set"}</Text></View>
           <ErrorText message={errors.ownerName} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Address</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{owner?.address || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerAddress || "Not set"}</Text></View>
           <ErrorText message={errors.ownerAddress} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Email</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{owner?.email || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerEmail || "Not set"}</Text></View>
           <ErrorText message={errors.ownerContact} />
         </View>
         <Text style={styles.helper}>These details come from your profile and are included with the request.</Text>
@@ -279,8 +288,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Your registered pets</Text>
-          {registeredPets.length === 0 ? <Text style={styles.helper}>No pets are registered. Add a pet in Settings before requesting care.</Text> : registeredPets.map((pet, index) => (
-            <View key={`${pet.name}-${index}`} style={styles.petCard}>
+          {registeredPets.length === 0 ? <Text style={styles.helper}>No pets are registered. Add a pet in Settings before requesting care.</Text> : registeredPets.map((pet, index) => {
+            const age = formatPetAge(pet.birthday);
+            const notes = combinedPetNotes(pet);
+            return <View key={`${pet.name}-${index}`} style={styles.petCard}>
               <View style={styles.petHeader}>
                 {pet.imageUri ? <Image accessibilityLabel={`${pet.name} photo`} source={{ uri: pet.imageUri }} style={styles.petImage} /> : <Ionicons name="paw-outline" size={22} color={colors.primary} />}
                 <Text style={styles.petName}>{pet.name || `Pet ${index + 1}`}</Text>
@@ -288,11 +299,11 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               <Text style={styles.petDetail}>Pet type: {pet.petType || "Not set"}</Text>
               <Text style={styles.petDetail}>Gender: {pet.gender || "Not set"}</Text>
               {pet.breed ? <Text style={styles.petDetail}>Breed: {pet.breed}</Text> : null}
-              <Text style={styles.petDetail}>Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}{formatPetAge(pet.birthday) ? ` · ${formatPetAge(pet.birthday)}` : ""}</Text>
+              <Text style={styles.petDetail}>Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}{age ? ` · ${age}` : ""}</Text>
               <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
-              {combinedPetNotes(pet) ? <Text style={styles.petDetail}>Additional details and care instructions: {combinedPetNotes(pet)}</Text> : null}
-            </View>
-          ))}
+              {notes ? <Text style={styles.petDetail}>Additional details and care instructions: {notes}</Text> : null}
+            </View>;
+          })}
           <Text style={styles.helper}>Review these details here. Update pet profiles in Settings.</Text>
           <ErrorText message={errors.petDetails} />
         </View>
@@ -314,13 +325,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             onChange={(dates) => {
               setSelectedDates(dates);
               setTimeOpen(false);
-              const nextTimes = dates.reduce<string[]>((common, date, index) => {
-                const times = getTimeSlots(sitter.id, date);
-                return index === 0 ? times : common.filter((time) => times.includes(time));
-              }, []);
+              const nextTimes = commonAvailableTimes(dates, sitter.id, getTimeSlots);
               setTimePreference((current) => nextTimes.includes(current) ? current : "");
-              clearError("dates");
-              clearError("timePreference");
+              setErrors((current) => ({ ...current, dates: undefined, timePreference: undefined }));
+              setSaveError(null);
             }}
           />
         ) : storageError || availabilityError ? (

@@ -1,14 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
-import { datesInRange, isValidIsoDate, todayIso } from "@/features/availability/dates";
-import type { PetProfile } from "@/features/profiles/ProfileStore";
+import { datesInRange, isValidIsoDate } from "@/features/availability/dates";
+import { useProfiles, type PetProfile } from "@/features/profiles/ProfileStore";
+import { isValidEmail } from "@/features/profiles/email";
 import { isPetGender, isPetType } from "@/features/profiles/petOptions";
 
 const STORAGE_KEY = "@petsy/booking-requests/v1";
 const OLD_DRAFT_KEY = "@petsy/care-request-drafts/v1";
 
-export type BookingStatus = "draft" | "pending" | "accepted" | "declined" | "cancelled";
+export type BookingStatus = "draft" | "pending" | "accepted" | "declined" | "cancelled" | "completed";
 export type BookingPet = Pick<PetProfile, "name" | "petType" | "gender" | "birthday" | "breed" | "temperament" | "details" | "careNeeds">;
 
 export type BookingInput = {
@@ -34,6 +35,12 @@ export type Booking = BookingInput & {
   rating?: { score: number; comment: string; createdAt: string };
 };
 
+// The saved profile email is the owner identifier in this local-only data model.
+export function isBookingOwner(booking: Pick<Booking, "ownerContact">, email: string | undefined): boolean {
+  const bookingEmail = booking.ownerContact.trim().toLowerCase();
+  return isValidEmail(bookingEmail) && bookingEmail === email?.trim().toLowerCase();
+}
+
 type BookingStoreValue = {
   bookings: Booking[];
   isReady: boolean;
@@ -41,6 +48,7 @@ type BookingStoreValue = {
   createBooking: (input: BookingInput) => Promise<Booking>;
   respondToBooking: (id: string, status: "accepted" | "declined") => Promise<void>;
   cancelBooking: (id: string) => Promise<void>;
+  completeBooking: (id: string) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
   rateBooking: (id: string, score: number, comment: string) => Promise<void>;
   retryLoad: () => Promise<void>;
@@ -70,7 +78,7 @@ function isStoredBooking(value: unknown): value is StoredBooking | LegacyBooking
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string" && typeof item.createdAt === "string"
-    && ["draft", "pending", "accepted", "declined", "cancelled"].includes(String(item.status))
+    && ["draft", "pending", "accepted", "declined", "cancelled", "completed"].includes(String(item.status))
     && typeof item.sitterId === "string" && typeof item.sitterName === "string"
     && typeof item.ownerName === "string" && (item.ownerAddress === undefined || typeof item.ownerAddress === "string") && typeof item.ownerContact === "string"
     && typeof item.serviceName === "string" && Number.isInteger(item.petCount)
@@ -92,9 +100,14 @@ function parseBookings(raw: string | null): Booking[] {
   const parsed: unknown = JSON.parse(raw);
   if (!Array.isArray(parsed) || !parsed.every(isStoredBooking)) throw new Error("Invalid saved bookings");
   return parsed.map((item: StoredBooking | LegacyBooking) => {
-    if ("dates" in item) return { ...item, pets: item.pets ?? [], dates: [...new Set(item.dates)].sort() };
-    const { startDate, endDate, ...booking } = item;
-    return { ...booking, pets: item.pets ?? [], dates: legacyDates(startDate, endDate, item.serviceName) };
+    let booking: Booking;
+    if ("dates" in item) booking = { ...item, pets: item.pets ?? [], dates: [...new Set(item.dates)].sort() };
+    else {
+      const { startDate, endDate, ...legacy } = item;
+      booking = { ...legacy, pets: item.pets ?? [], dates: legacyDates(startDate, endDate, item.serviceName) };
+    }
+    // Ratings saved before explicit completion already represent finished care.
+    return booking.status === "accepted" && booking.rating ? { ...booking, status: "completed" as const } : booking;
   });
 }
 
@@ -132,6 +145,8 @@ function migrateDrafts(raw: string | null): Booking[] {
 }
 
 export function BookingProvider({ children }: PropsWithChildren) {
+  const { owner } = useProfiles();
+  const ownerEmail = owner?.email;
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -195,15 +210,26 @@ export function BookingProvider({ children }: PropsWithChildren) {
     setBookings(next);
   }), [commit]);
 
+  const completeBooking = useCallback((id: string) => commit(async () => {
+    const current = bookingsRef.current.find((item) => item.id === id);
+    if (!current || current.status !== "accepted") throw new Error("Only accepted bookings can be completed.");
+    if (!isBookingOwner(current, ownerEmail)) throw new Error("Only the booking owner can confirm completion.");
+    const next = bookingsRef.current.map((item) => item.id === id ? { ...item, status: "completed" as const } : item);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    bookingsRef.current = next;
+    setBookings(next);
+  }), [commit, ownerEmail]);
+
   const rateBooking = useCallback((id: string, score: number, comment: string) => commit(async () => {
     const current = bookingsRef.current.find((item) => item.id === id);
-    if (!current || current.status !== "accepted" || current.dates[current.dates.length - 1] >= todayIso() || current.rating) throw new Error("This booking is not ready for a rating.");
+    if (!current || current.status !== "completed" || current.rating) throw new Error("This booking is not ready for a rating.");
+    if (!isBookingOwner(current, ownerEmail)) throw new Error("Only the booking owner can rate this sitter.");
     if (!Number.isInteger(score) || score < 1 || score > 5 || comment.trim().length > 500) throw new Error("Enter a rating from 1 to 5 and a short comment.");
     const rating = { score, comment: comment.trim(), createdAt: new Date().toISOString() };
     const next = bookingsRef.current.map((item) => item.id === id ? { ...item, rating } : item);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     bookingsRef.current = next; setBookings(next);
-  }), [commit]);
+  }), [commit, ownerEmail]);
 
   const deleteDraft = useCallback((id: string) => commit(async () => {
     const current = bookingsRef.current.find((item) => item.id === id);
@@ -214,7 +240,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
     setBookings(next);
   }), [commit]);
 
-  const value = useMemo(() => ({ bookings, isReady, error, createBooking, respondToBooking, cancelBooking, deleteDraft, rateBooking, retryLoad }), [bookings, isReady, error, createBooking, respondToBooking, cancelBooking, deleteDraft, rateBooking, retryLoad]);
+  const value = useMemo(() => ({ bookings, isReady, error, createBooking, respondToBooking, cancelBooking, completeBooking, deleteDraft, rateBooking, retryLoad }), [bookings, isReady, error, createBooking, respondToBooking, cancelBooking, completeBooking, deleteDraft, rateBooking, retryLoad]);
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;
 }
 

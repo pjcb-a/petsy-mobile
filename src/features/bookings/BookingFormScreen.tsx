@@ -3,6 +3,9 @@ import { Link } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
+import { useBookings } from "@/features/bookings/BookingStore";
+import { ratingSummary } from "@/features/bookings/ratings";
+import { SitterRating } from "@/features/sitters/SitterRating";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, fontSize, radius, spacing } from "@/styles/global";
 
@@ -10,6 +13,7 @@ import { BookingForm } from "./BookingForm";
 
 export function BookingFormScreen({ sitterId }: { sitterId: string | undefined }) {
   const sitter = useSitters().find((item) => item.id === sitterId);
+  const { bookings, isReady: ratingsReady, error: ratingsError } = useBookings();
 
   if (!sitter) {
     return (
@@ -39,6 +43,7 @@ export function BookingFormScreen({ sitterId }: { sitterId: string | undefined }
         <View style={styles.sitterCopy}>
           <Text style={styles.sitterLabel}>Planning with</Text>
           <Text style={styles.sitterName}>{sitter.name}</Text>
+          <SitterRating rating={ratingSummary(bookings, sitter.id)} isReady={ratingsReady} error={ratingsError} />
         </View>
         <Ionicons name="paw-outline" size={22} color={colors.primary} />
       </View>

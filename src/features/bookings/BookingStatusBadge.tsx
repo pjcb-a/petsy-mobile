@@ -5,13 +5,13 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import type { BookingStatus } from "./BookingStore";
 
 export function statusLabel(status: BookingStatus): string {
-  return status === "draft" ? "Saved draft" : status === "pending" ? "Pending response" : status === "accepted" ? "Accepted" : status === "cancelled" ? "Cancelled" : "Declined";
+  return status === "draft" ? "Saved draft" : status === "pending" ? "Pending response" : status === "accepted" ? "Accepted" : status === "completed" ? "Completed" : status === "cancelled" ? "Cancelled" : "Declined";
 }
 
 export function BookingStatusBadge({ status }: { status: BookingStatus }) {
   return (
-    <View style={[styles.badge, status === "accepted" ? styles.accepted : status === "declined" ? styles.declined : status === "cancelled" ? styles.cancelled : status === "draft" ? styles.draft : styles.pending]}>
-      <Text style={[styles.label, status === "accepted" ? styles.acceptedText : status === "declined" ? styles.declinedText : status === "cancelled" ? styles.cancelledText : status === "draft" ? styles.draftText : styles.pendingText]}>{statusLabel(status)}</Text>
+    <View style={[styles.badge, status === "accepted" || status === "completed" ? styles.accepted : status === "declined" ? styles.declined : status === "cancelled" ? styles.cancelled : status === "draft" ? styles.draft : styles.pending]}>
+      <Text style={[styles.label, status === "accepted" || status === "completed" ? styles.acceptedText : status === "declined" ? styles.declinedText : status === "cancelled" ? styles.cancelledText : status === "draft" ? styles.draftText : styles.pendingText]}>{statusLabel(status)}</Text>
     </View>
   );
 }

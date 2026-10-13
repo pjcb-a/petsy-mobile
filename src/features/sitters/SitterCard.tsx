@@ -8,15 +8,17 @@ import { formatPeso, type Sitter } from "./model";
 import { sitterLocation } from "./useSitters";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
+import { SitterRating, sitterRatingLabel } from "./SitterRating";
 
 export function SitterCard({ sitter }: { sitter: Sitter }) {
   const { bookings, isReady: ratingsReady, error: ratingsError } = useBookings();
   const rating = ratingSummary(bookings, sitter.id);
+  const ratingProps = { rating, isReady: ratingsReady, error: ratingsError };
   const startingService = sitter.services.reduce((lowest, service) => service.price < lowest.price ? service : lowest);
 
   return (
     <Pressable
-      accessibilityLabel={`View profile for ${sitter.name}`}
+      accessibilityLabel={`${sitter.name}, ${sitterRatingLabel(ratingProps)}. View profile`}
       accessibilityRole="button"
       onPress={() => router.navigate({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -28,13 +30,13 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
         </View>
         <View style={styles.identity}>
           <Text numberOfLines={1} style={styles.name}>{sitter.name}</Text>
+          <SitterRating {...ratingProps} />
           <View style={styles.locationRow}><Ionicons color={colors.textMuted} name="location-outline" size={14} /><Text numberOfLines={1} style={styles.location}>{sitterLocation(sitter)}</Text></View>
         </View>
         <Ionicons color={colors.primary} name="arrow-forward" size={19} />
       </View>
 
       <Text numberOfLines={2} style={styles.experience}>{sitter.experience}</Text>
-      <Text style={styles.rating}><Ionicons name="star" size={13} color={colors.warning} /> {ratingsError ? "Ratings unavailable" : !ratingsReady ? "Loading ratings…" : rating ? `${rating.average.toFixed(1)} reliability · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}` : "No reliability ratings yet"}</Text>
 
       <View style={styles.tags}>
         <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.maxPets} pets</Text></View>
@@ -65,7 +67,6 @@ const styles = StyleSheet.create({
   locationRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   location: { flex: 1, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
   experience: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
-  rating: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12 },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   tag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
   tagText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11 },

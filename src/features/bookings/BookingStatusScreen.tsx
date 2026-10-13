@@ -1,33 +1,52 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { todayIso } from "@/features/availability/dates";
+import { useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
 import { formatBookingPets } from "./bookingPets";
 import { BookingStatusBadge } from "./BookingStatusBadge";
-import { useBookings } from "./BookingStore";
+import { isBookingOwner, useBookings } from "./BookingStore";
 
 export function BookingStatusScreen({
   bookingId,
 }: {
   bookingId: string | undefined;
 }) {
-  const { bookings, isReady, error, retryLoad } = useBookings();
+  const { bookings, isReady, error, retryLoad, completeBooking } = useBookings();
+  const { owner } = useProfiles();
+  const [completing, setCompleting] = useState(false);
+  const completingRef = useRef(false);
+  const [completionError, setCompletionError] = useState<string | null>(null);
   const booking = bookings.find((item) => item.id === bookingId);
+  const isOwner = booking ? isBookingOwner(booking, owner?.email) : false;
+
+  async function confirmCompletion() {
+    if (!booking || completingRef.current) return;
+    completingRef.current = true;
+    setCompleting(true);
+    setCompletionError(null);
+    try {
+      await completeBooking(booking.id);
+    } catch {
+      setCompletionError("Completion could not be saved. Please try again.");
+      completingRef.current = false;
+      setCompleting(false);
+      return;
+    }
+    router.replace({ pathname: "/bookings/rate/[id]", params: { id: booking.id } });
+  }
 
   if (!isReady)
     return (
@@ -78,11 +97,13 @@ export function BookingStatusScreen({
           ? "Waiting for the sitter to respond in this app."
           : booking.status === "accepted"
             ? "The sitter accepted this request in this app. Confirm details directly before care begins."
-            : booking.status === "declined"
-              ? "The sitter declined this request. You can look for another match."
-              : booking.status === "cancelled"
-                ? "You cancelled this request. Its dates are no longer booked."
-                : "This older care plan has not been requested."}
+            : booking.status === "completed"
+              ? "You confirmed that this care service is complete."
+              : booking.status === "declined"
+                ? "The sitter declined this request. You can look for another match."
+                : booking.status === "cancelled"
+                  ? "You cancelled this request. Its dates are no longer booked."
+                  : "This older care plan has not been requested."}
       </Text>
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
@@ -109,7 +130,20 @@ export function BookingStatusScreen({
           </>
         ) : null}
       </View>
-      <BookingActions booking={booking} />
+      {booking.status === "accepted" ? (
+        isOwner ? (
+          <View style={styles.completionAction}>
+            {completionError ? <Text accessibilityRole="alert" style={styles.error}>{completionError}</Text> : null}
+            <PrimaryButton
+              label={completing ? "Saving completion…" : "Confirm booking completed"}
+              disabled={completing}
+              onPress={() => { void confirmCompletion(); }}
+            />
+          </View>
+        ) : (
+          <Text style={styles.ownerNotice}>Only the booking owner can confirm completion.</Text>
+        )
+      ) : null}
       {booking.rating ? (
         <View style={styles.ratingCard}>
           <Text style={styles.ratingTitle}>Your reliability rating</Text>
@@ -121,9 +155,13 @@ export function BookingStatusScreen({
             <Text style={styles.detail}>{booking.rating.comment}</Text>
           ) : null}
         </View>
-      ) : booking.status === "accepted" &&
-        booking.dates[booking.dates.length - 1] < todayIso() ? (
-        <RatingForm bookingId={booking.id} />
+      ) : booking.status === "completed" && isOwner ? (
+        <View style={styles.completionAction}>
+          <PrimaryButton
+            label="Rate sitter"
+            onPress={() => router.push({ pathname: "/bookings/rate/[id]", params: { id: booking.id } })}
+          />
+        </View>
       ) : null}
       <View style={styles.placeholder}>
         <Ionicons
@@ -155,87 +193,7 @@ export function BookingStatusScreen({
       <Text style={styles.localNote}>
         Booking changes on this device are not delivered to another device yet.
       </Text>
-      <PrimaryButton
-        label="View sitter profile"
-        onPress={() =>
-          router.navigate({
-            pathname: "/sitters/[id]",
-            params: { id: booking.sitterId },
-          })
-        }
-      />
     </Screen>
-  );
-}
-
-function RatingForm({ bookingId }: { bookingId: string }) {
-  const { rateBooking } = useBookings();
-  const [score, setScore] = useState(0);
-  const [comment, setComment] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function submit() {
-    if (score < 1) {
-      setError("Choose a score from 1 to 5.");
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      await rateBooking(bookingId, score, comment);
-    } catch {
-      setError("Your rating could not be saved. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <View style={styles.ratingCard}>
-      <Text style={styles.ratingTitle}>How reliable was your sitter?</Text>
-      <Text style={styles.detail}>
-        Rate this completed care request. You can rate it once.
-      </Text>
-      <View style={styles.stars}>
-        {[1, 2, 3, 4, 5].map((value) => (
-          <Pressable
-            key={value}
-            accessibilityLabel={`${value} ${value === 1 ? "star" : "stars"}`}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: score === value }}
-            onPress={() => setScore(value)}
-            style={styles.starButton}
-          >
-            <Ionicons
-              name={value <= score ? "star" : "star-outline"}
-              size={29}
-              color={colors.warning}
-            />
-          </Pressable>
-        ))}
-      </View>
-      <TextInput
-        accessibilityLabel="Rating comment"
-        value={comment}
-        onChangeText={setComment}
-        multiline
-        maxLength={500}
-        placeholder="What went well? (optional)"
-        placeholderTextColor={colors.textMuted}
-        style={styles.ratingInput}
-      />
-      {error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      <PrimaryButton
-        label={saving ? "Saving…" : "Save rating"}
-        disabled={saving}
-        onPress={() => {
-          void submit();
-        }}
-      />
-    </View>
   );
 }
 
@@ -291,6 +249,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginTop: spacing.xl,
   },
+  completionAction: { marginTop: spacing.xl, gap: spacing.sm },
+  ownerNotice: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, marginTop: spacing.lg },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -344,7 +304,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
     lineHeight: 18,
-    marginVertical: spacing.xl,
+    marginTop: spacing.xl,
   },
   error: {
     color: colors.error,
@@ -370,21 +330,5 @@ const styles = StyleSheet.create({
     color: colors.warning,
     fontFamily: fontFamily.extrabold,
     fontSize: 18,
-  },
-  stars: { flexDirection: "row", gap: spacing.sm },
-  starButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ratingInput: {
-    minHeight: 76,
-    color: colors.text,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.input,
-    padding: spacing.md,
-    textAlignVertical: "top",
   },
 });
