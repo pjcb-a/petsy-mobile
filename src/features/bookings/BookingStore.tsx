@@ -32,6 +32,7 @@ export type Booking = BookingInput & {
   id: string;
   createdAt: string;
   status: BookingStatus;
+  completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
 };
 
@@ -88,6 +89,7 @@ function isStoredBooking(value: unknown): value is StoredBooking | LegacyBooking
       || (typeof item.startDate === "string" && typeof item.endDate === "string" && legacyDates(item.startDate, item.endDate, String(item.serviceName)).length > 0))
     && typeof item.timePreference === "string"
     && typeof item.careNotes === "string" && typeof item.introPreferred === "boolean"
+    && (item.completedAt === undefined || (typeof item.completedAt === "string" && !Number.isNaN(Date.parse(item.completedAt))))
     && (item.rating === undefined || (typeof item.rating === "object" && item.rating !== null
       && Number.isInteger((item.rating as Record<string, unknown>).score)
       && Number((item.rating as Record<string, unknown>).score) >= 1 && Number((item.rating as Record<string, unknown>).score) <= 5
@@ -106,8 +108,7 @@ function parseBookings(raw: string | null): Booking[] {
       const { startDate, endDate, ...legacy } = item;
       booking = { ...legacy, pets: item.pets ?? [], dates: legacyDates(startDate, endDate, item.serviceName) };
     }
-    // Ratings saved before explicit completion already represent finished care.
-    return booking.status === "accepted" && booking.rating ? { ...booking, status: "completed" as const } : booking;
+    return booking;
   });
 }
 
@@ -214,7 +215,8 @@ export function BookingProvider({ children }: PropsWithChildren) {
     const current = bookingsRef.current.find((item) => item.id === id);
     if (!current || current.status !== "accepted") throw new Error("Only accepted bookings can be completed.");
     if (!isBookingOwner(current, ownerEmail)) throw new Error("Only the booking owner can confirm completion.");
-    const next = bookingsRef.current.map((item) => item.id === id ? { ...item, status: "completed" as const } : item);
+    const completedAt = new Date().toISOString();
+    const next = bookingsRef.current.map((item) => item.id === id ? { ...item, status: "completed" as const, completedAt } : item);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     bookingsRef.current = next;
     setBookings(next);

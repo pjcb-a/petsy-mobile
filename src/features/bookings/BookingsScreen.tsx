@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -12,12 +14,21 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { FilterChip } from "@/features/sitters/FilterChip";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { useBookings, type Booking } from "./BookingStore";
+
+const requestFilters = [
+  { label: "All", status: "all" },
+  { label: "Pending", status: "pending" },
+  { label: "Accepted", status: "accepted" },
+  { label: "Declined", status: "declined" },
+] as const;
+type RequestFilter = (typeof requestFilters)[number]["status"];
 
 function BookingRow({ booking }: { booking: Booking }) {
   return (
@@ -55,7 +66,9 @@ function BookingRow({ booking }: { booking: Booking }) {
             <Text style={styles.detailsText}>View status</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.primary} />
           </Pressable>
-          <BookingActions booking={booking} />
+          {(booking.status === "pending" || booking.status === "accepted") ? (
+            <BookingActions booking={booking} />
+          ) : null}
         </View>
       )}
     </View>
@@ -64,11 +77,30 @@ function BookingRow({ booking }: { booking: Booking }) {
 
 export function BookingsScreen() {
   const { bookings, isReady, error, retryLoad } = useBookings();
+  const [selectedFilter, setSelectedFilter] = useState<RequestFilter>("all");
+  const { requests, completed } = useMemo(() => {
+    const requests: Booking[] = [];
+    const completed: Booking[] = [];
+    for (const booking of bookings) {
+      if (booking.status === "completed") completed.push(booking);
+      else requests.push(booking);
+    }
+    completed.sort((first, second) =>
+      (second.completedAt ?? "").localeCompare(first.completedAt ?? ""),
+    );
+    return { requests, completed };
+  }, [bookings]);
+  const visibleRequests = useMemo(
+    () => selectedFilter === "all"
+      ? requests
+      : requests.filter((booking) => booking.status === selectedFilter),
+    [requests, selectedFilter],
+  );
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <FlatList
-        data={isReady ? bookings : []}
+        data={isReady ? visibleRequests : []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -79,6 +111,21 @@ export function BookingsScreen() {
             <Text style={styles.subtitle}>
               Track each request as it moves from pending to a sitter response.
             </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filterStrip}
+              contentContainerStyle={styles.filters}
+            >
+              {requestFilters.map((filter) => (
+                <FilterChip
+                  key={filter.status}
+                  label={filter.label}
+                  selected={selectedFilter === filter.status}
+                  onPress={() => setSelectedFilter(filter.status)}
+                />
+              ))}
+            </ScrollView>
           </View>
         }
         ListEmptyComponent={
@@ -96,6 +143,18 @@ export function BookingsScreen() {
             </View>
           ) : !isReady ? (
             <ActivityIndicator color={colors.primary} />
+          ) : selectedFilter !== "all" ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>
+                No {selectedFilter} requests
+              </Text>
+              <Text style={styles.subtitle}>Choose another status to view requests.</Text>
+            </View>
+          ) : completed.length > 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No current requests</Text>
+              <Text style={styles.subtitle}>Your completed bookings are below.</Text>
+            </View>
           ) : (
             <View style={styles.empty}>
               <Ionicons
@@ -114,6 +173,18 @@ export function BookingsScreen() {
             </View>
           )
         }
+        ListFooterComponent={isReady && !error ? (
+          <View style={styles.completedSection}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              Completed bookings
+            </Text>
+            {completed.length > 0 ? completed.map((booking) => (
+              <BookingRow key={booking.id} booking={booking} />
+            )) : (
+              <Text style={styles.subtitle}>No completed bookings yet.</Text>
+            )}
+          </View>
+        ) : null}
         renderItem={({ item }) => <BookingRow booking={item} />}
       />
       <AppTabBar active="bookings" mode="owner" />
@@ -136,6 +207,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.xl,
   },
+  filterStrip: {
+    marginHorizontal: -spacing.xl,
+    marginTop: spacing.sm,
+  },
+  filters: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+  },
   eyebrow: {
     color: colors.primary,
     fontFamily: fontFamily.extrabold,
@@ -155,6 +234,18 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.md,
+  },
+  completedSection: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: spacing.md,
+    marginTop: spacing.xxxl,
+    paddingTop: spacing.xl,
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 20,
   },
   card: {
     backgroundColor: colors.surface,
