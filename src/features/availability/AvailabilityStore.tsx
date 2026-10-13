@@ -6,6 +6,7 @@ import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
 
 import { isValidIsoDate, todayIso } from "./dates";
+import { isValidTimeSlot } from "./timeSlots";
 
 const KEY = "@petsy/availability-overrides/v2";
 const OLD_KEY = "@petsy/unavailable-dates/v1";
@@ -13,14 +14,12 @@ const TIME_KEY = "@petsy/availability-times/v1";
 type Overrides = Record<string, Record<string, boolean>>;
 type Times = Record<string, Record<string, string[]>>;
 
-export function isValidTimeSlot(value: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-}
-
 type AvailabilityValue = {
   isReady: boolean;
   error: string | null;
   isBlocked: (sitterId: string, date: string) => boolean;
+  isDateClosed: (sitterId: string, date: string) => boolean;
+  getConfiguredTimeSlots: (sitterId: string, date: string) => string[];
   getTimeSlots: (sitterId: string, date: string) => string[];
   toggleDate: (sitterId: string, date: string) => Promise<void>;
   setTimeSlots: (sitterId: string, date: string, slots: string[]) => Promise<void>;
@@ -34,6 +33,11 @@ function scheduledBlocked(schedule: Schedule | undefined, date: string): boolean
   if (schedule.mode === "custom") return !schedule.dates.includes(date);
   const [year, month, day] = date.split("-").map(Number);
   return !schedule.weekdays.includes(new Date(year, month - 1, day, 12).getDay());
+}
+
+function weekdayFor(date: string): number {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day, 12).getDay();
 }
 
 function parseOverrides(raw: string): Overrides {
@@ -98,8 +102,17 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   useEffect(() => { const timer = setTimeout(() => { void retryLoad(); }, 0); return () => clearTimeout(timer); }, [retryLoad]);
 
   const baseBlocked = useCallback((sitterId: string, date: string) => sitterId === CURRENT_SITTER_ID && scheduledBlocked(sitter?.schedule, date), [sitter]);
-  const isBlocked = useCallback((sitterId: string, date: string) => overrides[sitterId]?.[date] ?? baseBlocked(sitterId, date), [overrides, baseBlocked]);
-  const getTimeSlots = useCallback((sitterId: string, date: string) => isBlocked(sitterId, date) ? [] : times[sitterId]?.[date] ?? [], [isBlocked, times]);
+  const isDateClosed = useCallback((sitterId: string, date: string) => overrides[sitterId]?.[date] ?? baseBlocked(sitterId, date), [overrides, baseBlocked]);
+  const getConfiguredTimeSlots = useCallback((sitterId: string, date: string) =>
+    times[sitterId]?.[date] ?? (sitterId === CURRENT_SITTER_ID ? sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))] : undefined) ?? [],
+  [times, sitter]);
+  const isBlocked = useCallback((sitterId: string, date: string) => {
+    if (isDateClosed(sitterId, date)) return true;
+    const hasRecurringSlots = sitterId === CURRENT_SITTER_ID && !!sitter?.listing;
+    const hasDateSlots = times[sitterId]?.[date] !== undefined;
+    return (hasRecurringSlots || hasDateSlots) && getConfiguredTimeSlots(sitterId, date).length === 0;
+  }, [isDateClosed, sitter, times, getConfiguredTimeSlots]);
+  const getTimeSlots = useCallback((sitterId: string, date: string) => isBlocked(sitterId, date) ? [] : getConfiguredTimeSlots(sitterId, date), [isBlocked, getConfiguredTimeSlots]);
 
   const toggleDate = useCallback((sitterId: string, date: string): Promise<void> => {
     if (!isReady) return Promise.reject(new Error("Availability is still loading."));
@@ -120,12 +133,11 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
 
   const setTimeSlots = useCallback((sitterId: string, date: string, slots: string[]): Promise<void> => {
     if (!isReady) return Promise.reject(new Error("Availability is still loading."));
-    if (!isValidIsoDate(date) || date < todayIso() || slots.length > 48 || slots.some((slot) => !isValidTimeSlot(slot))) return Promise.reject(new Error("Enter valid future dates and times."));
+    if (!isValidIsoDate(date) || date < todayIso() || slots.length > 48 || slots.some((slot) => !isValidTimeSlot(slot))) return Promise.reject(new Error("Choose valid future dates and times."));
     const operation = queueRef.current.then(async () => {
       const sitterTimes = { ...(timesRef.current[sitterId] ?? {}) };
       const unique = [...new Set(slots)].sort();
-      if (unique.length === 0) delete sitterTimes[date];
-      else sitterTimes[date] = unique;
+      sitterTimes[date] = unique;
       const next = { ...timesRef.current, [sitterId]: sitterTimes };
       await AsyncStorage.setItem(TIME_KEY, JSON.stringify(next));
       timesRef.current = next; setTimes(next);
@@ -134,7 +146,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     return operation.catch(() => { setError("Available times could not be saved. Please try again."); throw new Error("Could not save available times"); });
   }, [isReady]);
 
-  const value = useMemo(() => ({ isReady, error, isBlocked, getTimeSlots, toggleDate, setTimeSlots, retryLoad }), [isReady, error, isBlocked, getTimeSlots, toggleDate, setTimeSlots, retryLoad]);
+  const value = useMemo(() => ({ isReady, error, isBlocked, isDateClosed, getConfiguredTimeSlots, getTimeSlots, toggleDate, setTimeSlots, retryLoad }), [isReady, error, isBlocked, isDateClosed, getConfiguredTimeSlots, getTimeSlots, toggleDate, setTimeSlots, retryLoad]);
   return <AvailabilityContext.Provider value={value}>{children}</AvailabilityContext.Provider>;
 }
 

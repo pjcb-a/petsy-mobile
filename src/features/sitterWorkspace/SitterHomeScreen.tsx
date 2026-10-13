@@ -8,7 +8,7 @@ import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
-import { formatPeso } from "@/features/sitters/model";
+import { capacityLabel, formatPeso } from "@/features/sitters/model";
 import { sitterLocation, useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -38,7 +38,7 @@ export function SitterHomeScreen() {
       <View style={styles.preview}>
         <Text style={styles.body}>{sitter.experience}</Text>
         {sitter.careApproach ? <Text style={styles.approach}>{sitter.careApproach}</Text> : null}
-        <View style={styles.tags}><Tag text={`Up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"}`} />{sitter.longStayNights > 0 && <Tag text={`Up to ${sitter.longStayNights} nights`} />}<Tag text={sitter.introAvailable ? "Meet first available" : "No meet-and-greet"} /></View>
+        <View style={styles.tags}><Tag text={`${sitter.maxPetsPlus ? "" : "Up to "}${capacityLabel(sitter)}`} />{sitter.longStayNights > 0 && <Tag text={`Up to ${sitter.longStayNights} nights`} />}<Tag text={sitter.introAvailable ? "Meet first available" : "No meet-and-greet"} /></View>
         <Text style={styles.smallHeading}>Services & rates</Text>
         {sitter.services.map((service) => <View key={service.name} style={styles.service}><View style={styles.serviceCopy}><Text style={styles.serviceName}>{service.name}</Text><Text style={styles.serviceDetail}>{service.description}</Text></View><Text style={styles.price}>{formatPeso(service.price)}<Text style={styles.unit}>/{service.unit}</Text></Text></View>)}
       </View>

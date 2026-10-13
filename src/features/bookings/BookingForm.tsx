@@ -14,6 +14,7 @@ import {
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { isValidIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { formatTimeSlot } from "@/features/availability/timeSlots";
 import {
   useBookings,
   type BookingPet,
@@ -24,7 +25,7 @@ import { hasCompletePetProfile, useProfiles } from "@/features/profiles/ProfileS
 import { isValidEmail } from "@/features/profiles/email";
 import { formatPetAge } from "@/features/profiles/petAge";
 import { combinedPetNotes } from "@/features/profiles/petNotes";
-import type { Sitter } from "@/features/sitters/model";
+import { capacityLabel, exceedsKnownCapacity, type Sitter } from "@/features/sitters/model";
 import {
   colors,
   fontFamily,
@@ -79,7 +80,7 @@ function validate(
     errors.serviceName = "Choose a care service.";
   if (input.petCount < 1 || input.petCount !== input.pets.length)
     errors.petCount = "Add your registered pets in Settings before booking.";
-  else if (input.petCount > sitter.maxPets) {
+  else if (exceedsKnownCapacity(sitter, input.petCount)) {
     errors.petCount = `This sitter can care for up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"} at a time.`;
   }
   if (input.pets.length === 0 || input.pets.some((pet) => !hasCompletePetProfile(pet)))
@@ -281,8 +282,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           <Text style={styles.label}>Number of pets</Text>
           <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{petCount} {petCount === 1 ? "registered pet" : "registered pets"}</Text></View>
           <Text style={styles.helper}>
-            Up to {sitter.maxPets} {sitter.maxPets === 1 ? "pet" : "pets"} with{" "}
-            {sitter.name.split(" ")[0]}.
+            {sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
+            {sitter.maxPetsPlus ? " Confirm the exact capacity with the sitter." : ""}
           </Text>
           <ErrorText message={errors.petCount} />
         </View>
@@ -350,13 +351,13 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           ) : (
             <>
               <Pressable accessibilityLabel="Choose an available time" accessibilityRole="button" accessibilityState={{ expanded: timeOpen }} onPress={() => setTimeOpen(!timeOpen)} style={styles.select}>
-                <Text style={styles.selectText}>{selectedTime || "Choose an available time"}</Text>
+                <Text style={styles.selectText}>{selectedTime ? formatTimeSlot(selectedTime) : "Choose an available time"}</Text>
                 <Ionicons name={timeOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
               </Pressable>
               {timeOpen ? <View style={styles.options}>
                 {availableTimes.map((time) => (
                   <Pressable key={time} accessibilityRole="button" onPress={() => { setTimePreference(time); setTimeOpen(false); clearError("timePreference"); }} style={styles.option}>
-                    <Text style={styles.optionText}>{time}</Text>
+                    <Text style={styles.optionText}>{formatTimeSlot(time)}</Text>
                     {selectedTime === time ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
                   </Pressable>
                 ))}

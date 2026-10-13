@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { formatPeso, type Sitter } from "./model";
+import { capacityLabel, experienceLabel, formatPeso, type Sitter } from "./model";
 import { sitterLocation } from "./useSitters";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
@@ -39,13 +39,13 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
       <Text numberOfLines={2} style={styles.experience}>{sitter.experience}</Text>
 
       <View style={styles.tags}>
-        <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.maxPets} pets</Text></View>
+        <View style={styles.tag}><Text style={styles.tagText}>{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)}</Text></View>
         {sitter.longStayNights > 0 && <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.longStayNights} nights</Text></View>}
         {sitter.introAvailable && <View style={styles.tag}><Text style={styles.tagText}>Meet first</Text></View>}
       </View>
 
       <View style={styles.footer}>
-        <Text numberOfLines={1} style={styles.services}>{sitter.petTypes.join(" · ")}{sitter.experienceYears > 0 ? ` · ${sitter.experienceYears} years caring` : ""}</Text>
+        <Text numberOfLines={1} style={styles.services}>{sitter.petTypes.join(" · ")} · {experienceLabel(sitter)} caring</Text>
         <View style={styles.priceBlock}>
           <Text style={styles.from}>FROM</Text>
           <Text style={styles.price}>{formatPeso(startingService.price)}<Text style={styles.unit}>/{startingService.unit}</Text></Text>

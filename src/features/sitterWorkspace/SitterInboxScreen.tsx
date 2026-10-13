@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { formatTimeSlot } from "@/features/availability/timeSlots";
 import { formatBookingDates, isDateBooked } from "@/features/bookings/bookingDates";
 import { formatBookingPets } from "@/features/bookings/bookingPets";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
@@ -13,6 +14,7 @@ import { useBookings, type Booking } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
 import { useSitters } from "@/features/sitters/useSitters";
+import { exceedsKnownCapacity } from "@/features/sitters/model";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespond: (status: "accepted" | "declined") => void; busy: boolean }) {
@@ -25,7 +27,7 @@ function IncomingCard({ booking, onRespond, busy }: { booking: Booking; onRespon
       {booking.ownerAddress ? <Text style={styles.detail}>Care address: {booking.ownerAddress}</Text> : null}
       <Text style={styles.detail}>{formatBookingPets(booking.pets, booking.petDetails)}</Text>
       <View style={styles.infoBox}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /><Text style={styles.infoText}>{booking.ownerContact.includes("@") ? "Email" : "Contact"}: {booking.ownerContact}. Identity verification is not available yet.</Text></View>
-      {booking.timePreference ? <Text style={styles.detail}>Preferred time: {booking.timePreference}</Text> : null}
+      {booking.timePreference ? <Text style={styles.detail}>Preferred time: {formatTimeSlot(booking.timePreference)}</Text> : null}
       {booking.careNotes ? <Text style={styles.detail}>Care notes: {booking.careNotes}</Text> : null}
       {booking.introPreferred ? <Text style={styles.detail}>Owner prefers a meet-and-greet first.</Text> : null}
       <View style={styles.chatBox}><Ionicons name="chatbubble-outline" size={18} color={colors.textMuted} /><Text style={styles.chatText}>In-app chat is coming later. Use the contact details above for now.</Text></View>
@@ -57,7 +59,7 @@ export function SitterInboxScreen() {
           setActionError("Availability is not ready. Try loading it again before accepting.");
           return;
         }
-        if (!sitter?.services.some((service) => service.name === booking.serviceName) || booking.petCount > sitter.maxPets) {
+        if (!sitter?.services.some((service) => service.name === booking.serviceName) || exceedsKnownCapacity(sitter, booking.petCount)) {
           setActionError("This request no longer matches your services or pet capacity. Review your listing before accepting.");
           return;
         }

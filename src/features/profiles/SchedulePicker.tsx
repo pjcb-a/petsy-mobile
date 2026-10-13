@@ -66,13 +66,13 @@ export function SchedulePicker({
     <View style={styles.wrapper}>
       <Text style={styles.help}>
         {audience === "sitter"
-          ? "Leave open to show every unblocked day. You can adjust dates later."
+          ? "Choose recurring times below. You can adjust individual dates in your calendar later."
           : "Add dates if you already know when you may need care."}
       </Text>
       <View style={styles.modeRow}>
         {(
           [
-            ["none", "Not set"],
+            ["none", audience === "sitter" ? "Any day with times" : "Not set"],
             ["custom", "Pick dates"],
             ["weekly", "Repeat weekly"],
           ] as const
@@ -98,7 +98,10 @@ export function SchedulePicker({
           </Pressable>
         ))}
       </View>
-      {value.mode === "weekly" && (
+      {value.mode === "weekly" && audience === "sitter" && (
+        <Text style={styles.help}>Your selected time slots below set the open weekdays.</Text>
+      )}
+      {value.mode === "weekly" && audience === "owner" && (
         <View style={styles.weekRow}>
           {DAYS.map((day, index) => (
             <Pressable

@@ -1,4 +1,5 @@
 import type { CareService } from "@/features/sitters/model";
+import { isValidTimeSlot } from "@/features/availability/timeSlots";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -19,6 +20,7 @@ export type Schedule = {
   mode: "none" | "custom" | "weekly";
   dates: string[];
   weekdays: number[];
+  weeklyTimeSlots?: Record<string, string[]>;
 };
 export type PetProfile = {
   name: string;
@@ -42,8 +44,10 @@ export type OwnerProfile = {
 export type SitterListing = {
   petTypes: string[];
   experienceYears: number;
+  experienceYearsPlus?: boolean;
   careApproach: string;
   maxPets: number;
+  maxPetsPlus?: boolean;
   longStayNights: number;
   introAvailable: boolean;
   services: CareService[];
@@ -77,7 +81,14 @@ function isSchedule(value: unknown): value is Schedule {
       (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date),
     ) &&
     Array.isArray(item.weekdays) &&
-    item.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+    item.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
+    (item.weeklyTimeSlots === undefined || (
+      !!item.weeklyTimeSlots && typeof item.weeklyTimeSlots === "object" && !Array.isArray(item.weeklyTimeSlots) &&
+      Object.entries(item.weeklyTimeSlots).every(([day, slots]) =>
+        /^[0-6]$/.test(day) && Array.isArray(slots) && slots.length <= 48 &&
+        slots.every((slot) => typeof slot === "string" && isValidTimeSlot(slot))
+      )
+    ))
   );
 }
 
@@ -127,13 +138,15 @@ export function isSitterListing(value: unknown): value is SitterListing {
   if (
     !Array.isArray(item.petTypes) ||
     item.petTypes.length < 1 ||
-    !item.petTypes.every((pet) => pet === "Dogs" || pet === "Cats")
+    !item.petTypes.every((pet) => pet === "Dogs" || pet === "Cats" || pet === "Other animals")
   )
     return false;
   if (
     !Number.isInteger(item.experienceYears) ||
     Number(item.experienceYears) < 0 ||
-    Number(item.experienceYears) > 50
+    Number(item.experienceYears) > 50 ||
+    (item.experienceYearsPlus !== undefined && typeof item.experienceYearsPlus !== "boolean") ||
+    (item.experienceYearsPlus === true && item.experienceYears !== 5)
   )
     return false;
   if (typeof item.careApproach !== "string" || item.careApproach.length > 500)
@@ -141,7 +154,9 @@ export function isSitterListing(value: unknown): value is SitterListing {
   if (
     !Number.isInteger(item.maxPets) ||
     Number(item.maxPets) < 1 ||
-    Number(item.maxPets) > 20
+    Number(item.maxPets) > 20 ||
+    (item.maxPetsPlus !== undefined && typeof item.maxPetsPlus !== "boolean") ||
+    (item.maxPetsPlus === true && item.maxPets !== 5)
   )
     return false;
   if (

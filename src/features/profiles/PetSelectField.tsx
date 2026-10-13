@@ -36,7 +36,7 @@ export function PetSelectField({
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
-        accessibilityLabel={`${label}: ${value || placeholder}`}
+        accessibilityLabel={`${label}: ${selectedOption?.label ?? (value || placeholder)}`}
         accessibilityRole="button"
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
@@ -45,7 +45,7 @@ export function PetSelectField({
       >
         {selectedOption?.icon && <Ionicons name={selectedOption.icon} size={20} color={colors.primary} />}
         <Text style={[styles.selectedText, !value && styles.placeholder]} numberOfLines={1}>
-          {value || placeholder}
+          {selectedOption?.label ?? (value || placeholder)}
         </Text>
         <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
       </Pressable>

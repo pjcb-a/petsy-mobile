@@ -11,6 +11,7 @@ import {
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { formatTimeSlot } from "@/features/availability/timeSlots";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -109,7 +110,7 @@ export function BookingStatusScreen({
         <Row label="Service" value={booking.serviceName} />
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
         {booking.timePreference ? (
-          <Row label="Preferred time" value={booking.timePreference} />
+          <Row label="Preferred time" value={formatTimeSlot(booking.timePreference)} />
         ) : null}
         <Row
           label="Pets"

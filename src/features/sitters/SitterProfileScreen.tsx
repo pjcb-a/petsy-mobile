@@ -7,7 +7,7 @@ import { Screen } from "@/components/ui/Screen";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { formatPeso } from "./model";
+import { capacityLabel, experienceLabel, formatPeso } from "./model";
 import { SitterRating } from "./SitterRating";
 import { sitterLocation, useSitters } from "./useSitters";
 import { useBookings } from "@/features/bookings/BookingStore";
@@ -42,11 +42,11 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
         <Text style={styles.title}>{sitter.name}</Text>
         <SitterRating rating={rating} isReady={ratingsReady} error={ratingsError} centered />
         <View style={styles.locationRow}><Ionicons color={colors.text} name="location-outline" size={16} /><Text style={styles.location}>{sitterLocation(sitter)}</Text></View>
-        <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care{sitter.experienceYears > 0 ? ` · ${sitter.experienceYears} years of experience` : ""}</Text>
+        <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care · {experienceLabel(sitter)} of experience</Text>
       </View>
 
       <View style={styles.factGrid}>
-        <View style={styles.fact}><Ionicons color={colors.primary} name="paw-outline" size={22} /><Text style={styles.factValue}>Up to {sitter.maxPets}</Text><Text style={styles.factLabel}>pets at once</Text></View>
+        <View style={styles.fact}><Ionicons color={colors.primary} name="paw-outline" size={22} /><Text style={styles.factValue}>{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)}</Text><Text style={styles.factLabel}>at once{sitter.maxPetsPlus ? " · confirm exact limit" : ""}</Text></View>
         {sitter.longStayNights > 0 && <View style={styles.fact}><Ionicons color={colors.primary} name="moon-outline" size={22} /><Text style={styles.factValue}>{sitter.longStayNights} nights</Text><Text style={styles.factLabel}>longest stay</Text></View>}
         <View style={styles.fact}><Ionicons color={colors.primary} name="chatbubble-ellipses-outline" size={22} /><Text style={styles.factValue}>{sitter.introAvailable ? "Meet first" : "Not offered"}</Text><Text style={styles.factLabel}>introduction</Text></View>
       </View>
