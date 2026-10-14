@@ -7,23 +7,35 @@ import { Screen } from "@/components/ui/Screen";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
+import { useBookings } from "@/features/bookings/BookingStore";
+import { ratingSummary } from "@/features/bookings/ratings";
 import { capacityLabel, experienceLabel, formatPeso } from "./model";
 import { SitterRating } from "./SitterRating";
 import { sitterLocation, useSitters } from "./useSitters";
-import { useBookings } from "@/features/bookings/BookingStore";
-import { ratingSummary } from "@/features/bookings/ratings";
 
-export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined }) {
+export function SitterProfileScreen({
+  sitterId,
+}: {
+  sitterId: string | undefined;
+}) {
   const sitter = useSitters().find((item) => item.id === sitterId);
-  const { bookings, isReady: ratingsReady, error: ratingsError } = useBookings();
+  const {
+    bookings,
+    isReady: ratingsReady,
+    error: ratingsError,
+  } = useBookings();
   const rating = sitter ? ratingSummary(bookings, sitter.id) : null;
 
   if (!sitter) {
     return (
       <Screen>
         <Text style={styles.title}>Profile unavailable</Text>
-        <Text style={styles.body}>We couldn&apos;t find this sitter profile.</Text>
-        <Link href="/sitters" style={styles.backText}>Return to sitters</Link>
+        <Text style={styles.body}>
+          We couldn&apos;t find this sitter profile.
+        </Text>
+        <Link href="/sitters" style={styles.backText}>
+          Return to sitters
+        </Link>
       </Screen>
     );
   }
@@ -38,28 +50,76 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
       </Link>
 
       <View style={styles.identityCard}>
-        <View style={styles.avatar}><Text style={styles.initials}>{sitter.initials}</Text><Ionicons color={colors.text} name="paw" size={17} style={styles.avatarPaw} /></View>
+        <View style={styles.avatar}>
+          <Text style={styles.initials}>{sitter.initials}</Text>
+          <Ionicons
+            color={colors.text}
+            name="paw"
+            size={17}
+            style={styles.avatarPaw}
+          />
+        </View>
         <Text style={styles.title}>{sitter.name}</Text>
-        <SitterRating rating={rating} isReady={ratingsReady} error={ratingsError} centered />
-        <View style={styles.locationRow}><Ionicons color={colors.text} name="location-outline" size={16} /><Text style={styles.location}>{sitterLocation(sitter)}</Text></View>
-        <Text style={styles.identityNote}>{sitter.petTypes.join(" & ")} care · {experienceLabel(sitter)} of experience</Text>
+        <SitterRating
+          rating={rating}
+          isReady={ratingsReady}
+          error={ratingsError}
+          centered
+        />
+        <View style={styles.locationRow}>
+          <Ionicons color={colors.text} name="location-outline" size={16} />
+          <Text style={styles.location}>{sitterLocation(sitter)}</Text>
+        </View>
+        <Text style={styles.identityNote}>
+          {sitter.petTypes.join(" & ")} care · {experienceLabel(sitter)} of
+          experience
+        </Text>
       </View>
 
       <View style={styles.factGrid}>
-        <View style={styles.fact}><Ionicons color={colors.primary} name="paw-outline" size={22} /><Text style={styles.factValue}>{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)}</Text><Text style={styles.factLabel}>at once{sitter.maxPetsPlus ? " · confirm exact limit" : ""}</Text></View>
-        {sitter.longStayNights > 0 && <View style={styles.fact}><Ionicons color={colors.primary} name="moon-outline" size={22} /><Text style={styles.factValue}>{sitter.longStayNights} nights</Text><Text style={styles.factLabel}>longest stay</Text></View>}
-        <View style={styles.fact}><Ionicons color={colors.primary} name="chatbubble-ellipses-outline" size={22} /><Text style={styles.factValue}>{sitter.introAvailable ? "Meet first" : "Not offered"}</Text><Text style={styles.factLabel}>introduction</Text></View>
+        <View style={styles.fact}>
+          <Ionicons color={colors.primary} name="paw-outline" size={22} />
+          <Text style={styles.factValue}>
+            {sitter.maxPetsPlus ? "" : "Up to "}
+            {capacityLabel(sitter)}
+          </Text>
+          <Text style={styles.factLabel}>
+            at once{sitter.maxPetsPlus ? " · confirm exact limit" : ""}
+          </Text>
+        </View>
+        {sitter.longStayNights > 0 && (
+          <View style={styles.fact}>
+            <Ionicons color={colors.primary} name="moon-outline" size={22} />
+            <Text style={styles.factValue}>{sitter.longStayNights} nights</Text>
+            <Text style={styles.factLabel}>longest stay</Text>
+          </View>
+        )}
+        <View style={styles.fact}>
+          <Ionicons
+            color={colors.primary}
+            name="chatbubble-ellipses-outline"
+            size={22}
+          />
+          <Text style={styles.factValue}>
+            {sitter.introAvailable ? "Meet first" : "Not offered"}
+          </Text>
+          <Text style={styles.factLabel}>introduction</Text>
+        </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>A little about {sitter.name.split(" ")[0]}</Text>
+        <Text style={styles.sectionTitle}>
+          A little about {sitter.name.split(" ")[0]}
+        </Text>
         <Text style={styles.body}>{sitter.experience}</Text>
       </View>
 
-      {sitter.careApproach ? <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Their care approach</Text>
-        <Text style={styles.body}>{sitter.careApproach}</Text>
-      </View> : null}
+      {sitter.careApproach ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Their care approach</Text>
+          <Text style={styles.body}>{sitter.careApproach}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Services & rates</Text>
@@ -68,9 +128,14 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
             <View key={service.name} style={styles.serviceCard}>
               <View style={styles.serviceDetails}>
                 <Text style={styles.serviceName}>{service.name}</Text>
-                <Text style={styles.serviceDescription}>{service.description}</Text>
+                <Text style={styles.serviceDescription}>
+                  {service.description}
+                </Text>
               </View>
-              <Text style={styles.servicePrice}>{formatPeso(service.price)}<Text style={styles.serviceUnit}>/{service.unit}</Text></Text>
+              <Text style={styles.servicePrice}>
+                {formatPeso(service.price)}
+                <Text style={styles.serviceUnit}>/{service.unit}</Text>
+              </Text>
             </View>
           ))}
         </View>
@@ -83,42 +148,155 @@ export function SitterProfileScreen({ sitterId }: { sitterId: string | undefined
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Before you book</Text>
-        <Text style={styles.body}>Identity verification and in-app chat are not available yet. You can request an introduction in the booking form.</Text>
+        <Text style={styles.body}>
+          Identity verification and in-app chat are not available yet. You can
+          request an introduction in the booking form.
+        </Text>
       </View>
 
       <View style={styles.cta}>
-        <Text style={styles.ctaNote}>Share your pet&apos;s routine and dates in a booking request.</Text>
-        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => router.push({ pathname: "/bookings/new/[id]", params: { id: sitter.id } })} />
+        <Text style={styles.ctaNote}>
+          Share your pet&apos;s routine and dates in a booking request.
+        </Text>
+        <PrimaryButton
+          label={`Request ${sitter.name.split(" ")[0]}`}
+          onPress={() =>
+            router.push({
+              pathname: "/bookings/new/[id]",
+              params: { id: sitter.id },
+            })
+          }
+        />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  backButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
+  backButton: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
   backText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
-  identityCard: { alignItems: "center", backgroundColor: colors.secondary, borderColor: colors.text, borderWidth: 1.5, borderRadius: radius.modal, padding: spacing.xxl, gap: spacing.sm },
-  avatar: { width: 80, height: 80, borderRadius: 25, borderColor: colors.text, borderWidth: 1.5, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
-  initials: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 26 },
+  identityCard: {
+    alignItems: "center",
+    backgroundColor: colors.secondary,
+    borderColor: colors.text,
+    borderWidth: 1.5,
+    borderRadius: radius.modal,
+    padding: spacing.xxl,
+    gap: spacing.sm,
+  },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 25,
+    borderColor: colors.text,
+    borderWidth: 1.5,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.xs,
+  },
+  initials: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 26,
+  },
   avatarPaw: { position: "absolute", right: 4, bottom: 3 },
-  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 27, letterSpacing: -0.6 },
+  title: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 27,
+    letterSpacing: -0.6,
+  },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   location: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
-  identityNote: { color: colors.text, fontFamily: fontFamily.regular, fontSize: 12, textAlign: "center" },
+  identityNote: {
+    color: colors.text,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    textAlign: "center",
+  },
   factGrid: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xxl },
-  fact: { flex: 1, minWidth: 0, minHeight: 104, alignItems: "center", justifyContent: "center", gap: 3, borderRadius: radius.card, backgroundColor: colors.primarySoft, padding: spacing.sm },
-  factValue: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 13, textAlign: "center" },
-  factLabel: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 10, textAlign: "center" },
+  fact: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 104,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    borderRadius: radius.card,
+    backgroundColor: colors.primarySoft,
+    padding: spacing.sm,
+  },
+  factValue: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  factLabel: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 10,
+    textAlign: "center",
+  },
   section: { marginTop: spacing.xxxl, gap: spacing.md },
-  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20, lineHeight: 25 },
-  body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 23 },
+  sectionTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 20,
+    lineHeight: 25,
+  },
+  body: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 23,
+  },
   serviceList: { gap: spacing.sm },
-  serviceCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg },
+  serviceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+  },
   serviceDetails: { flex: 1, gap: 4 },
-  serviceName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 15 },
-  serviceDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17 },
-  servicePrice: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 15 },
-  serviceUnit: { color: colors.textMuted, fontFamily: fontFamily.medium, fontSize: 11 },
+  serviceName: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 15,
+  },
+  serviceDescription: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  servicePrice: {
+    color: colors.primary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 15,
+  },
+  serviceUnit: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.medium,
+    fontSize: 11,
+  },
   cta: { gap: spacing.md, marginTop: spacing.xxxl, paddingBottom: spacing.lg },
-  ctaNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, textAlign: "center" },
+  ctaNote: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    textAlign: "center",
+  },
 });

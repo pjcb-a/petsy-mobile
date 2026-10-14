@@ -7,8 +7,8 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
-import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
+import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { ProfileProvider } from "@/features/profiles/ProfileStore";
 import { RoleProvider } from "@/features/roles/RoleStore";
 

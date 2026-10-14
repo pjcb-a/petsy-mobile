@@ -14,20 +14,32 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
   PROFILE_STORAGE_KEY,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import { LOCAL_ACCOUNT_STORAGE_KEY, ROLE_STORAGE_KEY, useRole, type AppRole } from "@/features/roles/RoleStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
+import {
+  LOCAL_ACCOUNT_STORAGE_KEY,
+  ROLE_STORAGE_KEY,
+  useRole,
+  type AppRole,
+} from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 
 export function SettingsScreen() {
-  const { role, accountId, isReady, error, chooseRole, retryLoad: retryRole } = useRole();
+  const {
+    role,
+    accountId,
+    isReady,
+    error,
+    chooseRole,
+    retryLoad: retryRole,
+  } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -53,8 +65,13 @@ export function SettingsScreen() {
             ? "/home"
             : "/setup-profile"
           : nextRole === "sitter"
-            ? hasCompleteSitterProfile(sitter) ? "/sitters/home" : "/setup-profile"
-            : hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId ? "/business/home" : "/setup-profile",
+            ? hasCompleteSitterProfile(sitter)
+              ? "/sitters/home"
+              : "/setup-profile"
+            : hasCompleteBusinessProfile(business) &&
+                business?.ownerAccountId === accountId
+              ? "/business/home"
+              : "/setup-profile",
       );
     } catch {
       // RoleStore displays the write error and keeps the current role.
@@ -68,7 +85,11 @@ export function SettingsScreen() {
     setResetting(true);
     setResetError(null);
     try {
-      const keys = [PROFILE_STORAGE_KEY, ROLE_STORAGE_KEY, LOCAL_ACCOUNT_STORAGE_KEY];
+      const keys = [
+        PROFILE_STORAGE_KEY,
+        ROLE_STORAGE_KEY,
+        LOCAL_ACCOUNT_STORAGE_KEY,
+      ];
       await AsyncStorage.multiRemove(keys);
       const remaining = await AsyncStorage.multiGet(keys);
       if (remaining.some(([, value]) => value !== null)) {
@@ -153,7 +174,9 @@ export function SettingsScreen() {
           selected={role === "pet-business"}
           busy={switching === "pet-business"}
           disabled={switching !== null}
-          onPress={() => { void switchRole("pet-business"); }}
+          onPress={() => {
+            void switchRole("pet-business");
+          }}
         />
 
         {role === "owner" ? (
@@ -188,24 +211,50 @@ export function SettingsScreen() {
               onPress={() => router.push("/sitters/calendar")}
               style={styles.infoRow}
             >
-              <Ionicons name="calendar-outline" color={colors.primary} size={23} />
+              <Ionicons
+                name="calendar-outline"
+                color={colors.primary}
+                size={23}
+              />
               <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>Manage available dates and times</Text>
-                <Text style={styles.rowDetail}>Set the times owners can request</Text>
+                <Text style={styles.rowTitle}>
+                  Manage available dates and times
+                </Text>
+                <Text style={styles.rowDetail}>
+                  Set the times owners can request
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+              <Ionicons
+                name="chevron-forward"
+                color={colors.primary}
+                size={20}
+              />
             </Pressable>
           </>
         ) : (
           <>
             <Text style={styles.sectionTitle}>Your business</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push("/setup-profile")} style={styles.infoRow}>
-              <Ionicons name="storefront-outline" color={colors.primary} size={23} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/setup-profile")}
+              style={styles.infoRow}
+            >
+              <Ionicons
+                name="storefront-outline"
+                color={colors.primary}
+                size={23}
+              />
               <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>Edit establishment, location, services, and pictures</Text>
+                <Text style={styles.rowTitle}>
+                  Edit establishment, location, services, and pictures
+                </Text>
                 <Text style={styles.rowDetail}>{business?.name}</Text>
               </View>
-              <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+              <Ionicons
+                name="chevron-forward"
+                color={colors.primary}
+                size={20}
+              />
             </Pressable>
           </>
         )}
@@ -214,12 +263,20 @@ export function SettingsScreen() {
         <InfoRow
           icon="shield-checkmark-outline"
           title="Verification"
-          detail={role === "pet-business" ? "Business certification is not connected yet. Your business appears as Not verified." : "Identity checks are not connected yet. Arrange a meet-and-greet before a booking."}
+          detail={
+            role === "pet-business"
+              ? "Business certification is not connected yet. Your business appears as Not verified."
+              : "Identity checks are not connected yet. Arrange a meet-and-greet before a booking."
+          }
         />
         <InfoRow
           icon="chatbubble-outline"
           title="Messaging"
-          detail={role === "pet-business" ? "In-app chat is planned and is not available for businesses yet." : "In-app chat is planned. Booking requests include the owner's saved email."}
+          detail={
+            role === "pet-business"
+              ? "In-app chat is planned and is not available for businesses yet."
+              : "In-app chat is planned. Booking requests include the owner's saved email."
+          }
         />
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow
@@ -237,7 +294,9 @@ export function SettingsScreen() {
         >
           <Ionicons name="refresh-outline" color={colors.error} size={23} />
           <View style={styles.rowCopy}>
-            <Text style={styles.rowTitleLogoutAccount}>Reset profiles and start over</Text>
+            <Text style={styles.rowTitleLogoutAccount}>
+              Reset profiles and start over
+            </Text>
             <Text style={styles.rowDetail}>Return to the welcome screen</Text>
           </View>
         </Pressable>
@@ -267,7 +326,9 @@ export function SettingsScreen() {
       <AppTabBar active="settings" mode={role} />
       <Modal
         animationType="fade"
-        onRequestClose={() => { if (!resetting) setConfirmingReset(false); }}
+        onRequestClose={() => {
+          if (!resetting) setConfirmingReset(false);
+        }}
         transparent
         visible={confirmingReset}
       >
@@ -275,15 +336,35 @@ export function SettingsScreen() {
           <View accessibilityViewIsModal style={styles.dialog}>
             <Text style={styles.dialogTitle}>Reset saved profiles?</Text>
             <Text style={styles.dialogDescription}>
-              Your owner, sitter, and business profiles will be removed from this device. Booking requests, business reviews, and availability will remain saved. You will return to the welcome screen.
+              Your owner, sitter, and business profiles will be removed from
+              this device. Booking requests, business reviews, and availability
+              will remain saved. You will return to the welcome screen.
             </Text>
-            {resetError ? <Text accessibilityRole="alert" style={styles.error}>{resetError}</Text> : null}
+            {resetError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {resetError}
+              </Text>
+            ) : null}
             <View style={styles.dialogActions}>
-              <Pressable accessibilityRole="button" disabled={resetting} onPress={() => setConfirmingReset(false)} style={[styles.dialogButton, styles.keepButton]}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={resetting}
+                onPress={() => setConfirmingReset(false)}
+                style={[styles.dialogButton, styles.keepButton]}
+              >
                 <Text style={styles.keepText}>Go back</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" disabled={resetting} onPress={() => { void resetProfiles(); }} style={[styles.dialogButton, styles.resetButton]}>
-                <Text style={styles.resetText}>{resetting ? "Resetting…" : "Reset profiles"}</Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={resetting}
+                onPress={() => {
+                  void resetProfiles();
+                }}
+                style={[styles.dialogButton, styles.resetButton]}
+              >
+                <Text style={styles.resetText}>
+                  {resetting ? "Resetting…" : "Reset profiles"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -494,12 +575,32 @@ const styles = StyleSheet.create({
     borderRadius: radius.modal,
     backgroundColor: colors.surface,
   },
-  dialogTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
-  dialogDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  dialogTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 20,
+  },
+  dialogDescription: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+  },
   dialogActions: { flexDirection: "row", gap: spacing.sm },
-  dialogButton: { flex: 1, minHeight: layout.controlHeight, alignItems: "center", justifyContent: "center", borderRadius: radius.button, paddingHorizontal: spacing.sm },
+  dialogButton: {
+    flex: 1,
+    minHeight: layout.controlHeight,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.sm,
+  },
   keepButton: { borderWidth: 1, borderColor: colors.borderStrong },
   resetButton: { backgroundColor: colors.error },
   keepText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
-  resetText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 14 },
+  resetText: {
+    color: colors.textOnPrimary,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
 });

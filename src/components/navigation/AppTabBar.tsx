@@ -86,8 +86,20 @@ const sitterTabs = [
 ] as const;
 
 const businessTabs = [
-  { name: "dashboard", label: "Home", href: "/business/home", icon: "storefront-outline", activeIcon: "storefront" },
-  { name: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings" },
+  {
+    name: "dashboard",
+    label: "Home",
+    href: "/business/home",
+    icon: "storefront-outline",
+    activeIcon: "storefront",
+  },
+  {
+    name: "settings",
+    label: "Settings",
+    href: "/settings",
+    icon: "settings-outline",
+    activeIcon: "settings",
+  },
 ] as const;
 
 export function AppTabBar({
@@ -98,7 +110,12 @@ export function AppTabBar({
   mode: AppRole;
 }) {
   const [hovered, setHovered] = useState<TabName | null>(null);
-  const tabs = mode === "owner" ? ownerTabs : mode === "sitter" ? sitterTabs : businessTabs;
+  const tabs =
+    mode === "owner"
+      ? ownerTabs
+      : mode === "sitter"
+        ? sitterTabs
+        : businessTabs;
 
   const handleTabPress = (href: string) => {
     router.replace(href as Parameters<typeof router.replace>[0]);

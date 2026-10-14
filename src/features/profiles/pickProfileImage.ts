@@ -17,10 +17,18 @@ export async function pickProfileImage(folder: string): Promise<string | null> {
   }
   const photos = new Directory(Paths.document, folder);
   photos.create({ idempotent: true });
-  const extension = asset.mimeType === "image/png" ? "png"
-    : asset.mimeType === "image/webp" ? "webp"
-      : asset.mimeType === "image/heic" ? "heic" : "jpg";
-  const destination = new File(photos, `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`);
+  const extension =
+    asset.mimeType === "image/png"
+      ? "png"
+      : asset.mimeType === "image/webp"
+        ? "webp"
+        : asset.mimeType === "image/heic"
+          ? "heic"
+          : "jpg";
+  const destination = new File(
+    photos,
+    `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`,
+  );
   await new File(asset.uri).copy(destination);
   return destination.uri;
 }

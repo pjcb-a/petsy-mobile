@@ -1,5 +1,13 @@
 export const PET_TYPES = [
-  "Dog", "Cat", "Bird", "Rabbit", "Hamster", "Guinea Pig", "Fish", "Turtle", "Other",
+  "Dog",
+  "Cat",
+  "Bird",
+  "Rabbit",
+  "Hamster",
+  "Guinea Pig",
+  "Fish",
+  "Turtle",
+  "Other",
 ] as const;
 
 export type PetType = (typeof PET_TYPES)[number];
@@ -14,29 +22,89 @@ const FALLBACK_BREEDS = ["Mixed breed", "Other", "Unknown"];
 // https://arba.net/recognized-breeds/
 const BREEDS: Partial<Record<PetType, string[]>> = {
   Dog: [
-    "Australian Shepherd", "Beagle", "Bernese Mountain Dog", "Border Collie", "Boston Terrier",
-    "Boxer", "Bulldog", "Cane Corso", "Cavalier King Charles Spaniel", "Chihuahua",
-    "Dachshund", "Doberman Pinscher", "French Bulldog", "German Shepherd Dog", "Golden Retriever",
-    "Great Dane", "Labrador Retriever", "Maltese", "Miniature Schnauzer", "Pembroke Welsh Corgi",
-    "Pomeranian", "Poodle", "Pug", "Rottweiler", "Shih Tzu", "Siberian Husky",
+    "Australian Shepherd",
+    "Beagle",
+    "Bernese Mountain Dog",
+    "Border Collie",
+    "Boston Terrier",
+    "Boxer",
+    "Bulldog",
+    "Cane Corso",
+    "Cavalier King Charles Spaniel",
+    "Chihuahua",
+    "Dachshund",
+    "Doberman Pinscher",
+    "French Bulldog",
+    "German Shepherd Dog",
+    "Golden Retriever",
+    "Great Dane",
+    "Labrador Retriever",
+    "Maltese",
+    "Miniature Schnauzer",
+    "Pembroke Welsh Corgi",
+    "Pomeranian",
+    "Poodle",
+    "Pug",
+    "Rottweiler",
+    "Shih Tzu",
+    "Siberian Husky",
     "Yorkshire Terrier",
   ],
   Cat: [
-    "Abyssinian", "American Bobtail", "American Shorthair", "Balinese", "Bengal",
-    "Birman", "Bombay", "British Shorthair", "Burmese", "Cornish Rex", "Devon Rex",
-    "Egyptian Mau", "Exotic", "Maine Coon", "Norwegian Forest Cat", "Oriental",
-    "Persian", "Ragdoll", "Russian Blue", "Scottish Fold", "Siamese", "Siberian",
-    "Sphynx", "Turkish Angora",
+    "Abyssinian",
+    "American Bobtail",
+    "American Shorthair",
+    "Balinese",
+    "Bengal",
+    "Birman",
+    "Bombay",
+    "British Shorthair",
+    "Burmese",
+    "Cornish Rex",
+    "Devon Rex",
+    "Egyptian Mau",
+    "Exotic",
+    "Maine Coon",
+    "Norwegian Forest Cat",
+    "Oriental",
+    "Persian",
+    "Ragdoll",
+    "Russian Blue",
+    "Scottish Fold",
+    "Siamese",
+    "Siberian",
+    "Sphynx",
+    "Turkish Angora",
   ],
   Rabbit: [
-    "American", "Californian", "Dutch", "Dwarf Hotot", "English Angora", "English Lop",
-    "Flemish Giant", "French Lop", "Holland Lop", "Jersey Wooly", "Lionhead", "Mini Lop",
-    "Mini Rex", "Netherland Dwarf", "New Zealand", "Rex",
+    "American",
+    "Californian",
+    "Dutch",
+    "Dwarf Hotot",
+    "English Angora",
+    "English Lop",
+    "Flemish Giant",
+    "French Lop",
+    "Holland Lop",
+    "Jersey Wooly",
+    "Lionhead",
+    "Mini Lop",
+    "Mini Rex",
+    "Netherland Dwarf",
+    "New Zealand",
+    "Rex",
   ],
 };
 
 const TEMPERAMENTS = [
-  "Calm", "Friendly", "Playful", "Energetic", "Shy", "Anxious", "Independent", "Not sure",
+  "Calm",
+  "Friendly",
+  "Playful",
+  "Energetic",
+  "Shy",
+  "Anxious",
+  "Independent",
+  "Not sure",
 ] as const;
 
 export function breedOptionsFor(type: PetType | undefined): string[] {
@@ -47,7 +115,15 @@ export function temperamentOptionsFor(type: PetType | undefined): string[] {
   if (type === "Fish" || type === "Turtle")
     return ["Calm", "Energetic", "Shy", "Independent", "Not sure"];
   if (type === "Hamster" || type === "Guinea Pig")
-    return ["Calm", "Friendly", "Playful", "Energetic", "Shy", "Anxious", "Not sure"];
+    return [
+      "Calm",
+      "Friendly",
+      "Playful",
+      "Energetic",
+      "Shy",
+      "Anxious",
+      "Not sure",
+    ];
   return [...TEMPERAMENTS];
 }
 

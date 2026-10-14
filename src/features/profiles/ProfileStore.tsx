@@ -1,7 +1,15 @@
-import type { CareService } from "@/features/sitters/model";
-import { isBusinessProfile, type BusinessProfile, type BusinessProfileInput } from "@/features/businesses/model";
-import { isValidTimeSlot } from "@/features/availability/timeSlots";
+import {
+  isValidTimeRange,
+  isValidTimeSlot,
+  type TimeRange,
+} from "@/features/availability/timeSlots";
+import {
+  isBusinessProfile,
+  type BusinessProfile,
+  type BusinessProfileInput,
+} from "@/features/businesses/model";
 import { useRole } from "@/features/roles/RoleStore";
+import type { CareService } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -14,7 +22,13 @@ import {
 } from "react";
 
 import { formatPetAge } from "./petAge";
-import { breedOptionsFor, isPetGender, isPetType, type PetGender, type PetType } from "./petOptions";
+import {
+  breedOptionsFor,
+  isPetGender,
+  isPetType,
+  type PetGender,
+  type PetType,
+} from "./petOptions";
 
 export const PROFILE_STORAGE_KEY = "@petsy/profiles/v1";
 
@@ -23,6 +37,8 @@ export type Schedule = {
   dates: string[];
   weekdays: number[];
   weeklyTimeSlots?: Record<string, string[]>;
+  weeklyRanges?: Record<string, TimeRange>;
+  dateRanges?: Record<string, TimeRange>;
 };
 export type PetProfile = {
   name: string;
@@ -61,7 +77,11 @@ export type SitterProfile = {
   schedule: Schedule;
   listing: SitterListing | null;
 };
-type Profiles = { owner: OwnerProfile | null; sitter: SitterProfile | null; business: BusinessProfile | null };
+type Profiles = {
+  owner: OwnerProfile | null;
+  sitter: SitterProfile | null;
+  business: BusinessProfile | null;
+};
 type ProfileValue = Profiles & {
   isReady: boolean;
   error: string | null;
@@ -84,14 +104,37 @@ function isSchedule(value: unknown): value is Schedule {
       (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date),
     ) &&
     Array.isArray(item.weekdays) &&
-    item.weekdays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
-    (item.weeklyTimeSlots === undefined || (
-      !!item.weeklyTimeSlots && typeof item.weeklyTimeSlots === "object" && !Array.isArray(item.weeklyTimeSlots) &&
-      Object.entries(item.weeklyTimeSlots).every(([day, slots]) =>
-        /^[0-6]$/.test(day) && Array.isArray(slots) && slots.length <= 48 &&
-        slots.every((slot) => typeof slot === "string" && isValidTimeSlot(slot))
-      )
-    ))
+    item.weekdays.every(
+      (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+    ) &&
+    (item.weeklyTimeSlots === undefined ||
+      (!!item.weeklyTimeSlots &&
+        typeof item.weeklyTimeSlots === "object" &&
+        !Array.isArray(item.weeklyTimeSlots) &&
+        Object.entries(item.weeklyTimeSlots).every(
+          ([day, slots]) =>
+            /^[0-6]$/.test(day) &&
+            Array.isArray(slots) &&
+            slots.length <= 48 &&
+            slots.every(
+              (slot) => typeof slot === "string" && isValidTimeSlot(slot),
+            ),
+        ))) &&
+    (item.weeklyRanges === undefined ||
+      (!!item.weeklyRanges &&
+        typeof item.weeklyRanges === "object" &&
+        !Array.isArray(item.weeklyRanges) &&
+        Object.entries(item.weeklyRanges).every(
+          ([day, range]) => /^[0-6]$/.test(day) && isValidTimeRange(range),
+        ))) &&
+    (item.dateRanges === undefined ||
+      (!!item.dateRanges &&
+        typeof item.dateRanges === "object" &&
+        !Array.isArray(item.dateRanges) &&
+        Object.entries(item.dateRanges).every(
+          ([date, range]) =>
+            /^\d{4}-\d{2}-\d{2}$/.test(date) && isValidTimeRange(range),
+        )))
   );
 }
 
@@ -111,22 +154,32 @@ function isPetProfile(value: unknown): value is PetProfile {
   );
 }
 
-export function hasCompletePetProfile(pet: Pick<PetProfile, "name" | "petType" | "gender" | "birthday" | "breed" | "temperament">): boolean {
-  return pet.name.trim().length >= 2 &&
+export function hasCompletePetProfile(
+  pet: Pick<
+    PetProfile,
+    "name" | "petType" | "gender" | "birthday" | "breed" | "temperament"
+  >,
+): boolean {
+  return (
+    pet.name.trim().length >= 2 &&
     formatPetAge(pet.birthday) !== null &&
     pet.temperament.trim().length > 0 &&
     (!pet.petType || !!pet.gender) &&
-    ((!!pet.petType && breedOptionsFor(pet.petType).length === 0) || pet.breed.trim().length > 0);
+    ((!!pet.petType && breedOptionsFor(pet.petType).length === 0) ||
+      pet.breed.trim().length > 0)
+  );
 }
 
 export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
-  return !!profile &&
+  return (
+    !!profile &&
     profile.name.trim().length >= 2 &&
     profile.address.trim().length >= 5 &&
     profile.petCount >= 0 &&
     profile.petCount <= 20 &&
     profile.pets.length === profile.petCount &&
-    profile.pets.every(hasCompletePetProfile);
+    profile.pets.every(hasCompletePetProfile)
+  );
 }
 
 const serviceUnits: Record<string, CareService["unit"]> = {
@@ -141,14 +194,17 @@ export function isSitterListing(value: unknown): value is SitterListing {
   if (
     !Array.isArray(item.petTypes) ||
     item.petTypes.length < 1 ||
-    !item.petTypes.every((pet) => pet === "Dogs" || pet === "Cats" || pet === "Other animals")
+    !item.petTypes.every(
+      (pet) => pet === "Dogs" || pet === "Cats" || pet === "Other animals",
+    )
   )
     return false;
   if (
     !Number.isInteger(item.experienceYears) ||
     Number(item.experienceYears) < 0 ||
     Number(item.experienceYears) > 50 ||
-    (item.experienceYearsPlus !== undefined && typeof item.experienceYearsPlus !== "boolean") ||
+    (item.experienceYearsPlus !== undefined &&
+      typeof item.experienceYearsPlus !== "boolean") ||
     (item.experienceYearsPlus === true && item.experienceYears !== 5)
   )
     return false;
@@ -229,8 +285,10 @@ function parseProfiles(raw: string | null): Profiles {
       Number(owner.petCount) < 0 ||
       Number(owner.petCount) > 20 ||
       (Array.isArray(owner.pets)
-        ? owner.pets.length !== owner.petCount || !owner.pets.every(isPetProfile)
-        : typeof owner.petDetails !== "string" || typeof owner.careNeeds !== "string"))
+        ? owner.pets.length !== owner.petCount ||
+          !owner.pets.every(isPetProfile)
+        : typeof owner.petDetails !== "string" ||
+          typeof owner.careNeeds !== "string"))
   )
     throw new Error("Invalid owner profile");
   if (
@@ -258,7 +316,10 @@ function parseProfiles(raw: string | null): Profiles {
                 petType: isPetType(pet.petType) ? pet.petType : undefined,
                 gender: isPetGender(pet.gender) ? pet.gender : undefined,
                 birthday: typeof pet.birthday === "string" ? pet.birthday : "",
-                previousAge: typeof pet.birthday === "string" ? undefined : pet.age as string,
+                previousAge:
+                  typeof pet.birthday === "string"
+                    ? undefined
+                    : (pet.age as string),
                 breed: pet.breed as string,
                 temperament: pet.temperament as string,
                 details: pet.details as string,
@@ -272,8 +333,8 @@ function parseProfiles(raw: string | null): Profiles {
                 birthday: "",
                 breed: "",
                 temperament: "",
-                details: index === 0 ? owner.petDetails as string : "",
-                careNeeds: index === 0 ? owner.careNeeds as string : "",
+                details: index === 0 ? (owner.petDetails as string) : "",
+                careNeeds: index === 0 ? (owner.careNeeds as string) : "",
                 imageUri: null,
               })),
         }
@@ -293,7 +354,9 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setIsReady(false);
     setError(null);
     try {
-      setProfiles(parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY)));
+      setProfiles(
+        parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY)),
+      );
       setIsReady(true);
     } catch {
       setError("Your profiles could not be loaded. Please try again.");
@@ -332,22 +395,36 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   );
   const saveBusiness = useCallback(
     (input: BusinessProfileInput) => {
-      if (role !== "pet-business" || !accountId ||
-          (profiles.business && profiles.business.ownerAccountId !== accountId)) {
-        return Promise.reject(new Error("Only this business's owner can edit it."));
+      if (
+        role !== "pet-business" ||
+        !accountId ||
+        (profiles.business && profiles.business.ownerAccountId !== accountId)
+      ) {
+        return Promise.reject(
+          new Error("Only this business's owner can edit it."),
+        );
       }
       const business: BusinessProfile = {
         ...input,
         id: profiles.business?.id ?? `business-${accountId}`,
         ownerAccountId: accountId,
       };
-      if (!isBusinessProfile(business)) return Promise.reject(new Error("Complete the business profile."));
+      if (!isBusinessProfile(business))
+        return Promise.reject(new Error("Complete the business profile."));
       return save({ ...profiles, business });
     },
     [role, accountId, profiles, save],
   );
   const value = useMemo(
-    () => ({ ...profiles, isReady, error, saveOwner, saveSitter, saveBusiness, retryLoad }),
+    () => ({
+      ...profiles,
+      isReady,
+      error,
+      saveOwner,
+      saveSitter,
+      saveBusiness,
+      retryLoad,
+    }),
     [profiles, isReady, error, saveOwner, saveSitter, saveBusiness, retryLoad],
   );
   return (

@@ -8,12 +8,12 @@ import {
   View,
 } from "react-native";
 
+import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { colors } from "@/styles/global";
 
 import { useRole, type AppRole } from "./RoleStore";
@@ -46,7 +46,9 @@ export function RoleGate({
             ? "/choose-role"
             : role === "owner"
               ? "/home"
-              : role === "sitter" ? "/sitters/home" : "/business/home"
+              : role === "sitter"
+                ? "/sitters/home"
+                : "/business/home"
         }
       />
     );
@@ -67,9 +69,14 @@ export function RoleGate({
         </Pressable>
       </View>
     );
-  if (forRole === "owner" ? !hasCompleteOwnerProfile(owner)
-    : forRole === "sitter" ? !hasCompleteSitterProfile(sitter)
-      : !hasCompleteBusinessProfile(business) || business?.ownerAccountId !== accountId)
+  if (
+    forRole === "owner"
+      ? !hasCompleteOwnerProfile(owner)
+      : forRole === "sitter"
+        ? !hasCompleteSitterProfile(sitter)
+        : !hasCompleteBusinessProfile(business) ||
+          business?.ownerAccountId !== accountId
+  )
     return <Redirect href="/setup-profile" />;
   return children;
 }

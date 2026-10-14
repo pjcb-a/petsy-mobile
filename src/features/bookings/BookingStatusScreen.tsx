@@ -11,7 +11,7 @@ import {
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { formatTimeSlot } from "@/features/availability/timeSlots";
+import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -25,7 +25,8 @@ export function BookingStatusScreen({
 }: {
   bookingId: string | undefined;
 }) {
-  const { bookings, isReady, error, retryLoad, completeBooking } = useBookings();
+  const { bookings, isReady, error, retryLoad, completeBooking } =
+    useBookings();
   const { owner } = useProfiles();
   const [completing, setCompleting] = useState(false);
   const completingRef = useRef(false);
@@ -46,7 +47,10 @@ export function BookingStatusScreen({
       setCompleting(false);
       return;
     }
-    router.replace({ pathname: "/bookings/rate/[id]", params: { id: booking.id } });
+    router.replace({
+      pathname: "/bookings/rate/[id]",
+      params: { id: booking.id },
+    });
   }
 
   if (!isReady)
@@ -110,7 +114,7 @@ export function BookingStatusScreen({
         <Row label="Service" value={booking.serviceName} />
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
         {booking.timePreference ? (
-          <Row label="Preferred time" value={formatTimeSlot(booking.timePreference)} />
+          <Row label="Preferred time" value={formatBookingTime(booking)} />
         ) : null}
         <Row
           label="Pets"
@@ -134,15 +138,25 @@ export function BookingStatusScreen({
       {booking.status === "accepted" ? (
         isOwner ? (
           <View style={styles.completionAction}>
-            {completionError ? <Text accessibilityRole="alert" style={styles.error}>{completionError}</Text> : null}
+            {completionError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {completionError}
+              </Text>
+            ) : null}
             <PrimaryButton
-              label={completing ? "Saving completion…" : "Confirm booking completed"}
+              label={
+                completing ? "Saving completion…" : "Confirm booking completed"
+              }
               disabled={completing}
-              onPress={() => { void confirmCompletion(); }}
+              onPress={() => {
+                void confirmCompletion();
+              }}
             />
           </View>
         ) : (
-          <Text style={styles.ownerNotice}>Only the booking owner can confirm completion.</Text>
+          <Text style={styles.ownerNotice}>
+            Only the booking owner can confirm completion.
+          </Text>
         )
       ) : null}
       {booking.rating ? (
@@ -160,7 +174,12 @@ export function BookingStatusScreen({
         <View style={styles.completionAction}>
           <PrimaryButton
             label="Rate sitter"
-            onPress={() => router.push({ pathname: "/bookings/rate/[id]", params: { id: booking.id } })}
+            onPress={() =>
+              router.push({
+                pathname: "/bookings/rate/[id]",
+                params: { id: booking.id },
+              })
+            }
           />
         </View>
       ) : null}
@@ -251,7 +270,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   completionAction: { marginTop: spacing.xl, gap: spacing.sm },
-  ownerNotice: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, marginTop: spacing.lg },
+  ownerNotice: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    marginTop: spacing.lg,
+  },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",

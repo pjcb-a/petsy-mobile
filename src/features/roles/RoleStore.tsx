@@ -1,6 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
 
@@ -32,10 +39,17 @@ export function RoleProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       const stored = await AsyncStorage.getItem(ROLE_STORAGE_KEY);
-      if (stored !== null && stored !== "owner" && stored !== "sitter" && stored !== "pet-business") {
+      if (
+        stored !== null &&
+        stored !== "owner" &&
+        stored !== "sitter" &&
+        stored !== "pet-business"
+      ) {
         throw new Error("Invalid saved role");
       }
-      let localAccountId = await AsyncStorage.getItem(LOCAL_ACCOUNT_STORAGE_KEY);
+      let localAccountId = await AsyncStorage.getItem(
+        LOCAL_ACCOUNT_STORAGE_KEY,
+      );
       if (!localAccountId) {
         localAccountId = `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
         await AsyncStorage.setItem(LOCAL_ACCOUNT_STORAGE_KEY, localAccountId);
@@ -53,7 +67,9 @@ export function RoleProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void retryLoad(); }, 0);
+    const timer = setTimeout(() => {
+      void retryLoad();
+    }, 0);
     return () => clearTimeout(timer);
   }, [retryLoad]);
 
@@ -68,7 +84,18 @@ export function RoleProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
-  const value = useMemo(() => ({ role, accountId, activeSitterId, isReady, error, chooseRole, retryLoad }), [role, accountId, activeSitterId, isReady, error, chooseRole, retryLoad]);
+  const value = useMemo(
+    () => ({
+      role,
+      accountId,
+      activeSitterId,
+      isReady,
+      error,
+      chooseRole,
+      retryLoad,
+    }),
+    [role, accountId, activeSitterId, isReady, error, chooseRole, retryLoad],
+  );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }
 

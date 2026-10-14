@@ -6,11 +6,12 @@ import { calendarTheme } from "@/features/availability/calendarTheme";
 import { localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { isDateBooked } from "./bookingDates";
+import { hasBookingDateConflict } from "./bookingDates";
 import type { Booking } from "./BookingStore";
 
 type Props = {
   sitterId: string;
+  serviceName: string;
   bookings: Booking[];
   isBlocked: (sitterId: string, date: string) => boolean;
   selectedDates: string[];
@@ -19,6 +20,7 @@ type Props = {
 
 export function BookingDateCalendar({
   sitterId,
+  serviceName,
   bookings,
   isBlocked,
   selectedDates,
@@ -36,7 +38,7 @@ export function BookingDateCalendar({
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
     const past = date < today;
-    const booked = isDateBooked(bookings, sitterId, date);
+    const booked = hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
     const blocked = isBlocked(sitterId, date);
     const selected = selectedDates.includes(date);
     const status = booked ? "booked" : blocked ? "unavailable" : "open";
@@ -74,7 +76,7 @@ export function BookingDateCalendar({
     if (
       date < today ||
       isBlocked(sitterId, date) ||
-      isDateBooked(bookings, sitterId, date)
+      hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care")
     )
       return;
     onChange([...selectedDates, date].sort());

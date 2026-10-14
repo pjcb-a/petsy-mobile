@@ -14,9 +14,15 @@ export function FilterChip({ label, selected, onPress }: FilterChipProps) {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected && styles.selected, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && styles.selected,
+        pressed && styles.pressed,
+      ]}
     >
-      <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
+      <Text style={[styles.label, selected && styles.selectedLabel]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

@@ -4,52 +4,106 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { capacityLabel, experienceLabel, formatPeso, type Sitter } from "./model";
-import { sitterLocation } from "./useSitters";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
+import {
+  capacityLabel,
+  experienceLabel,
+  formatPeso,
+  type Sitter,
+} from "./model";
 import { SitterRating, sitterRatingLabel } from "./SitterRating";
+import { sitterLocation } from "./useSitters";
 
 export function SitterCard({ sitter }: { sitter: Sitter }) {
-  const { bookings, isReady: ratingsReady, error: ratingsError } = useBookings();
+  const {
+    bookings,
+    isReady: ratingsReady,
+    error: ratingsError,
+  } = useBookings();
   const rating = ratingSummary(bookings, sitter.id);
   const ratingProps = { rating, isReady: ratingsReady, error: ratingsError };
-  const startingService = sitter.services.reduce((lowest, service) => service.price < lowest.price ? service : lowest);
+  const startingService = sitter.services.reduce((lowest, service) =>
+    service.price < lowest.price ? service : lowest,
+  );
 
   return (
     <Pressable
       accessibilityLabel={`${sitter.name}, ${sitterRatingLabel(ratingProps)}. View profile`}
       accessibilityRole="button"
-      onPress={() => router.navigate({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
+      onPress={() =>
+        router.navigate({
+          pathname: "/sitters/[id]",
+          params: { id: sitter.id },
+        })
+      }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.topRow}>
         <View style={styles.avatar}>
           <Text style={styles.initials}>{sitter.initials}</Text>
-          <Ionicons color={colors.text} name="paw" size={13} style={styles.paw} />
+          <Ionicons
+            color={colors.text}
+            name="paw"
+            size={13}
+            style={styles.paw}
+          />
         </View>
         <View style={styles.identity}>
           <Text style={styles.type}>PET SITTER</Text>
-          <Text numberOfLines={1} style={styles.name}>{sitter.name}</Text>
+          <Text numberOfLines={1} style={styles.name}>
+            {sitter.name}
+          </Text>
           <SitterRating {...ratingProps} />
-          <View style={styles.locationRow}><Ionicons color={colors.textMuted} name="location-outline" size={14} /><Text numberOfLines={1} style={styles.location}>{sitterLocation(sitter)}</Text></View>
+          <View style={styles.locationRow}>
+            <Ionicons
+              color={colors.textMuted}
+              name="location-outline"
+              size={14}
+            />
+            <Text numberOfLines={1} style={styles.location}>
+              {sitterLocation(sitter)}
+            </Text>
+          </View>
         </View>
         <Ionicons color={colors.primary} name="arrow-forward" size={19} />
       </View>
 
-      <Text numberOfLines={2} style={styles.experience}>{sitter.experience}</Text>
+      <Text numberOfLines={2} style={styles.experience}>
+        {sitter.experience}
+      </Text>
 
       <View style={styles.tags}>
-        <View style={styles.tag}><Text style={styles.tagText}>{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)}</Text></View>
-        {sitter.longStayNights > 0 && <View style={styles.tag}><Text style={styles.tagText}>Up to {sitter.longStayNights} nights</Text></View>}
-        {sitter.introAvailable && <View style={styles.tag}><Text style={styles.tagText}>Meet first</Text></View>}
+        <View style={styles.tag}>
+          <Text style={styles.tagText}>
+            {sitter.maxPetsPlus ? "" : "Up to "}
+            {capacityLabel(sitter)}
+          </Text>
+        </View>
+        {sitter.longStayNights > 0 && (
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>
+              Up to {sitter.longStayNights} nights
+            </Text>
+          </View>
+        )}
+        {sitter.introAvailable && (
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>Meet first</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.footer}>
-        <Text numberOfLines={1} style={styles.services}>{sitter.petTypes.join(" · ")} · {experienceLabel(sitter)} caring</Text>
+        <Text numberOfLines={1} style={styles.services}>
+          {sitter.petTypes.join(" · ")} · {experienceLabel(sitter)} caring
+        </Text>
         <View style={styles.priceBlock}>
           <Text style={styles.from}>FROM</Text>
-          <Text style={styles.price}>{formatPeso(startingService.price)}<Text style={styles.unit}>/{startingService.unit}</Text></Text>
+          <Text style={styles.price}>
+            {formatPeso(startingService.price)}
+            <Text style={styles.unit}>/{startingService.unit}</Text>
+          </Text>
         </View>
       </View>
     </Pressable>
@@ -57,25 +111,89 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
 }
 
 const styles = StyleSheet.create({
-  card: { width: "100%", backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  card: {
+    width: "100%",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
   pressed: { opacity: 0.75 },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  avatar: { width: 54, height: 54, borderRadius: 17, borderWidth: 1.5, borderColor: colors.text, backgroundColor: colors.secondary, alignItems: "center", justifyContent: "center" },
-  initials: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: colors.text,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  initials: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 17,
+  },
   paw: { position: "absolute", right: 3, bottom: 2 },
   identity: { flex: 1, minWidth: 0, gap: 4 },
-  type: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 10, letterSpacing: 0.7 },
+  type: {
+    color: colors.primary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 10,
+    letterSpacing: 0.7,
+  },
   name: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 2 },
-  location: { flex: 1, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
-  experience: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  location: {
+    flex: 1,
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+  },
+  experience: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  tag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  tag: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
   tagText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11 },
-  footer: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
-  services: { flex: 1, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11, lineHeight: 16 },
+  footer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+  },
+  services: {
+    flex: 1,
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 11,
+    lineHeight: 16,
+  },
   priceBlock: { alignItems: "flex-end", gap: 1 },
-  from: { color: colors.textMuted, fontFamily: fontFamily.extrabold, fontSize: 9, letterSpacing: 0.8 },
+  from: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 9,
+    letterSpacing: 0.8,
+  },
   price: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
-  unit: { color: colors.textMuted, fontFamily: fontFamily.medium, fontSize: 11 },
+  unit: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.medium,
+    fontSize: 11,
+  },
 });

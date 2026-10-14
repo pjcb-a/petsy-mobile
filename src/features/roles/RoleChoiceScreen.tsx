@@ -11,12 +11,12 @@ import {
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { Screen } from "@/components/ui/Screen";
+import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useRole, type AppRole } from "./RoleStore";
@@ -44,8 +44,13 @@ export function RoleChoiceScreen() {
             ? "/home"
             : "/setup-profile"
           : nextRole === "sitter"
-            ? hasCompleteSitterProfile(sitter) ? "/sitters/home" : "/setup-profile"
-            : hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId ? "/business/home" : "/setup-profile",
+            ? hasCompleteSitterProfile(sitter)
+              ? "/sitters/home"
+              : "/setup-profile"
+            : hasCompleteBusinessProfile(business) &&
+                business?.ownerAccountId === accountId
+              ? "/business/home"
+              : "/setup-profile",
       );
     } catch {
       // RoleStore displays the storage error and keeps this screen open.
@@ -101,7 +106,9 @@ export function RoleChoiceScreen() {
           title="I'm a pet owner"
           detail="Find a sitter and plan care for your pets."
           selected={role === "owner"}
-          disabled={!isReady || !profilesReady || !accountId || choosing !== null}
+          disabled={
+            !isReady || !profilesReady || !accountId || choosing !== null
+          }
           busy={choosing === "owner"}
           onPress={() => {
             void handleChoose("owner");
@@ -112,7 +119,9 @@ export function RoleChoiceScreen() {
           title="I'm a pet sitter"
           detail="See booking requests and manage your calendar."
           selected={role === "sitter"}
-          disabled={!isReady || !profilesReady || !accountId || choosing !== null}
+          disabled={
+            !isReady || !profilesReady || !accountId || choosing !== null
+          }
           busy={choosing === "sitter"}
           onPress={() => {
             void handleChoose("sitter");
@@ -123,9 +132,13 @@ export function RoleChoiceScreen() {
           title="I'm a pet-business owner"
           detail="Showcase your business, services, and pictures."
           selected={role === "pet-business"}
-          disabled={!isReady || !profilesReady || !accountId || choosing !== null}
+          disabled={
+            !isReady || !profilesReady || !accountId || choosing !== null
+          }
           busy={choosing === "pet-business"}
-          onPress={() => { void handleChoose("pet-business"); }}
+          onPress={() => {
+            void handleChoose("pet-business");
+          }}
         />
       </View>
     </Screen>

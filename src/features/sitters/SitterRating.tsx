@@ -1,4 +1,8 @@
-import { RatingBadge, ratingBadgeLabel, type RatingSummary } from "@/components/ui/RatingBadge";
+import {
+  RatingBadge,
+  ratingBadgeLabel,
+  type RatingSummary,
+} from "@/components/ui/RatingBadge";
 
 type Props = {
   rating: RatingSummary;

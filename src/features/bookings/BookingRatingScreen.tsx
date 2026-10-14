@@ -1,7 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
@@ -11,8 +18,18 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { formatBookingDates } from "./bookingDates";
 import { isBookingOwner, useBookings } from "./BookingStore";
 
-export function BookingRatingScreen({ bookingId }: { bookingId: string | undefined }) {
-  const { bookings, isReady, error: loadError, retryLoad, rateBooking } = useBookings();
+export function BookingRatingScreen({
+  bookingId,
+}: {
+  bookingId: string | undefined;
+}) {
+  const {
+    bookings,
+    isReady,
+    error: loadError,
+    retryLoad,
+    rateBooking,
+  } = useBookings();
   const { owner } = useProfiles();
   const [score, setScore] = useState(0);
   const [comment, setComment] = useState("");
@@ -38,41 +55,94 @@ export function BookingRatingScreen({ bookingId }: { bookingId: string | undefin
       setSaving(false);
       return;
     }
-    router.replace({ pathname: "/bookings/status/[id]", params: { id: booking.id } });
+    router.replace({
+      pathname: "/bookings/status/[id]",
+      params: { id: booking.id },
+    });
   }
 
   if (!isReady) {
-    return <Screen>{loadError ? (
-      <View style={styles.section}>
-        <Text accessibilityRole="alert" style={styles.error}>{loadError}</Text>
-        <PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} />
-      </View>
-    ) : <ActivityIndicator color={colors.primary} />}</Screen>;
+    return (
+      <Screen>
+        {loadError ? (
+          <View style={styles.section}>
+            <Text accessibilityRole="alert" style={styles.error}>
+              {loadError}
+            </Text>
+            <PrimaryButton
+              label="Try again"
+              onPress={() => {
+                void retryLoad();
+              }}
+            />
+          </View>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
+      </Screen>
+    );
   }
   if (!booking) {
-    return <Screen>
-      <Text style={styles.title}>Booking unavailable</Text>
-      <PrimaryButton label="Back to bookings" onPress={() => router.replace("/bookings")} />
-    </Screen>;
+    return (
+      <Screen>
+        <Text style={styles.title}>Booking unavailable</Text>
+        <PrimaryButton
+          label="Back to bookings"
+          onPress={() => router.replace("/bookings")}
+        />
+      </Screen>
+    );
   }
   if (!isBookingOwner(booking, owner?.email)) {
-    return <Screen>
-      <Text style={styles.title}>Rating unavailable</Text>
-      <Text style={styles.body}>Only the booking owner can rate this sitter.</Text>
-      <PrimaryButton label="Back to bookings" onPress={() => router.replace("/bookings")} />
-    </Screen>;
+    return (
+      <Screen>
+        <Text style={styles.title}>Rating unavailable</Text>
+        <Text style={styles.body}>
+          Only the booking owner can rate this sitter.
+        </Text>
+        <PrimaryButton
+          label="Back to bookings"
+          onPress={() => router.replace("/bookings")}
+        />
+      </Screen>
+    );
   }
   if (booking.status !== "completed" || booking.rating) {
-    return <Screen>
-      <Text style={styles.title}>{booking.rating ? "Rating saved" : "Rating unavailable"}</Text>
-      <Text style={styles.body}>{booking.rating ? `You rated ${booking.sitterName} ${booking.rating.score} out of 5.` : "Confirm this booking is completed before rating the sitter."}</Text>
-      <PrimaryButton label="View booking status" onPress={() => router.replace({ pathname: "/bookings/status/[id]", params: { id: booking.id } })} />
-    </Screen>;
+    return (
+      <Screen>
+        <Text style={styles.title}>
+          {booking.rating ? "Rating saved" : "Rating unavailable"}
+        </Text>
+        <Text style={styles.body}>
+          {booking.rating
+            ? `You rated ${booking.sitterName} ${booking.rating.score} out of 5.`
+            : "Confirm this booking is completed before rating the sitter."}
+        </Text>
+        <PrimaryButton
+          label="View booking status"
+          onPress={() =>
+            router.replace({
+              pathname: "/bookings/status/[id]",
+              params: { id: booking.id },
+            })
+          }
+        />
+      </Screen>
+    );
   }
 
   return (
     <Screen>
-      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: "/bookings/status/[id]", params: { id: booking.id } })} style={styles.back}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.replace({
+            pathname: "/bookings/status/[id]",
+            params: { id: booking.id },
+          })
+        }
+        style={styles.back}
+      >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>Booking status</Text>
       </Pressable>
@@ -94,10 +164,17 @@ export function BookingRatingScreen({ bookingId }: { bookingId: string | undefin
               accessibilityRole="radio"
               accessibilityState={{ selected: score === value }}
               disabled={saving}
-              onPress={() => { setScore(value); setError(null); }}
+              onPress={() => {
+                setScore(value);
+                setError(null);
+              }}
               style={styles.starButton}
             >
-              <Ionicons name={value <= score ? "star" : "star-outline"} size={29} color={colors.warning} />
+              <Ionicons
+                name={value <= score ? "star" : "star-outline"}
+                size={29}
+                color={colors.warning}
+              />
             </Pressable>
           ))}
         </View>
@@ -112,26 +189,102 @@ export function BookingRatingScreen({ bookingId }: { bookingId: string | undefin
           placeholderTextColor={colors.textMuted}
           style={styles.ratingInput}
         />
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <PrimaryButton label={saving ? "Saving…" : "Save rating"} disabled={saving} onPress={() => { void submit(); }} />
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+        <PrimaryButton
+          label={saving ? "Saving…" : "Save rating"}
+          disabled={saving}
+          onPress={() => {
+            void submit();
+          }}
+        />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  back: { minHeight: 44, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.lg },
-  backText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
-  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
-  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29, marginTop: spacing.sm, marginBottom: spacing.md },
-  body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
-  summary: { gap: spacing.xs, backgroundColor: colors.primarySoft, borderRadius: radius.card, padding: spacing.lg, marginTop: spacing.md },
-  summaryLabel: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
-  summaryValue: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
-  section: { gap: spacing.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg, marginTop: spacing.xl },
-  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18 },
+  back: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  backText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
+  eyebrow: {
+    color: colors.primary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+  title: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 29,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  body: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  summary: {
+    gap: spacing.xs,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+  },
+  summaryLabel: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 12,
+  },
+  summaryValue: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 16,
+  },
+  section: {
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    marginTop: spacing.xl,
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 18,
+  },
   stars: { flexDirection: "row", gap: spacing.sm },
-  starButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  ratingInput: { minHeight: 76, color: colors.text, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, padding: spacing.md, textAlignVertical: "top" },
+  starButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ratingInput: {
+    minHeight: 76,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.input,
+    padding: spacing.md,
+    textAlignVertical: "top",
+  },
   error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 14 },
 });

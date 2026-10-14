@@ -64,7 +64,10 @@ export function PetProfileCard({
               params: { section: "pet", pet: String(index) },
             })
           }
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.actionButton,
+            pressed && styles.pressed,
+          ]}
         >
           <Ionicons name="create-outline" color={colors.primary} size={18} />
           <Text style={styles.editText}>Edit pet</Text>
@@ -73,7 +76,10 @@ export function PetProfileCard({
           accessibilityLabel={`Delete ${name}`}
           accessibilityRole="button"
           onPress={onDelete}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.actionButton,
+            pressed && styles.pressed,
+          ]}
         >
           <Ionicons name="trash-outline" color={colors.error} size={18} />
           <Text style={styles.deleteText}>Delete pet</Text>
@@ -136,6 +142,10 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.bold,
     fontSize: 14,
   },
-  deleteText: { color: colors.error, fontFamily: fontFamily.bold, fontSize: 14 },
+  deleteText: {
+    color: colors.error,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
   pressed: { opacity: 0.75 },
 });

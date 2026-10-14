@@ -428,45 +428,49 @@ export function OwnerProfileForm({
             placeholder="Barangay, Naga City, Camarines Sur"
             error={errors.address}
           />
-          {mode === "setup" && <View style={styles.field}>
-            <Text style={styles.label}>Number of pets</Text>
-            <View style={styles.counter}>
-              <Pressable
-                accessibilityLabel="Remove one pet"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: petCount <= 1 }}
-                disabled={petCount <= 1}
-                onPress={() => setPetCount((count) => count - 1)}
-                style={styles.counterButton}
-              >
-                <Ionicons
-                  name="remove"
-                  size={21}
-                  color={petCount <= 1 ? colors.borderStrong : colors.primary}
-                />
-              </Pressable>
-              <Text
-                accessibilityLabel={`${petCount} ${petCount === 1 ? "pet" : "pets"}`}
-                style={styles.count}
-              >
-                {petCount}
-              </Text>
-              <Pressable
-                accessibilityLabel="Add one pet"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: petCount >= 20 }}
-                disabled={petCount >= 20}
-                onPress={() => setPetCount((count) => count + 1)}
-                style={styles.counterButton}
-              >
-                <Ionicons
-                  name="add"
-                  size={21}
-                  color={petCount >= 20 ? colors.borderStrong : colors.primary}
-                />
-              </Pressable>
+          {mode === "setup" && (
+            <View style={styles.field}>
+              <Text style={styles.label}>Number of pets</Text>
+              <View style={styles.counter}>
+                <Pressable
+                  accessibilityLabel="Remove one pet"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: petCount <= 1 }}
+                  disabled={petCount <= 1}
+                  onPress={() => setPetCount((count) => count - 1)}
+                  style={styles.counterButton}
+                >
+                  <Ionicons
+                    name="remove"
+                    size={21}
+                    color={petCount <= 1 ? colors.borderStrong : colors.primary}
+                  />
+                </Pressable>
+                <Text
+                  accessibilityLabel={`${petCount} ${petCount === 1 ? "pet" : "pets"}`}
+                  style={styles.count}
+                >
+                  {petCount}
+                </Text>
+                <Pressable
+                  accessibilityLabel="Add one pet"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: petCount >= 20 }}
+                  disabled={petCount >= 20}
+                  onPress={() => setPetCount((count) => count + 1)}
+                  style={styles.counterButton}
+                >
+                  <Ionicons
+                    name="add"
+                    size={21}
+                    color={
+                      petCount >= 20 ? colors.borderStrong : colors.primary
+                    }
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>}
+          )}
         </View>
       ) : pet ? (
         <View style={styles.card}>

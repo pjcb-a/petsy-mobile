@@ -66,7 +66,7 @@ function BookingRow({ booking }: { booking: Booking }) {
             <Text style={styles.detailsText}>View status</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.primary} />
           </Pressable>
-          {(booking.status === "pending" || booking.status === "accepted") ? (
+          {booking.status === "pending" || booking.status === "accepted" ? (
             <BookingActions booking={booking} />
           ) : null}
         </View>
@@ -91,9 +91,10 @@ export function BookingsScreen() {
     return { requests, completed };
   }, [bookings]);
   const visibleRequests = useMemo(
-    () => selectedFilter === "all"
-      ? requests
-      : requests.filter((booking) => booking.status === selectedFilter),
+    () =>
+      selectedFilter === "all"
+        ? requests
+        : requests.filter((booking) => booking.status === selectedFilter),
     [requests, selectedFilter],
   );
 
@@ -148,12 +149,16 @@ export function BookingsScreen() {
               <Text style={styles.emptyTitle}>
                 No {selectedFilter} requests
               </Text>
-              <Text style={styles.subtitle}>Choose another status to view requests.</Text>
+              <Text style={styles.subtitle}>
+                Choose another status to view requests.
+              </Text>
             </View>
           ) : completed.length > 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No current requests</Text>
-              <Text style={styles.subtitle}>Your completed bookings are below.</Text>
+              <Text style={styles.subtitle}>
+                Your completed bookings are below.
+              </Text>
             </View>
           ) : (
             <View style={styles.empty}>
@@ -173,18 +178,22 @@ export function BookingsScreen() {
             </View>
           )
         }
-        ListFooterComponent={isReady && !error ? (
-          <View style={styles.completedSection}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Completed bookings
-            </Text>
-            {completed.length > 0 ? completed.map((booking) => (
-              <BookingRow key={booking.id} booking={booking} />
-            )) : (
-              <Text style={styles.subtitle}>No completed bookings yet.</Text>
-            )}
-          </View>
-        ) : null}
+        ListFooterComponent={
+          isReady && !error ? (
+            <View style={styles.completedSection}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                Completed bookings
+              </Text>
+              {completed.length > 0 ? (
+                completed.map((booking) => (
+                  <BookingRow key={booking.id} booking={booking} />
+                ))
+              ) : (
+                <Text style={styles.subtitle}>No completed bookings yet.</Text>
+              )}
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => <BookingRow booking={item} />}
       />
       <AppTabBar active="bookings" mode="owner" />

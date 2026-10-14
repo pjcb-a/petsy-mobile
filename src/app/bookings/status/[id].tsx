@@ -5,5 +5,9 @@ import { RoleGate } from "@/features/roles/RoleGate";
 
 export default function BookingStatusRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <RoleGate forRole="owner"><BookingStatusScreen bookingId={id} /></RoleGate>;
+  return (
+    <RoleGate forRole="owner">
+      <BookingStatusScreen bookingId={id} />
+    </RoleGate>
+  );
 }

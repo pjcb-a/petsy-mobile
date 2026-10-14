@@ -25,6 +25,7 @@ export function SchedulePicker({
   audience: "owner" | "sitter";
 }) {
   const [monthOffset, setMonthOffset] = useState(0);
+  const [focusedDate, setFocusedDate] = useState<string | null>(null);
   const now = new Date();
   const currentMonth = new Date(
     now.getFullYear(),
@@ -54,6 +55,7 @@ export function SchedulePicker({
     });
   }
   function toggleDate(date: string) {
+    setFocusedDate(date);
     onChange({
       ...value,
       dates: value.dates.includes(date)
@@ -61,12 +63,27 @@ export function SchedulePicker({
         : [...value.dates, date].sort(),
     });
   }
+  function selectWeek() {
+    if (!focusedDate) return;
+    const [year, month, day] = focusedDate.split("-").map(Number);
+    const first = new Date(year, month - 1, day, 12);
+    first.setDate(first.getDate() - first.getDay());
+    const dates = Array.from({ length: 7 }, (_, offset) => {
+      const item = new Date(first);
+      item.setDate(item.getDate() + offset);
+      return localIsoDate(item);
+    }).filter((date) => date >= today && date <= maxDate);
+    onChange({
+      ...value,
+      dates: [...new Set([...value.dates, ...dates])].sort(),
+    });
+  }
 
   return (
     <View style={styles.wrapper}>
       <Text style={styles.help}>
         {audience === "sitter"
-          ? "Choose recurring times below. You can adjust individual dates in your calendar later."
+          ? "Pick one or more dates, or choose weekdays for a repeating schedule. Set one time range for the selection below."
           : "Add dates if you already know when you may need care."}
       </Text>
       <View style={styles.modeRow}>
@@ -98,10 +115,7 @@ export function SchedulePicker({
           </Pressable>
         ))}
       </View>
-      {value.mode === "weekly" && audience === "sitter" && (
-        <Text style={styles.help}>Your selected time slots below set the open weekdays.</Text>
-      )}
-      {value.mode === "weekly" && audience === "owner" && (
+      {value.mode === "weekly" && (
         <View style={styles.weekRow}>
           {DAYS.map((day, index) => (
             <Pressable
@@ -121,7 +135,7 @@ export function SchedulePicker({
                   value.weekdays.includes(index) && styles.selectedText,
                 ]}
               >
-                {day.slice(0, 1)}
+                {day}
               </Text>
             </Pressable>
           ))}
@@ -156,6 +170,15 @@ export function SchedulePicker({
             {value.dates.length} {value.dates.length === 1 ? "date" : "dates"}{" "}
             selected. Move between months to add more.
           </Text>
+          {audience === "sitter" && focusedDate ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={selectWeek}
+              style={styles.weekAction}
+            >
+              <Text style={styles.weekActionText}>Select this week</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
     </View>
@@ -194,12 +217,12 @@ const styles = StyleSheet.create({
   activeText: { color: colors.primary },
   weekRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: spacing.xs,
   },
   weekdayButton: {
-    width: 40,
-    height: 40,
+    minWidth: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.pill,
@@ -209,7 +232,7 @@ const styles = StyleSheet.create({
   weekdayText: {
     color: colors.textMuted,
     fontFamily: fontFamily.bold,
-    fontSize: 13,
+    fontSize: 11,
   },
   selectedDay: { backgroundColor: colors.primary, borderColor: colors.primary },
   selectedText: { color: colors.textOnPrimary },
@@ -219,5 +242,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.card,
+  },
+  weekAction: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  weekActionText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 13,
   },
 });

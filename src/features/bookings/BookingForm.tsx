@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -13,19 +13,36 @@ import {
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
-import { isValidIsoDate, readableDate, todayIso } from "@/features/availability/dates";
-import { formatTimeSlot } from "@/features/availability/timeSlots";
+import {
+  isValidIsoDate,
+  readableDate,
+  todayIso,
+} from "@/features/availability/dates";
+import {
+  formatDatedTimeRange,
+  formatTimeRange,
+  formatTimeSlot,
+  minuteOf,
+  type TimeRange,
+} from "@/features/availability/timeSlots";
 import {
   useBookings,
-  type BookingPet,
   type BookingInput,
+  type BookingPet,
 } from "@/features/bookings/BookingStore";
-import { isDateBooked } from "@/features/bookings/bookingDates";
-import { hasCompletePetProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { hasBookingDateConflict } from "@/features/bookings/bookingDates";
+import {
+  hasCompletePetProfile,
+  useProfiles,
+} from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { formatPetAge } from "@/features/profiles/petAge";
 import { combinedPetNotes } from "@/features/profiles/petNotes";
-import { capacityLabel, exceedsKnownCapacity, type Sitter } from "@/features/sitters/model";
+import {
+  capacityLabel,
+  exceedsKnownCapacity,
+  type Sitter,
+} from "@/features/sitters/model";
 import {
   colors,
   fontFamily,
@@ -52,12 +69,35 @@ type FormErrors = Partial<Record<Field, string>>;
 function commonAvailableTimes(
   dates: string[],
   sitterId: string,
-  getTimeSlots: (sitterId: string, date: string) => string[],
+  serviceName: string,
+  getBookableTimes: (
+    sitterId: string,
+    date: string,
+    serviceName: string,
+  ) => string[],
+  getRanges: (sitterId: string, date: string) => TimeRange[],
 ): string[] {
-  return dates.reduce<string[]>((common, date, index) => {
-    const times = getTimeSlots(sitterId, date);
-    return index === 0 ? [...times].sort() : common.filter((time) => times.includes(time));
+  const common = dates.reduce<string[]>((common, date, index) => {
+    const times = getBookableTimes(sitterId, date, serviceName);
+    return index === 0
+      ? [...times].sort()
+      : common.filter((time) => times.includes(time));
   }, []);
+  if (serviceName !== "Overnight care" || dates.length < 2) return common;
+  return common.filter((time) => {
+    const first = getRanges(sitterId, dates[0]).find(
+      (range) => range.overnight && range.start === time,
+    );
+    return (
+      first &&
+      dates.every((date) =>
+        getRanges(sitterId, date).some(
+          (range) =>
+            range.overnight && range.start === time && range.end === first.end,
+        ),
+      )
+    );
+  });
 }
 
 function validate(
@@ -75,7 +115,8 @@ function validate(
     input.ownerAddress.length > 200
   )
     errors.ownerAddress = "Enter the address (5–200 characters).";
-  if (!isValidEmail(input.ownerContact)) errors.ownerContact = "Add a valid email in Settings.";
+  if (!isValidEmail(input.ownerContact))
+    errors.ownerContact = "Add a valid email in Settings.";
   if (!sitter.services.some((service) => service.name === input.serviceName))
     errors.serviceName = "Choose a care service.";
   if (input.petCount < 1 || input.petCount !== input.pets.length)
@@ -83,7 +124,10 @@ function validate(
   else if (exceedsKnownCapacity(sitter, input.petCount)) {
     errors.petCount = `This sitter can care for up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"} at a time.`;
   }
-  if (input.pets.length === 0 || input.pets.some((pet) => !hasCompletePetProfile(pet)))
+  if (
+    input.pets.length === 0 ||
+    input.pets.some((pet) => !hasCompletePetProfile(pet))
+  )
     errors.petDetails = "Complete your registered pet profiles in Settings.";
   if (input.dates.length === 0) errors.dates = "Choose at least one care date.";
   else if (
@@ -99,8 +143,10 @@ function validate(
     errors.dates = `This sitter offers up to ${sitter.longStayNights} nights.`;
   else if (input.dates.some((date) => isBlocked(sitter.id, date)))
     errors.dates = "This sitter is unavailable on one or more selected dates.";
-  if (input.timePreference && !availableTimes.includes(input.timePreference))
-    errors.timePreference = "Choose a time saved by this sitter for every selected date.";
+  if (input.dates.length && !availableTimes.includes(input.timePreference))
+    errors.timePreference = availableTimes.length
+      ? "Choose a time within this sitter’s saved availability for every selected date."
+      : "No available time fits these dates and this service. Choose other dates.";
   if (input.careNotes.length > 1000)
     errors.careNotes = "Keep care notes under 1,000 characters.";
   return errors;
@@ -122,12 +168,14 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     error: storageError,
     createBooking,
     retryLoad,
+    getCurrentBookings,
   } = useBookings();
   const {
     isReady: availabilityReady,
     error: availabilityError,
     isBlocked,
-    getTimeSlots,
+    getBookableTimes,
+    getRanges,
     retryLoad: retryAvailability,
   } = useAvailability();
   const ownerName = owner?.name.trim() ?? "";
@@ -148,11 +196,43 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
-  const availableTimes = useMemo(() => {
-    return availabilityReady ? commonAvailableTimes(selectedDates, sitter.id, getTimeSlots) : [];
-  }, [availabilityReady, getTimeSlots, selectedDates, sitter.id]);
+  useEffect(() => {
+    void retryAvailability();
+    void retryLoad();
+  }, [retryAvailability, retryLoad]);
+  const crossesDate = (time: string) =>
+    serviceName === "Overnight care" || minuteOf(time) + 60 > 1440;
+  const availableTimes = availabilityReady
+    ? commonAvailableTimes(
+        selectedDates,
+        sitter.id,
+        serviceName,
+        getBookableTimes,
+        getRanges,
+      ).filter((time) =>
+        selectedDates.every(
+          (date) =>
+            !hasBookingDateConflict(
+              bookings,
+              sitter.id,
+              date,
+              crossesDate(time),
+            ),
+        ),
+      )
+    : [];
 
-  const selectedTime = availableTimes.includes(timePreference) ? timePreference : "";
+  const selectedTime = availableTimes.includes(timePreference)
+    ? timePreference
+    : "";
+  const timeLabel = (time: string) =>
+    serviceName === "Overnight care"
+      ? formatTimeRange(
+          getRanges(sitter.id, selectedDates[0]).find(
+            (range) => range.overnight && range.start === time,
+          ) ?? { start: time, end: time, overnight: true },
+        )
+      : formatTimeSlot(time);
 
   function clearError(field: Field) {
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -160,10 +240,67 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
-    if (savingRef.current || !profileReady || !isReady || !availabilityReady) return;
-    const pets: BookingPet[] = registeredPets.map(({ name, petType, gender, birthday, breed, temperament, details, careNeeds }) => ({
-      name, petType, gender, birthday, breed, temperament, details, careNeeds,
-    }));
+    if (savingRef.current || !profileReady || !isReady || !availabilityReady)
+      return;
+    savingRef.current = true;
+    setIsSaving(true);
+    const [availabilityLoaded, bookingsLoaded] = await Promise.all([
+      retryAvailability(),
+      retryLoad(),
+    ]);
+    if (!availabilityLoaded || !bookingsLoaded) {
+      setSaveError(
+        "Current availability or bookings could not be refreshed. Try again.",
+      );
+      savingRef.current = false;
+      setIsSaving(false);
+      return;
+    }
+    const freshBookings = getCurrentBookings();
+    const freshTimes = commonAvailableTimes(
+      selectedDates,
+      sitter.id,
+      serviceName,
+      getBookableTimes,
+      getRanges,
+    ).filter((time) =>
+      selectedDates.every(
+        (date) =>
+          !hasBookingDateConflict(
+            freshBookings,
+            sitter.id,
+            date,
+            crossesDate(time),
+          ),
+      ),
+    );
+    const freshOvernightRange =
+      serviceName === "Overnight care" && selectedDates[0]
+        ? getRanges(sitter.id, selectedDates[0]).find(
+            (range) => range.overnight && range.start === timePreference,
+          )
+        : undefined;
+    const pets: BookingPet[] = registeredPets.map(
+      ({
+        name,
+        petType,
+        gender,
+        birthday,
+        breed,
+        temperament,
+        details,
+        careNeeds,
+      }) => ({
+        name,
+        petType,
+        gender,
+        birthday,
+        breed,
+        temperament,
+        details,
+        careNeeds,
+      }),
+    );
     const input: BookingInput = {
       sitterId: sitter.id,
       sitterName: sitter.name,
@@ -173,9 +310,13 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       serviceName,
       petCount,
       pets,
-      petDetails: pets.map((pet) => `${pet.name}${pet.breed ? ` (${pet.breed})` : ""}`).join(" · "),
+      petDetails: pets
+        .map((pet) => `${pet.name}${pet.breed ? ` (${pet.breed})` : ""}`)
+        .join(" · "),
       dates: selectedDates,
-      timePreference: selectedTime,
+      timePreference,
+      timeEnd: freshOvernightRange?.end,
+      timeOvernight: freshOvernightRange?.overnight,
       careNotes: careNotes.trim(),
       introPreferred,
     };
@@ -183,14 +324,23 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       input,
       sitter,
       (sitterId, date) =>
-        isBlocked(sitterId, date) || isDateBooked(bookings, sitterId, date),
-      availableTimes,
+        isBlocked(sitterId, date) ||
+        !getBookableTimes(sitterId, date, serviceName).length ||
+        hasBookingDateConflict(
+          freshBookings,
+          sitterId,
+          date,
+          crossesDate(timePreference),
+        ),
+      freshTimes,
     );
     setErrors(nextErrors);
     setSaveError(null);
-    if (Object.keys(nextErrors).length > 0) return;
-    savingRef.current = true;
-    setIsSaving(true);
+    if (Object.keys(nextErrors).length > 0) {
+      savingRef.current = false;
+      setIsSaving(false);
+      return;
+    }
     let bookingId: string;
     try {
       bookingId = (await createBooking(input)).id;
@@ -213,22 +363,37 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         <Text style={styles.sectionTitle}>Your details</Text>
         <View style={styles.field}>
           <Text style={styles.label}>Your name</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerName || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}>
+            <Text style={styles.readOnlyText}>{ownerName || "Not set"}</Text>
+          </View>
           <ErrorText message={errors.ownerName} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Address</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerAddress || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}>
+            <Text style={styles.readOnlyText}>{ownerAddress || "Not set"}</Text>
+          </View>
           <ErrorText message={errors.ownerAddress} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Email</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{ownerEmail || "Not set"}</Text></View>
+          <View style={styles.readOnlyValue}>
+            <Text style={styles.readOnlyText}>{ownerEmail || "Not set"}</Text>
+          </View>
           <ErrorText message={errors.ownerContact} />
         </View>
-        <Text style={styles.helper}>These details come from your profile and are included with the request.</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.settingsLink}>
-          <Text style={styles.settingsLinkText}>Edit your profile in Settings</Text>
+        <Text style={styles.helper}>
+          These details come from your profile and are included with the
+          request.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/settings")}
+          style={styles.settingsLink}
+        >
+          <Text style={styles.settingsLinkText}>
+            Edit your profile in Settings
+          </Text>
         </Pressable>
       </View>
       <View style={styles.section}>
@@ -264,6 +429,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                   accessibilityRole="button"
                   onPress={() => {
                     setServiceName(service.name);
+                    setTimePreference("");
+                    setSelectedDates([]);
                     setServiceOpen(false);
                     clearError("serviceName");
                   }}
@@ -285,32 +452,80 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Number of pets</Text>
-          <View style={styles.readOnlyValue}><Text style={styles.readOnlyText}>{petCount} {petCount === 1 ? "registered pet" : "registered pets"}</Text></View>
+          <View style={styles.readOnlyValue}>
+            <Text style={styles.readOnlyText}>
+              {petCount} {petCount === 1 ? "registered pet" : "registered pets"}
+            </Text>
+          </View>
           <Text style={styles.helper}>
-            {sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
-            {sitter.maxPetsPlus ? " Confirm the exact capacity with the sitter." : ""}
+            {sitter.maxPetsPlus ? "" : "Up to "}
+            {capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
+            {sitter.maxPetsPlus
+              ? " Confirm the exact capacity with the sitter."
+              : ""}
           </Text>
           <ErrorText message={errors.petCount} />
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Your registered pets</Text>
-          {registeredPets.length === 0 ? <Text style={styles.helper}>No pets are registered. Add a pet in Settings before requesting care.</Text> : registeredPets.map((pet, index) => {
-            const age = formatPetAge(pet.birthday);
-            const notes = combinedPetNotes(pet);
-            return <View key={`${pet.name}-${index}`} style={styles.petCard}>
-              <View style={styles.petHeader}>
-                {pet.imageUri ? <Image accessibilityLabel={`${pet.name} photo`} source={{ uri: pet.imageUri }} style={styles.petImage} /> : <Ionicons name="paw-outline" size={22} color={colors.primary} />}
-                <Text style={styles.petName}>{pet.name || `Pet ${index + 1}`}</Text>
-              </View>
-              <Text style={styles.petDetail}>Pet type: {pet.petType || "Not set"}</Text>
-              <Text style={styles.petDetail}>Gender: {pet.gender || "Not set"}</Text>
-              {pet.breed ? <Text style={styles.petDetail}>Breed: {pet.breed}</Text> : null}
-              <Text style={styles.petDetail}>Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}{age ? ` · ${age}` : ""}</Text>
-              <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
-              {notes ? <Text style={styles.petDetail}>Additional details and care instructions: {notes}</Text> : null}
-            </View>;
-          })}
-          <Text style={styles.helper}>Review these details here. Update pet profiles in Settings.</Text>
+          {registeredPets.length === 0 ? (
+            <Text style={styles.helper}>
+              No pets are registered. Add a pet in Settings before requesting
+              care.
+            </Text>
+          ) : (
+            registeredPets.map((pet, index) => {
+              const age = formatPetAge(pet.birthday);
+              const notes = combinedPetNotes(pet);
+              return (
+                <View key={`${pet.name}-${index}`} style={styles.petCard}>
+                  <View style={styles.petHeader}>
+                    {pet.imageUri ? (
+                      <Image
+                        accessibilityLabel={`${pet.name} photo`}
+                        source={{ uri: pet.imageUri }}
+                        style={styles.petImage}
+                      />
+                    ) : (
+                      <Ionicons
+                        name="paw-outline"
+                        size={22}
+                        color={colors.primary}
+                      />
+                    )}
+                    <Text style={styles.petName}>
+                      {pet.name || `Pet ${index + 1}`}
+                    </Text>
+                  </View>
+                  <Text style={styles.petDetail}>
+                    Pet type: {pet.petType || "Not set"}
+                  </Text>
+                  <Text style={styles.petDetail}>
+                    Gender: {pet.gender || "Not set"}
+                  </Text>
+                  {pet.breed ? (
+                    <Text style={styles.petDetail}>Breed: {pet.breed}</Text>
+                  ) : null}
+                  <Text style={styles.petDetail}>
+                    Birthday:{" "}
+                    {pet.birthday ? readableDate(pet.birthday) : "Not set"}
+                    {age ? ` · ${age}` : ""}
+                  </Text>
+                  <Text style={styles.petDetail}>
+                    Temperament: {pet.temperament || "Not set"}
+                  </Text>
+                  {notes ? (
+                    <Text style={styles.petDetail}>
+                      Additional details and care instructions: {notes}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+          <Text style={styles.helper}>
+            Review these details here. Update pet profiles in Settings.
+          </Text>
           <ErrorText message={errors.petDetails} />
         </View>
       </View>
@@ -325,15 +540,49 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         {isReady && availabilityReady ? (
           <BookingDateCalendar
             sitterId={sitter.id}
+            serviceName={serviceName}
             bookings={bookings}
-            isBlocked={isBlocked}
+            isBlocked={(sitterId, date) =>
+              isBlocked(sitterId, date) ||
+              !getBookableTimes(sitterId, date, serviceName).some(
+                (time) =>
+                  !hasBookingDateConflict(
+                    bookings,
+                    sitterId,
+                    date,
+                    crossesDate(time),
+                  ),
+              )
+            }
             selectedDates={selectedDates}
             onChange={(dates) => {
               setSelectedDates(dates);
               setTimeOpen(false);
-              const nextTimes = commonAvailableTimes(dates, sitter.id, getTimeSlots);
-              setTimePreference((current) => nextTimes.includes(current) ? current : "");
-              setErrors((current) => ({ ...current, dates: undefined, timePreference: undefined }));
+              const nextTimes = commonAvailableTimes(
+                dates,
+                sitter.id,
+                serviceName,
+                getBookableTimes,
+                getRanges,
+              ).filter((time) =>
+                dates.every(
+                  (date) =>
+                    !hasBookingDateConflict(
+                      bookings,
+                      sitter.id,
+                      date,
+                      crossesDate(time),
+                    ),
+                ),
+              );
+              setTimePreference((current) =>
+                nextTimes.includes(current) ? current : "",
+              );
+              setErrors((current) => ({
+                ...current,
+                dates: undefined,
+                timePreference: undefined,
+              }));
               setSaveError(null);
             }}
           />
@@ -344,30 +593,82 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         ) : (
           <ActivityIndicator color={colors.primary} />
         )}
+        {selectedDates.map((date) => (
+          <Text key={date} style={styles.helper}>
+            {getRanges(sitter.id, date)
+              .map((range) => formatDatedTimeRange(date, range))
+              .join(" · ") || `${readableDate(date)} · No saved hours`}
+          </Text>
+        ))}
         <ErrorText message={errors.dates} />
         <View style={styles.field}>
-          <Text style={styles.label}>
-            Preferred time <Text style={styles.optional}>(optional)</Text>
-          </Text>
+          <Text style={styles.label}>Preferred time</Text>
           {selectedDates.length === 0 ? (
-            <Text style={styles.helper}>Choose care dates to see the sitter&apos;s available times.</Text>
+            <Text style={styles.helper}>
+              Choose care dates to see the sitter&apos;s available times.
+            </Text>
           ) : availableTimes.length === 0 ? (
-            <Text style={styles.helper}>This sitter has no common times saved for all selected dates. You can request care without a preferred time.</Text>
+            <Text style={styles.helper}>
+              No available time fits all selected dates. Choose other dates or
+              another service.
+            </Text>
           ) : (
             <>
-              <Pressable accessibilityLabel="Choose an available time" accessibilityRole="button" accessibilityState={{ expanded: timeOpen }} onPress={() => setTimeOpen(!timeOpen)} style={styles.select}>
-                <Text style={styles.selectText}>{selectedTime ? formatTimeSlot(selectedTime) : "Choose an available time"}</Text>
-                <Ionicons name={timeOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+              <Pressable
+                accessibilityLabel="Choose an available time"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: timeOpen }}
+                onPress={() => setTimeOpen(!timeOpen)}
+                style={styles.select}
+              >
+                <Text style={styles.selectText}>
+                  {selectedTime
+                    ? timeLabel(selectedTime)
+                    : "Choose an available time"}
+                </Text>
+                <Ionicons
+                  name={timeOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color={colors.textMuted}
+                />
               </Pressable>
-              {timeOpen ? <View style={styles.options}>
-                {availableTimes.map((time) => (
-                  <Pressable key={time} accessibilityRole="button" onPress={() => { setTimePreference(time); setTimeOpen(false); clearError("timePreference"); }} style={styles.option}>
-                    <Text style={styles.optionText}>{formatTimeSlot(time)}</Text>
-                    {selectedTime === time ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
-                  </Pressable>
-                ))}
-              </View> : null}
-              {selectedTime ? <Pressable accessibilityRole="button" onPress={() => { setTimePreference(""); clearError("timePreference"); }} style={styles.settingsLink}><Text style={styles.settingsLinkText}>Clear preferred time</Text></Pressable> : null}
+              {timeOpen ? (
+                <View style={styles.options}>
+                  {availableTimes.map((time) => (
+                    <Pressable
+                      key={time}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setTimePreference(time);
+                        setTimeOpen(false);
+                        clearError("timePreference");
+                      }}
+                      style={styles.option}
+                    >
+                      <Text style={styles.optionText}>{timeLabel(time)}</Text>
+                      {selectedTime === time ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={18}
+                          color={colors.primary}
+                        />
+                      ) : null}
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {serviceName === "Overnight care" && selectedTime
+                ? selectedDates.map((date) => {
+                    const range = getRanges(sitter.id, date).find(
+                      (item) => item.overnight && item.start === selectedTime,
+                    );
+                    return range ? (
+                      <Text key={date} style={styles.helper}>
+                        {formatDatedTimeRange(date, range)}
+                      </Text>
+                    ) : null;
+                  })
+                : null}
             </>
           )}
           <ErrorText message={errors.timePreference} />
@@ -549,15 +850,57 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     lineHeight: 20,
   },
-  readOnlyValue: { minHeight: layout.controlHeight, justifyContent: "center", borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.surfaceMuted, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  readOnlyText: { color: colors.text, fontFamily: fontFamily.regular, fontSize: fontSize.sm },
-  settingsLink: { alignSelf: "flex-start", minHeight: layout.minimumTouchTarget, justifyContent: "center" },
-  settingsLinkText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: fontSize.sm },
-  petCard: { gap: spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.background, padding: spacing.md },
-  petHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.xs },
+  readOnlyValue: {
+    minHeight: layout.controlHeight,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.input,
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  readOnlyText: {
+    color: colors.text,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.sm,
+  },
+  settingsLink: {
+    alignSelf: "flex-start",
+    minHeight: layout.minimumTouchTarget,
+    justifyContent: "center",
+  },
+  settingsLinkText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: fontSize.sm,
+  },
+  petCard: {
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.input,
+    backgroundColor: colors.background,
+    padding: spacing.md,
+  },
+  petHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
   petImage: { width: 40, height: 40, borderRadius: radius.sm },
-  petName: { color: colors.text, fontFamily: fontFamily.bold, fontSize: fontSize.body },
-  petDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: fontSize.sm, lineHeight: 20 },
+  petName: {
+    color: colors.text,
+    fontFamily: fontFamily.bold,
+    fontSize: fontSize.body,
+  },
+  petDetail: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: fontSize.sm,
+    lineHeight: 20,
+  },
   input: {
     minHeight: layout.controlHeight,
     borderWidth: 1,

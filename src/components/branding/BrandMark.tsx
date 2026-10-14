@@ -15,7 +15,11 @@ export function BrandPaw({ size = 34 }: { size?: number }) {
         justifyContent: "center",
       }}
     >
-      <Ionicons color={colors.textOnPrimary} name="paw" size={Math.round(size * 0.62)} />
+      <Ionicons
+        color={colors.textOnPrimary}
+        name="paw"
+        size={Math.round(size * 0.62)}
+      />
     </View>
   );
 }
@@ -24,13 +28,20 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <View style={styles.row}>
       <BrandPaw size={compact ? 28 : 34} />
-      <Text style={[styles.wordmark, compact && styles.compactWordmark]}>petsy</Text>
+      <Text style={[styles.wordmark, compact && styles.compactWordmark]}>
+        petsy
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  wordmark: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 24, letterSpacing: -1.2 },
+  wordmark: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 24,
+    letterSpacing: -1.2,
+  },
   compactWordmark: { fontSize: 21 },
 });

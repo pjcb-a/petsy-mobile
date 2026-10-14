@@ -1,38 +1,68 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { PropsWithChildren } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
 
 import { isValidIsoDate, todayIso } from "./dates";
-import { isValidTimeSlot } from "./timeSlots";
+import {
+  isValidTimeRange,
+  isValidTimeSlot,
+  rangesFromSlots,
+  startsWithinRanges,
+  type TimeRange,
+} from "./timeSlots";
 
 const KEY = "@petsy/availability-overrides/v2";
 const OLD_KEY = "@petsy/unavailable-dates/v1";
 const TIME_KEY = "@petsy/availability-times/v1";
+const RANGE_KEY = "@petsy/availability-ranges/v1";
 type Overrides = Record<string, Record<string, boolean>>;
 type Times = Record<string, Record<string, string[]>>;
+type Ranges = Record<string, Record<string, TimeRange>>;
 
 type AvailabilityValue = {
   isReady: boolean;
+  revision: number;
   error: string | null;
   isBlocked: (sitterId: string, date: string) => boolean;
   isDateClosed: (sitterId: string, date: string) => boolean;
-  getConfiguredTimeSlots: (sitterId: string, date: string) => string[];
-  getTimeSlots: (sitterId: string, date: string) => string[];
+  getBookableTimes: (
+    sitterId: string,
+    date: string,
+    serviceName: string,
+  ) => string[];
+  getRanges: (sitterId: string, date: string) => TimeRange[];
+  setDateRanges: (
+    sitterId: string,
+    dates: string[],
+    range: TimeRange,
+  ) => Promise<void>;
   toggleDate: (sitterId: string, date: string) => Promise<void>;
-  setTimeSlots: (sitterId: string, date: string, slots: string[]) => Promise<void>;
-  retryLoad: () => Promise<void>;
+  retryLoad: () => Promise<boolean>;
 };
 
 const AvailabilityContext = createContext<AvailabilityValue | null>(null);
 
-function scheduledBlocked(schedule: Schedule | undefined, date: string): boolean {
+function scheduledBlocked(
+  schedule: Schedule | undefined,
+  date: string,
+): boolean {
   if (!schedule || schedule.mode === "none") return false;
   if (schedule.mode === "custom") return !schedule.dates.includes(date);
   const [year, month, day] = date.split("-").map(Number);
-  return !schedule.weekdays.includes(new Date(year, month - 1, day, 12).getDay());
+  return !schedule.weekdays.includes(
+    new Date(year, month - 1, day, 12).getDay(),
+  );
 }
 
 function weekdayFor(date: string): number {
@@ -42,10 +72,14 @@ function weekdayFor(date: string): number {
 
 function parseOverrides(raw: string): Overrides {
   const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid availability");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid availability");
   for (const dates of Object.values(parsed)) {
-    if (!dates || typeof dates !== "object" || Array.isArray(dates)) throw new Error("Invalid dates");
-    for (const [date, blocked] of Object.entries(dates)) if (!isValidIsoDate(date) || typeof blocked !== "boolean") throw new Error("Invalid override");
+    if (!dates || typeof dates !== "object" || Array.isArray(dates))
+      throw new Error("Invalid dates");
+    for (const [date, blocked] of Object.entries(dates))
+      if (!isValidIsoDate(date) || typeof blocked !== "boolean")
+        throw new Error("Invalid override");
   }
   return parsed as Overrides;
 }
@@ -53,23 +87,53 @@ function parseOverrides(raw: string): Overrides {
 function parseTimes(raw: string | null): Times {
   if (raw === null) return {};
   const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid available times");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid available times");
   for (const dates of Object.values(parsed)) {
-    if (!dates || typeof dates !== "object" || Array.isArray(dates)) throw new Error("Invalid available times");
+    if (!dates || typeof dates !== "object" || Array.isArray(dates))
+      throw new Error("Invalid available times");
     for (const [date, slots] of Object.entries(dates)) {
-      if (!isValidIsoDate(date) || !Array.isArray(slots) || !slots.every((slot) => typeof slot === "string" && isValidTimeSlot(slot))) throw new Error("Invalid available time slot");
+      if (
+        !isValidIsoDate(date) ||
+        !Array.isArray(slots) ||
+        !slots.every(
+          (slot) => typeof slot === "string" && isValidTimeSlot(slot),
+        )
+      )
+        throw new Error("Invalid available time slot");
     }
   }
   return parsed as Times;
 }
 
+function parseRanges(raw: string | null): Ranges {
+  if (raw === null) return {};
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid available ranges");
+  for (const dates of Object.values(parsed)) {
+    if (!dates || typeof dates !== "object" || Array.isArray(dates))
+      throw new Error("Invalid available ranges");
+    for (const [date, range] of Object.entries(dates)) {
+      if (!isValidIsoDate(date) || !isValidTimeRange(range))
+        throw new Error("Invalid available range");
+    }
+  }
+  return parsed as Ranges;
+}
+
 function migrateOld(raw: string | null): Overrides {
   if (raw === null) return {};
   const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid old availability");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid old availability");
   const next: Overrides = {};
   for (const [sitterId, dates] of Object.entries(parsed)) {
-    if (!Array.isArray(dates) || !dates.every((date) => typeof date === "string" && isValidIsoDate(date))) throw new Error("Invalid old dates");
+    if (
+      !Array.isArray(dates) ||
+      !dates.every((date) => typeof date === "string" && isValidIsoDate(date))
+    )
+      throw new Error("Invalid old dates");
     next[sitterId] = Object.fromEntries(dates.map((date) => [date, true]));
   }
   return next;
@@ -77,83 +141,250 @@ function migrateOld(raw: string | null): Overrides {
 
 export function AvailabilityProvider({ children }: PropsWithChildren) {
   const { sitter } = useProfiles();
-  const [overrides, setOverrides] = useState<Overrides>({});
-  const [times, setTimes] = useState<Times>({});
+  const [revision, setRevision] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const overridesRef = useRef<Overrides>({});
   const timesRef = useRef<Times>({});
+  const rangesRef = useRef<Ranges>({});
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   const retryLoad = useCallback(async () => {
-    setError(null); setIsReady(false);
+    setError(null);
+    setIsReady(false);
     try {
       await queueRef.current;
       const raw = await AsyncStorage.getItem(KEY);
-      const loaded = raw === null ? migrateOld(await AsyncStorage.getItem(OLD_KEY)) : parseOverrides(raw);
+      const loaded =
+        raw === null
+          ? migrateOld(await AsyncStorage.getItem(OLD_KEY))
+          : parseOverrides(raw);
       const loadedTimes = parseTimes(await AsyncStorage.getItem(TIME_KEY));
+      const loadedRanges = parseRanges(await AsyncStorage.getItem(RANGE_KEY));
       if (raw === null) await AsyncStorage.setItem(KEY, JSON.stringify(loaded));
-      overridesRef.current = loaded; setOverrides(loaded);
-      timesRef.current = loadedTimes; setTimes(loadedTimes);
+      overridesRef.current = loaded;
+      timesRef.current = loadedTimes;
+      rangesRef.current = loadedRanges;
+      setRevision((current) => current + 1);
       setIsReady(true);
-    } catch { setError("Availability could not be loaded. Please try again."); }
+      return true;
+    } catch {
+      setError("Availability could not be loaded. Please try again.");
+      return false;
+    }
   }, []);
 
-  useEffect(() => { const timer = setTimeout(() => { void retryLoad(); }, 0); return () => clearTimeout(timer); }, [retryLoad]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void retryLoad();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [retryLoad]);
 
-  const baseBlocked = useCallback((sitterId: string, date: string) => sitterId === CURRENT_SITTER_ID && scheduledBlocked(sitter?.schedule, date), [sitter]);
-  const isDateClosed = useCallback((sitterId: string, date: string) => overrides[sitterId]?.[date] ?? baseBlocked(sitterId, date), [overrides, baseBlocked]);
-  const getConfiguredTimeSlots = useCallback((sitterId: string, date: string) =>
-    times[sitterId]?.[date] ?? (sitterId === CURRENT_SITTER_ID ? sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))] : undefined) ?? [],
-  [times, sitter]);
-  const isBlocked = useCallback((sitterId: string, date: string) => {
-    if (isDateClosed(sitterId, date)) return true;
-    // Older saved profiles have weekdays but no weekly slot map. Keep those
-    // dates requestable without a preferred time until the sitter adds slots.
-    const hasRecurringSlots = sitterId === CURRENT_SITTER_ID && !!sitter?.listing && sitter.schedule.weeklyTimeSlots !== undefined;
-    const hasDateSlots = times[sitterId]?.[date] !== undefined;
-    return (hasRecurringSlots || hasDateSlots) && getConfiguredTimeSlots(sitterId, date).length === 0;
-  }, [isDateClosed, sitter, times, getConfiguredTimeSlots]);
-  const getTimeSlots = useCallback((sitterId: string, date: string) => isBlocked(sitterId, date) ? [] : getConfiguredTimeSlots(sitterId, date), [isBlocked, getConfiguredTimeSlots]);
+  const baseBlocked = useCallback(
+    (sitterId: string, date: string) =>
+      sitterId === CURRENT_SITTER_ID &&
+      scheduledBlocked(sitter?.schedule, date),
+    [sitter],
+  );
+  const isDateClosed = useCallback(
+    (sitterId: string, date: string) =>
+      overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date),
+    [baseBlocked],
+  );
+  const getConfiguredTimeSlots = useCallback(
+    (sitterId: string, date: string) =>
+      timesRef.current[sitterId]?.[date] ??
+      (sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))]
+        : undefined) ??
+      [],
+    [sitter],
+  );
+  const getRanges = useCallback(
+    (sitterId: string, date: string): TimeRange[] => {
+      const dateRange = rangesRef.current[sitterId]?.[date];
+      if (dateRange) return [dateRange];
+      const legacyDateSlots = timesRef.current[sitterId]?.[date];
+      if (legacyDateSlots) return rangesFromSlots(legacyDateSlots);
+      if (sitterId === CURRENT_SITTER_ID) {
+        if (sitter?.schedule.mode === "custom") {
+          const savedDate = sitter.schedule.dateRanges?.[date];
+          return savedDate ? [savedDate] : [];
+        }
+        if (sitter?.schedule.mode !== "weekly") return [];
+        const weekly =
+          sitter?.schedule.weeklyRanges?.[String(weekdayFor(date))];
+        if (weekly) return [weekly];
+        return rangesFromSlots(
+          sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
+        );
+      }
+      return [];
+    },
+    [sitter],
+  );
+  const isBlocked = useCallback(
+    (sitterId: string, date: string) => {
+      return (
+        isDateClosed(sitterId, date) || getRanges(sitterId, date).length === 0
+      );
+    },
+    [isDateClosed, getRanges],
+  );
+  const getTimeSlots = useCallback(
+    (sitterId: string, date: string) => {
+      if (isBlocked(sitterId, date)) return [];
+      const dateRange = rangesRef.current[sitterId]?.[date];
+      if (dateRange) return startsWithinRanges([dateRange]);
+      const legacyDate = timesRef.current[sitterId]?.[date];
+      if (legacyDate) return legacyDate;
+      const savedDate =
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "custom"
+          ? sitter.schedule.dateRanges?.[date]
+          : undefined;
+      if (savedDate) return startsWithinRanges([savedDate]);
+      const weekly =
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "weekly"
+          ? sitter.schedule.weeklyRanges?.[String(weekdayFor(date))]
+          : undefined;
+      if (weekly) return startsWithinRanges([weekly]);
+      return sitterId === CURRENT_SITTER_ID &&
+        sitter?.schedule.mode !== "weekly"
+        ? []
+        : getConfiguredTimeSlots(sitterId, date);
+    },
+    [isBlocked, sitter, getConfiguredTimeSlots],
+  );
+  const getBookableTimes = useCallback(
+    (sitterId: string, date: string, serviceName: string): string[] => {
+      if (isBlocked(sitterId, date)) return [];
+      if (serviceName === "Overnight care")
+        return [
+          ...new Set(
+            getRanges(sitterId, date)
+              .filter((range) => range.overnight)
+              .map((range) => range.start),
+          ),
+        ].sort();
+      return getTimeSlots(sitterId, date);
+    },
+    [isBlocked, getRanges, getTimeSlots],
+  );
 
-  const toggleDate = useCallback((sitterId: string, date: string): Promise<void> => {
-    if (!isReady) return Promise.reject(new Error("Availability is still loading."));
-    if (!isValidIsoDate(date) || date < todayIso()) return Promise.reject(new Error("Choose a current or future date."));
-    const operation = queueRef.current.then(async () => {
-      const current = overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date);
-      const newValue = !current;
-      const sitterOverrides = { ...(overridesRef.current[sitterId] ?? {}) };
-      if (newValue === baseBlocked(sitterId, date)) delete sitterOverrides[date];
-      else sitterOverrides[date] = newValue;
-      const next = { ...overridesRef.current, [sitterId]: sitterOverrides };
-      await AsyncStorage.setItem(KEY, JSON.stringify(next));
-      overridesRef.current = next; setOverrides(next);
-    });
-    queueRef.current = operation.then(() => undefined, () => undefined);
-    return operation.catch(() => { setError("Availability could not be saved. Please try again."); throw new Error("Could not save availability"); });
-  }, [isReady, baseBlocked]);
+  const setDateRanges = useCallback(
+    (sitterId: string, dates: string[], range: TimeRange): Promise<void> => {
+      if (!isReady)
+        return Promise.reject(new Error("Availability is still loading."));
+      if (
+        !isValidTimeRange(range) ||
+        dates.length === 0 ||
+        dates.some((date) => !isValidIsoDate(date) || date < todayIso())
+      )
+        return Promise.reject(
+          new Error("Choose valid future dates and times."),
+        );
+      const operation = queueRef.current.then(async () => {
+        const sitterRanges = { ...(rangesRef.current[sitterId] ?? {}) };
+        const sitterOverrides = { ...(overridesRef.current[sitterId] ?? {}) };
+        for (const date of dates) {
+          sitterRanges[date] = range;
+          sitterOverrides[date] = false;
+        }
+        const nextRanges = { ...rangesRef.current, [sitterId]: sitterRanges };
+        const nextOverrides = {
+          ...overridesRef.current,
+          [sitterId]: sitterOverrides,
+        };
+        await AsyncStorage.multiSet([
+          [RANGE_KEY, JSON.stringify(nextRanges)],
+          [KEY, JSON.stringify(nextOverrides)],
+        ]);
+        rangesRef.current = nextRanges;
+        overridesRef.current = nextOverrides;
+        setRevision((current) => current + 1);
+      });
+      queueRef.current = operation.then(
+        () => undefined,
+        () => undefined,
+      );
+      return operation.catch(() => {
+        setError("Available times could not be saved. Please try again.");
+        throw new Error("Could not save available times");
+      });
+    },
+    [isReady],
+  );
 
-  const setTimeSlots = useCallback((sitterId: string, date: string, slots: string[]): Promise<void> => {
-    if (!isReady) return Promise.reject(new Error("Availability is still loading."));
-    if (!isValidIsoDate(date) || date < todayIso() || slots.length > 48 || slots.some((slot) => !isValidTimeSlot(slot))) return Promise.reject(new Error("Choose valid future dates and times."));
-    const operation = queueRef.current.then(async () => {
-      const sitterTimes = { ...(timesRef.current[sitterId] ?? {}) };
-      const unique = [...new Set(slots)].sort();
-      sitterTimes[date] = unique;
-      const next = { ...timesRef.current, [sitterId]: sitterTimes };
-      await AsyncStorage.setItem(TIME_KEY, JSON.stringify(next));
-      timesRef.current = next; setTimes(next);
-    });
-    queueRef.current = operation.then(() => undefined, () => undefined);
-    return operation.catch(() => { setError("Available times could not be saved. Please try again."); throw new Error("Could not save available times"); });
-  }, [isReady]);
+  const toggleDate = useCallback(
+    (sitterId: string, date: string): Promise<void> => {
+      if (!isReady)
+        return Promise.reject(new Error("Availability is still loading."));
+      if (!isValidIsoDate(date) || date < todayIso())
+        return Promise.reject(new Error("Choose a current or future date."));
+      const operation = queueRef.current.then(async () => {
+        const current =
+          overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date);
+        const newValue = !current;
+        const sitterOverrides = { ...(overridesRef.current[sitterId] ?? {}) };
+        if (newValue === baseBlocked(sitterId, date))
+          delete sitterOverrides[date];
+        else sitterOverrides[date] = newValue;
+        const next = { ...overridesRef.current, [sitterId]: sitterOverrides };
+        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        overridesRef.current = next;
+        setRevision((current) => current + 1);
+      });
+      queueRef.current = operation.then(
+        () => undefined,
+        () => undefined,
+      );
+      return operation.catch(() => {
+        setError("Availability could not be saved. Please try again.");
+        throw new Error("Could not save availability");
+      });
+    },
+    [isReady, baseBlocked],
+  );
 
-  const value = useMemo(() => ({ isReady, error, isBlocked, isDateClosed, getConfiguredTimeSlots, getTimeSlots, toggleDate, setTimeSlots, retryLoad }), [isReady, error, isBlocked, isDateClosed, getConfiguredTimeSlots, getTimeSlots, toggleDate, setTimeSlots, retryLoad]);
-  return <AvailabilityContext.Provider value={value}>{children}</AvailabilityContext.Provider>;
+  const value = useMemo(
+    () => ({
+      isReady,
+      revision,
+      error,
+      isBlocked,
+      isDateClosed,
+      getBookableTimes,
+      getRanges,
+      setDateRanges,
+      toggleDate,
+      retryLoad,
+    }),
+    [
+      isReady,
+      revision,
+      error,
+      isBlocked,
+      isDateClosed,
+      getBookableTimes,
+      getRanges,
+      setDateRanges,
+      toggleDate,
+      retryLoad,
+    ],
+  );
+  return (
+    <AvailabilityContext.Provider value={value}>
+      {children}
+    </AvailabilityContext.Provider>
+  );
 }
 
 export function useAvailability() {
   const value = useContext(AvailabilityContext);
-  if (!value) throw new Error("useAvailability must be used inside AvailabilityProvider.");
+  if (!value)
+    throw new Error(
+      "useAvailability must be used inside AvailabilityProvider.",
+    );
   return value;
 }

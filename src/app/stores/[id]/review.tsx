@@ -5,5 +5,9 @@ import { RoleGate } from "@/features/roles/RoleGate";
 
 export default function BusinessReviewRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <RoleGate forRole="owner"><BusinessReviewScreen businessId={id} /></RoleGate>;
+  return (
+    <RoleGate forRole="owner">
+      <BusinessReviewScreen businessId={id} />
+    </RoleGate>
+  );
 }

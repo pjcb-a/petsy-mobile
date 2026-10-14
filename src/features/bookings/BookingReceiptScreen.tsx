@@ -10,7 +10,7 @@ import {
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { formatTimeSlot } from "@/features/availability/timeSlots";
+import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
@@ -72,7 +72,7 @@ export function BookingReceiptScreen({
         <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
         {booking.timePreference ? (
           <Text style={styles.body}>
-            Preferred time: {formatTimeSlot(booking.timePreference)}
+            Preferred time: {formatBookingTime(booking)}
           </Text>
         ) : null}
         <Text style={styles.body}>
