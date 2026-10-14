@@ -37,8 +37,8 @@ export default function RootLayout() {
           <AvailabilityProvider>
             <BookingProvider>
               <BusinessReviewsProvider>
-                <Stack screenOptions={{ headerShown: false }} />
                 <StatusBar style="dark" />
+                <Stack screenOptions={{ headerShown: false }} />
               </BusinessReviewsProvider>
             </BookingProvider>
           </AvailabilityProvider>
