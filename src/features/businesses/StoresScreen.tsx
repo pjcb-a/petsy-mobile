@@ -1,41 +1,291 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import {
+  FlatList,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { colors, fontFamily, layout, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessCard } from "./BusinessCard";
 import { useBusinessReviews } from "./BusinessReviewsStore";
+import {
+  filterBusinesses,
+  suggestBusinessCategories,
+} from "./filterBusinesses";
+import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 
 export function StoresScreen() {
   const businesses = useBusinesses();
   const { error, retryLoad } = useBusinessReviews();
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
-      <Text style={styles.title}>Stores</Text>
-      <Text style={styles.subtitle}>Browse local pet services, pictures, and owner reviews.</Text>
-      {error ? <View style={styles.reviewError}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><PrimaryButton label="Retry reviews" onPress={() => { void retryLoad(); }} /></View> : null}
-      <View style={styles.list}>
-        {businesses.length > 0 ? businesses.map((business) => <BusinessCard key={business.id} business={business} />)
-          : <View style={styles.empty}><Ionicons name="storefront-outline" size={28} color={colors.primary} /><Text style={styles.subtitle}>No pet businesses to show yet.</Text></View>}
-      </View>
-    </ScrollView>
-    <AppTabBar active="stores" mode="owner" />
-  </SafeAreaView>;
+  const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] =
+    useState<BusinessServiceCategory | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const results = useMemo(
+    () => filterBusinesses(businesses, query, selectedCategory),
+    [businesses, query, selectedCategory],
+  );
+  const suggestions = useMemo(() => suggestBusinessCategories(query), [query]);
+  const hasSearch = query.trim().length > 0 || selectedCategory !== null;
+
+  function clearSearch() {
+    setQuery("");
+    setSelectedCategory(null);
+  }
+
+  function selectCategory(category: BusinessServiceCategory, label: string) {
+    setQuery(label);
+    setSelectedCategory(category);
+    setSearchFocused(false);
+    Keyboard.dismiss();
+  }
+
+  return (
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        data={results}
+        keyExtractor={(business) => business.id}
+        keyboardShouldPersistTaps="always"
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListHeaderComponent={
+          <View>
+            <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
+            <Text style={styles.title}>Stores</Text>
+            <Text style={styles.subtitle}>
+              Browse local pet services, pictures, and owner reviews.
+            </Text>
+
+            <View style={styles.searchBar}>
+              <Ionicons
+                name="search-outline"
+                size={20}
+                color={colors.textMuted}
+              />
+              <TextInput
+                accessibilityLabel="Search businesses or service categories"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onBlur={() => setSearchFocused(false)}
+                onChangeText={(value) => {
+                  setQuery(value);
+                  setSelectedCategory(null);
+                }}
+                onFocus={() => setSearchFocused(true)}
+                onSubmitEditing={() => {
+                  setSearchFocused(false);
+                  Keyboard.dismiss();
+                }}
+                placeholder="Search businesses or service categories"
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="search"
+                style={styles.searchInput}
+                value={query}
+              />
+              {query ? (
+                <Pressable
+                  accessibilityLabel="Clear business search"
+                  accessibilityRole="button"
+                  onPress={clearSearch}
+                  style={styles.clearSearch}
+                >
+                  <Ionicons name="close" size={20} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {searchFocused && suggestions.length > 0 ? (
+              <ScrollView
+                accessibilityLabel="Service category suggestions"
+                keyboardShouldPersistTaps="always"
+                nestedScrollEnabled
+                style={styles.suggestions}
+              >
+                {suggestions.map((option) => (
+                  <Pressable
+                    accessibilityLabel={`Search ${option.label}`}
+                    accessibilityRole="button"
+                    key={option.id}
+                    onPress={() => selectCategory(option.id, option.label)}
+                    style={({ pressed }) => [
+                      styles.suggestion,
+                      pressed && styles.suggestionPressed,
+                    ]}
+                  >
+                    <Text style={styles.suggestionText}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
+
+            <Text style={styles.results}>
+              {results.length} {results.length === 1 ? "business" : "businesses"}
+            </Text>
+            {error ? (
+              <View style={styles.reviewError}>
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {error}
+                </Text>
+                <PrimaryButton
+                  label="Retry reviews"
+                  onPress={() => { void retryLoad(); }}
+                />
+              </View>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Ionicons
+              name={hasSearch ? "search-outline" : "storefront-outline"}
+              size={28}
+              color={colors.primary}
+            />
+            <Text style={styles.emptyTitle}>
+              {hasSearch ? "No matching businesses" : "No pet businesses yet"}
+            </Text>
+            <Text style={styles.emptyText}>
+              {hasSearch
+                ? "Try another business name or service category."
+                : "Pet businesses will appear here when they are available."}
+            </Text>
+            {hasSearch ? (
+              <View style={styles.clearSearchButton}>
+                <PrimaryButton
+                  label="Clear search"
+                  onPress={clearSearch}
+                />
+              </View>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => <BusinessCard business={item} />}
+      />
+      <AppTabBar active="stores" mode="owner" />
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
-  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
-  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29, marginTop: spacing.sm },
-  subtitle: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
-  list: { gap: spacing.md, marginTop: spacing.xxl },
-  empty: { alignItems: "center", gap: spacing.sm, padding: spacing.xl },
-  reviewError: { gap: spacing.sm, marginTop: spacing.md },
-  errorText: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  list: { flex: 1 },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: layout.floatingNavClearance,
+  },
+  eyebrow: {
+    color: colors.primary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+  title: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 29,
+    marginTop: spacing.sm,
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: spacing.sm,
+  },
+  searchBar: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.xxl,
+    paddingLeft: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.input,
+    backgroundColor: colors.surface,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    paddingVertical: 0,
+    color: colors.text,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+  },
+  clearSearch: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  suggestions: {
+    maxHeight: 240,
+    marginTop: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.input,
+    backgroundColor: colors.surface,
+  },
+  suggestion: {
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  suggestionPressed: { backgroundColor: colors.background },
+  suggestionText: {
+    color: colors.text,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+  },
+  results: {
+    marginTop: spacing.xxl,
+    marginBottom: spacing.md,
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 14,
+  },
+  separator: { height: spacing.md },
+  empty: {
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.xxl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 16,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  clearSearchButton: { width: "100%" },
+  reviewError: { gap: spacing.sm, marginBottom: spacing.md },
+  errorText: {
+    color: colors.error,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+  },
 });

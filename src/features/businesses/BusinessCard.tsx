@@ -10,10 +10,25 @@ import { ShowcaseImage } from "./BusinessImages";
 import { CertificationBadge } from "./CertificationBadge";
 import type { BusinessProfile } from "./model";
 import { businessRatingSummary } from "./ratings";
+import { categoryLabel, serviceCategory } from "./serviceCategories";
 
 export function BusinessCard({ business }: { business: BusinessProfile }) {
   const { reviews, isReady, error } = useBusinessReviews();
   const rating = businessRatingSummary(reviews, business.id);
+  const categories = [
+    ...new Set(
+      business.services.flatMap((service) => {
+        const category = serviceCategory(service);
+        return category ? [categoryLabel(category)] : [];
+      }),
+    ),
+  ];
+  const savedNames = business.services
+    .filter((service) => {
+      const category = serviceCategory(service);
+      return !category || service.name !== categoryLabel(category);
+    })
+    .map((service) => service.name);
   return <Pressable
     accessibilityRole="button"
     accessibilityLabel={`${business.name}, pet business in ${business.address}. View details`}
@@ -29,7 +44,14 @@ export function BusinessCard({ business }: { business: BusinessProfile }) {
       </View>
       <Ionicons name="arrow-forward" size={19} color={colors.primary} />
     </View>
-    <Text numberOfLines={2} style={styles.summary}>{business.services.map((service) => service.name).join(" · ")}</Text>
+    <Text numberOfLines={2} style={styles.summary}>
+      {categories.length ? categories.join(" · ") : "Categories not set"}
+    </Text>
+    {savedNames.length ? (
+      <Text numberOfLines={2} style={styles.summary}>
+        Services: {savedNames.join(" · ")}
+      </Text>
+    ) : null}
     <View style={styles.badges}>
       <CertificationBadge />
       <RatingBadge rating={rating} isReady={isReady} error={error} subject={`${business.name} rating`} emptyLabel="No reviews yet" />

@@ -1,6 +1,12 @@
+import {
+  isBusinessServiceCategory,
+  type BusinessServiceCategory,
+} from "./serviceCategories";
+
 export type BusinessService = {
   id: string;
   name: string;
+  category?: BusinessServiceCategory;
   description: string;
   imageUris: string[];
 };
@@ -34,6 +40,7 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
     const service = value as Record<string, unknown>;
     if (typeof service.id !== "string" || !service.id || serviceIds.has(service.id) ||
         typeof service.name !== "string" || service.name.trim().length < 2 || service.name.length > 80 ||
+        (service.category !== undefined && !isBusinessServiceCategory(service.category)) ||
         typeof service.description !== "string" || service.description.trim().length < 5 || service.description.length > 250 ||
         !isImages(service.imageUris)) return false;
     serviceIds.add(service.id);

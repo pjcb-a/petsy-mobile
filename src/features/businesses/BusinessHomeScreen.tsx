@@ -13,6 +13,7 @@ import { BusinessImages } from "./BusinessImages";
 import { useBusinessReviews } from "./BusinessReviewsStore";
 import { CertificationBadge } from "./CertificationBadge";
 import { businessRatingSummary } from "./ratings";
+import { categoryLabel, serviceCategory } from "./serviceCategories";
 
 export function BusinessHomeScreen() {
   const { business } = useProfiles();
@@ -32,11 +33,16 @@ export function BusinessHomeScreen() {
       <Text style={styles.description}>{business.description}</Text>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Your services</Text>
-        {business.services.map((service) => <View key={service.id} style={styles.service}>
-          <Text style={styles.serviceName}>{service.name}</Text>
-          <Text style={styles.description}>{service.description}</Text>
-          {service.imageUris.length > 0 ? <BusinessImages imageUris={service.imageUris} label={service.name} /> : null}
-        </View>)}
+        {business.services.map((service) => {
+          const category = serviceCategory(service);
+          const label = category ? categoryLabel(category) : null;
+          return <View key={service.id} style={styles.service}>
+            <Text style={styles.serviceName}>{service.name}</Text>
+            {service.name !== label ? <Text style={styles.serviceCategory}>{label ? `Category: ${label}` : "Category not set"}</Text> : null}
+            <Text style={styles.description}>{service.description}</Text>
+            {service.imageUris.length > 0 ? <BusinessImages imageUris={service.imageUris} label={service.name} /> : null}
+          </View>;
+        })}
       </View>
       <View style={styles.action}><PrimaryButton label="Edit business profile" onPress={() => router.push("/setup-profile")} /></View>
     </ScrollView>
@@ -56,6 +62,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
   service: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   serviceName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
+  serviceCategory: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   action: { marginTop: spacing.lg },
   reviewError: { gap: spacing.sm },
   errorText: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },

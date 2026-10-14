@@ -15,6 +15,7 @@ import { useBusinessReviews } from "./BusinessReviewsStore";
 import { CertificationBadge } from "./CertificationBadge";
 import { businessRatingSummary } from "./ratings";
 import { businessReviewRestriction } from "./reviewEligibility";
+import { categoryLabel, serviceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 
 export function BusinessDetailsScreen({ businessId }: { businessId: string | undefined }) {
@@ -49,11 +50,16 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
     </View>
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Services offered</Text>
-      {business.services.map((service) => <View key={service.id} style={styles.service}>
-        <Text style={styles.serviceName}>{service.name}</Text>
-        <Text style={styles.body}>{service.description}</Text>
-        {service.imageUris.length > 0 ? <BusinessImages imageUris={service.imageUris} label={service.name} /> : null}
-      </View>)}
+      {business.services.map((service) => {
+        const category = serviceCategory(service);
+        const label = category ? categoryLabel(category) : null;
+        return <View key={service.id} style={styles.service}>
+          <Text style={styles.serviceName}>{service.name}</Text>
+          {service.name !== label ? <Text style={styles.serviceCategory}>{label ? `Category: ${label}` : "Category not set"}</Text> : null}
+          <Text style={styles.body}>{service.description}</Text>
+          {service.imageUris.length > 0 ? <BusinessImages imageUris={service.imageUris} label={service.name} /> : null}
+        </View>;
+      })}
     </View>
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Ratings and reviews</Text>
@@ -88,6 +94,7 @@ const styles = StyleSheet.create({
   body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
   service: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   serviceName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
+  serviceCategory: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   note: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   review: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   reviewHeader: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: spacing.sm },

@@ -13,12 +13,14 @@ export const seedBusinesses: BusinessProfile[] = [
       {
         id: "grooming",
         name: "Bath and grooming",
+        category: "grooming-hygiene",
         description: "Bath, brush, and a tidy trim tailored to your pet's coat.",
         imageUris: ["https://images.unsplash.com/photo-1601758228041-f3b2795255f1?w=1000&q=80"],
       },
       {
         id: "nail-care",
         name: "Nail care",
+        category: "grooming-hygiene",
         description: "Gentle nail trimming and paw care.",
         imageUris: [],
       },
@@ -35,6 +37,7 @@ export const seedBusinesses: BusinessProfile[] = [
       {
         id: "puppy-class",
         name: "Puppy basics",
+        category: "training-behavior",
         description: "Foundational cues, social skills, and positive routines.",
         imageUris: ["https://images.unsplash.com/photo-1552053831-71594a27632d?w=1000&q=80"],
       },

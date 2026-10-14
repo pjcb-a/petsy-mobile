@@ -5,11 +5,19 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { PetSelectField } from "@/features/profiles/PetSelectField";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
 import type { BusinessProfile, BusinessProfileInput, BusinessService } from "./model";
+import {
+  assignServiceCategory,
+  BUSINESS_SERVICE_CATEGORIES,
+  categoryLabel,
+  isBusinessServiceCategory,
+  serviceCategory,
+} from "./serviceCategories";
 
 const newService = (): BusinessService => ({
   id: `service-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -28,7 +36,12 @@ export function BusinessProfileForm({ initial, save }: {
   const [description, setDescription] = useState(initial?.description ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [imageUris, setImageUris] = useState(initial?.imageUris ?? []);
-  const [services, setServices] = useState<BusinessService[]>(initial?.services ?? [newService()]);
+  const [services, setServices] = useState<BusinessService[]>(
+    initial?.services.map((service) => ({
+      ...service,
+      category: serviceCategory(service) ?? undefined,
+    })) ?? [newService()],
+  );
   const [picking, setPicking] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -37,7 +50,11 @@ export function BusinessProfileForm({ initial, save }: {
 
   function editService(id: string, change: Partial<BusinessService>) {
     setServices((current) => current.map((service) => service.id === id ? { ...service, ...change } : service));
-    setErrors((current) => ({ ...current, [`service-${id}`]: undefined }));
+    setErrors((current) => ({
+      ...current,
+      ...(change.category !== undefined ? { [`category-${id}`]: undefined } : {}),
+      ...(change.description !== undefined ? { [`service-${id}`]: undefined } : {}),
+    }));
     setSaveError(null);
   }
 
@@ -71,10 +88,10 @@ export function BusinessProfileForm({ initial, save }: {
     if (address.trim().length < 5 || address.trim().length > 200) nextErrors.address = "Enter a location or address (5–200 characters).";
     if (services.length === 0) nextErrors.services = "Add at least one service.";
     services.forEach((service) => {
-      if (service.name.trim().length < 2 || service.name.trim().length > 80 ||
-          service.description.trim().length < 5 || service.description.trim().length > 250) {
-        nextErrors[`service-${service.id}`] = "Add a service name (2–80 characters) and description (5–250 characters).";
-      }
+      if (!isBusinessServiceCategory(service.category))
+        nextErrors[`category-${service.id}`] = "Choose a service category.";
+      if (service.description.trim().length < 5 || service.description.trim().length > 250)
+        nextErrors[`service-${service.id}`] = "Add a short description (5–250 characters).";
     });
     setErrors(nextErrors);
     setSaveError(null);
@@ -127,7 +144,26 @@ export function BusinessProfileForm({ initial, save }: {
               <Text style={styles.serviceTitle}>Service {index + 1}</Text>
               {services.length > 1 ? <Pressable accessibilityRole="button" onPress={() => setServices((current) => current.filter((item) => item.id !== service.id))} style={styles.removeService}><Text style={styles.removeText}>Remove</Text></Pressable> : null}
             </View>
-            <Field label="Service name" value={service.name} onChange={(value) => editService(service.id, { name: value })} placeholder="e.g. Bath and grooming" />
+            <PetSelectField
+              label="Service category"
+              value={service.category ?? ""}
+              options={BUSINESS_SERVICE_CATEGORIES.map((category) => ({
+                label: category.label,
+                value: category.id,
+              }))}
+              onChange={(value) => {
+                if (!isBusinessServiceCategory(value)) return;
+                editService(service.id, assignServiceCategory(service, value));
+              }}
+              placeholder="Choose a service category"
+              error={errors[`category-${service.id}`]}
+            />
+            {service.name &&
+            (!service.category || service.name !== categoryLabel(service.category)) ? (
+              <Text style={styles.legacyName}>
+                Saved service name: {service.name}
+              </Text>
+            ) : null}
             <Field label="Short description" value={service.description} onChange={(value) => editService(service.id, { description: value })} placeholder="What does this service include?" multiline />
             <Text style={styles.label}>Service pictures (optional)</Text>
             <BusinessImages imageUris={service.imageUris} label={service.name || `Service ${index + 1}`} adding={picking === service.id} onAdd={() => { void addPicture(service.id); }} onRemove={(imageIndex) => editService(service.id, { imageUris: service.imageUris.filter((_, itemIndex) => itemIndex !== imageIndex) })} />
@@ -169,6 +205,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19 },
   field: { gap: spacing.sm },
   label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  legacyName: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
   input: { minHeight: layout.controlHeight, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, paddingHorizontal: spacing.md, color: colors.text, fontFamily: fontFamily.regular, fontSize: 15 },
   multiline: { minHeight: 90, paddingVertical: spacing.md },
   service: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input },
