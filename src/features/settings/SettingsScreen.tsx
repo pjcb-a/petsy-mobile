@@ -20,13 +20,14 @@ import {
   PROFILE_STORAGE_KEY,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import { ROLE_STORAGE_KEY, useRole, type AppRole } from "@/features/roles/RoleStore";
+import { LOCAL_ACCOUNT_STORAGE_KEY, ROLE_STORAGE_KEY, useRole, type AppRole } from "@/features/roles/RoleStore";
+import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 
 export function SettingsScreen() {
-  const { role, isReady, error, chooseRole, retryLoad: retryRole } = useRole();
+  const { role, accountId, isReady, error, chooseRole, retryLoad: retryRole } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -35,6 +36,7 @@ export function SettingsScreen() {
   const {
     owner,
     sitter,
+    business,
     isReady: profilesReady,
     error: profilesError,
     retryLoad: retryProfiles,
@@ -50,9 +52,9 @@ export function SettingsScreen() {
           ? hasCompleteOwnerProfile(owner)
             ? "/home"
             : "/setup-profile"
-          : hasCompleteSitterProfile(sitter)
-            ? "/sitters/home"
-            : "/setup-profile",
+          : nextRole === "sitter"
+            ? hasCompleteSitterProfile(sitter) ? "/sitters/home" : "/setup-profile"
+            : hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId ? "/business/home" : "/setup-profile",
       );
     } catch {
       // RoleStore displays the write error and keeps the current role.
@@ -66,7 +68,7 @@ export function SettingsScreen() {
     setResetting(true);
     setResetError(null);
     try {
-      const keys = [PROFILE_STORAGE_KEY, ROLE_STORAGE_KEY];
+      const keys = [PROFILE_STORAGE_KEY, ROLE_STORAGE_KEY, LOCAL_ACCOUNT_STORAGE_KEY];
       await AsyncStorage.multiRemove(keys);
       const remaining = await AsyncStorage.multiGet(keys);
       if (remaining.some(([, value]) => value !== null)) {
@@ -144,10 +146,19 @@ export function SettingsScreen() {
             void switchRole("sitter");
           }}
         />
+        <RoleRow
+          title="Pet-business owner"
+          detail={`Business profile for ${business?.name ?? "your establishment"}`}
+          icon="storefront-outline"
+          selected={role === "pet-business"}
+          busy={switching === "pet-business"}
+          disabled={switching !== null}
+          onPress={() => { void switchRole("pet-business"); }}
+        />
 
         {role === "owner" ? (
           <OwnerProfileSettings profile={owner} />
-        ) : (
+        ) : role === "sitter" ? (
           <>
             <Text style={styles.sectionTitle}>Your profile</Text>
             <Pressable
@@ -185,24 +196,36 @@ export function SettingsScreen() {
               <Ionicons name="chevron-forward" color={colors.primary} size={20} />
             </Pressable>
           </>
+        ) : (
+          <>
+            <Text style={styles.sectionTitle}>Your business</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/setup-profile")} style={styles.infoRow}>
+              <Ionicons name="storefront-outline" color={colors.primary} size={23} />
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle}>Edit establishment, location, services, and pictures</Text>
+                <Text style={styles.rowDetail}>{business?.name}</Text>
+              </View>
+              <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+            </Pressable>
+          </>
         )}
 
         <Text style={styles.sectionTitle}>Account and safety</Text>
         <InfoRow
           icon="shield-checkmark-outline"
           title="Verification"
-          detail="Identity checks are not connected yet. Arrange a meet-and-greet before a booking."
+          detail={role === "pet-business" ? "Business certification is not connected yet. Your business appears as Not verified." : "Identity checks are not connected yet. Arrange a meet-and-greet before a booking."}
         />
         <InfoRow
           icon="chatbubble-outline"
           title="Messaging"
-          detail="In-app chat is planned. Booking requests include the owner's saved email."
+          detail={role === "pet-business" ? "In-app chat is planned and is not available for businesses yet." : "In-app chat is planned. Booking requests include the owner's saved email."}
         />
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow
           icon="phone-portrait-outline"
           title="Stored on this device"
-          detail="Profiles, ratings, requests, and availability are saved locally. They do not sync to another device yet."
+          detail="Profiles, reviews, ratings, requests, and availability are saved locally. They do not sync to another device yet."
         />
         <Pressable
           accessibilityRole="button"
@@ -252,7 +275,7 @@ export function SettingsScreen() {
           <View accessibilityViewIsModal style={styles.dialog}>
             <Text style={styles.dialogTitle}>Reset saved profiles?</Text>
             <Text style={styles.dialogDescription}>
-              Your owner and sitter profiles will be removed from this device. Booking requests and availability will remain saved. You will return to the welcome screen.
+              Your owner, sitter, and business profiles will be removed from this device. Booking requests, business reviews, and availability will remain saved. You will return to the welcome screen.
             </Text>
             {resetError ? <Text accessibilityRole="alert" style={styles.error}>{resetError}</Text> : null}
             <View style={styles.dialogActions}>
@@ -281,7 +304,7 @@ function RoleRow({
 }: {
   title: string;
   detail: string;
-  icon: "heart-outline" | "paw-outline";
+  icon: "heart-outline" | "paw-outline" | "storefront-outline";
   selected: boolean;
   busy: boolean;
   disabled: boolean;

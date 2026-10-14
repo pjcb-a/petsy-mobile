@@ -13,6 +13,7 @@ import {
   hasCompleteSitterProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
+import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { colors } from "@/styles/global";
 
 import { useRole, type AppRole } from "./RoleStore";
@@ -21,10 +22,11 @@ export function RoleGate({
   forRole,
   children,
 }: PropsWithChildren<{ forRole: AppRole }>) {
-  const { role, isReady } = useRole();
+  const { role, accountId, isReady } = useRole();
   const {
     owner,
     sitter,
+    business,
     isReady: profilesReady,
     error: profileError,
     retryLoad,
@@ -44,7 +46,7 @@ export function RoleGate({
             ? "/choose-role"
             : role === "owner"
               ? "/home"
-              : "/sitters/home"
+              : role === "sitter" ? "/sitters/home" : "/business/home"
         }
       />
     );
@@ -65,7 +67,9 @@ export function RoleGate({
         </Pressable>
       </View>
     );
-  if (forRole === "owner" ? !hasCompleteOwnerProfile(owner) : !hasCompleteSitterProfile(sitter))
+  if (forRole === "owner" ? !hasCompleteOwnerProfile(owner)
+    : forRole === "sitter" ? !hasCompleteSitterProfile(sitter)
+      : !hasCompleteBusinessProfile(business) || business?.ownerAccountId !== accountId)
     return <Redirect href="/setup-profile" />;
   return children;
 }

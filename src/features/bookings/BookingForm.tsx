@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -147,6 +147,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const availableTimes = useMemo(() => {
     return availabilityReady ? commonAvailableTimes(selectedDates, sitter.id, getTimeSlots) : [];
   }, [availabilityReady, getTimeSlots, selectedDates, sitter.id]);
@@ -159,6 +160,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
+    if (savingRef.current || !profileReady || !isReady || !availabilityReady) return;
     const pets: BookingPet[] = registeredPets.map(({ name, petType, gender, birthday, breed, temperament, details, careNeeds }) => ({
       name, petType, gender, birthday, breed, temperament, details, careNeeds,
     }));
@@ -187,18 +189,21 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     setErrors(nextErrors);
     setSaveError(null);
     if (Object.keys(nextErrors).length > 0) return;
+    savingRef.current = true;
     setIsSaving(true);
+    let bookingId: string;
     try {
-      const booking = await createBooking(input);
-      router.replace({
-        pathname: "/bookings/receipt/[id]",
-        params: { id: booking.id },
-      });
+      bookingId = (await createBooking(input)).id;
     } catch {
       setSaveError("Your request could not be recorded. Please try again.");
-    } finally {
+      savingRef.current = false;
       setIsSaving(false);
+      return;
     }
+    router.replace({
+      pathname: "/bookings/receipt/[id]",
+      params: { id: bookingId },
+    });
   }
 
   return (

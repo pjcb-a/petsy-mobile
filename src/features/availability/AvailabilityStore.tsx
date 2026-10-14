@@ -108,7 +108,9 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   [times, sitter]);
   const isBlocked = useCallback((sitterId: string, date: string) => {
     if (isDateClosed(sitterId, date)) return true;
-    const hasRecurringSlots = sitterId === CURRENT_SITTER_ID && !!sitter?.listing;
+    // Older saved profiles have weekdays but no weekly slot map. Keep those
+    // dates requestable without a preferred time until the sitter adds slots.
+    const hasRecurringSlots = sitterId === CURRENT_SITTER_ID && !!sitter?.listing && sitter.schedule.weeklyTimeSlots !== undefined;
     const hasDateSlots = times[sitterId]?.[date] !== undefined;
     return (hasRecurringSlots || hasDateSlots) && getConfiguredTimeSlots(sitterId, date).length === 0;
   }, [isDateClosed, sitter, times, getConfiguredTimeSlots]);

@@ -29,6 +29,7 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
           <Ionicons color={colors.text} name="paw" size={13} style={styles.paw} />
         </View>
         <View style={styles.identity}>
+          <Text style={styles.type}>PET SITTER</Text>
           <Text numberOfLines={1} style={styles.name}>{sitter.name}</Text>
           <SitterRating {...ratingProps} />
           <View style={styles.locationRow}><Ionicons color={colors.textMuted} name="location-outline" size={14} /><Text numberOfLines={1} style={styles.location}>{sitterLocation(sitter)}</Text></View>
@@ -63,6 +64,7 @@ const styles = StyleSheet.create({
   initials: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
   paw: { position: "absolute", right: 3, bottom: 2 },
   identity: { flex: 1, minWidth: 0, gap: 4 },
+  type: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 10, letterSpacing: 0.7 },
   name: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
   locationRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   location: { flex: 1, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },

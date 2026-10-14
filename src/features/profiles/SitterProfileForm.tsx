@@ -71,9 +71,7 @@ export function SitterProfileForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [careApproach, setCareApproach] = useState(
-    initial?.listing?.careApproach ?? "",
-  );
+  const careApproach = initial?.listing?.careApproach ?? "";
   const [experienceYears, setExperienceYears] = useState(
     initial?.listing ? (initial.listing.experienceYearsPlus ? "5+" : String(initial.listing.experienceYears)) : "",
   );

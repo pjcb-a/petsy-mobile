@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
+import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
 import { ProfileProvider } from "@/features/profiles/ProfileStore";
 import { RoleProvider } from "@/features/roles/RoleStore";
@@ -35,8 +36,10 @@ export default function RootLayout() {
         <ProfileProvider>
           <AvailabilityProvider>
             <BookingProvider>
-              <Stack screenOptions={{ headerShown: false }} />
-              <StatusBar style="dark" />
+              <BusinessReviewsProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+                <StatusBar style="dark" />
+              </BusinessReviewsProvider>
             </BookingProvider>
           </AvailabilityProvider>
         </ProfileProvider>

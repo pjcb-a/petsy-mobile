@@ -1,5 +1,7 @@
 import type { CareService } from "@/features/sitters/model";
+import { isBusinessProfile, type BusinessProfile, type BusinessProfileInput } from "@/features/businesses/model";
 import { isValidTimeSlot } from "@/features/availability/timeSlots";
+import { useRole } from "@/features/roles/RoleStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -59,16 +61,17 @@ export type SitterProfile = {
   schedule: Schedule;
   listing: SitterListing | null;
 };
-type Profiles = { owner: OwnerProfile | null; sitter: SitterProfile | null };
+type Profiles = { owner: OwnerProfile | null; sitter: SitterProfile | null; business: BusinessProfile | null };
 type ProfileValue = Profiles & {
   isReady: boolean;
   error: string | null;
   saveOwner: (profile: OwnerProfile) => Promise<void>;
   saveSitter: (profile: SitterProfile) => Promise<void>;
+  saveBusiness: (profile: BusinessProfileInput) => Promise<void>;
   retryLoad: () => Promise<void>;
 };
 
-const empty: Profiles = { owner: null, sitter: null };
+const empty: Profiles = { owner: null, sitter: null, business: null };
 const ProfileContext = createContext<ProfileValue | null>(null);
 
 function isSchedule(value: unknown): value is Schedule {
@@ -216,6 +219,7 @@ function parseProfiles(raw: string | null): Profiles {
   const value = parsed as Record<string, unknown>;
   const owner = value.owner as Record<string, unknown> | null;
   const sitter = value.sitter as SitterProfile | null;
+  const business = value.business ?? null;
   if (
     owner !== null &&
     (!owner ||
@@ -239,6 +243,8 @@ function parseProfiles(raw: string | null): Profiles {
       (sitter.listing != null && !isSitterListing(sitter.listing)))
   )
     throw new Error("Invalid sitter profile");
+  if (business !== null && !isBusinessProfile(business))
+    throw new Error("Invalid business profile");
   return {
     owner: owner
       ? {
@@ -273,10 +279,12 @@ function parseProfiles(raw: string | null): Profiles {
         }
       : null,
     sitter: sitter ? { ...sitter, listing: sitter.listing ?? null } : null,
+    business: business as BusinessProfile | null,
   };
 }
 
 export function ProfileProvider({ children }: PropsWithChildren) {
+  const { role, accountId } = useRole();
   const [profiles, setProfiles] = useState<Profiles>(empty);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -322,9 +330,25 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     (sitter: SitterProfile) => save({ ...profiles, sitter }),
     [profiles, save],
   );
+  const saveBusiness = useCallback(
+    (input: BusinessProfileInput) => {
+      if (role !== "pet-business" || !accountId ||
+          (profiles.business && profiles.business.ownerAccountId !== accountId)) {
+        return Promise.reject(new Error("Only this business's owner can edit it."));
+      }
+      const business: BusinessProfile = {
+        ...input,
+        id: profiles.business?.id ?? `business-${accountId}`,
+        ownerAccountId: accountId,
+      };
+      if (!isBusinessProfile(business)) return Promise.reject(new Error("Complete the business profile."));
+      return save({ ...profiles, business });
+    },
+    [role, accountId, profiles, save],
+  );
   const value = useMemo(
-    () => ({ ...profiles, isReady, error, saveOwner, saveSitter, retryLoad }),
-    [profiles, isReady, error, saveOwner, saveSitter, retryLoad],
+    () => ({ ...profiles, isReady, error, saveOwner, saveSitter, saveBusiness, retryLoad }),
+    [profiles, isReady, error, saveOwner, saveSitter, saveBusiness, retryLoad],
   );
   return (
     <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>

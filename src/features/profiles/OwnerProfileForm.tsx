@@ -1,11 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Directory, File, Paths } from "expo-file-system";
-import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
   Image,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -23,6 +20,7 @@ import { formatPetAge } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
 import { breedOptionsFor, isPetGender, isPetType, PET_TYPES, temperamentOptionsFor, type PetType } from "./petOptions";
 import { PetSelectField } from "./PetSelectField";
+import { pickProfileImage } from "./pickProfileImage";
 import type { OwnerProfile, PetProfile } from "./ProfileStore";
 
 const emptyPet = (): PetProfile => ({
@@ -204,35 +202,8 @@ export function OwnerProfileForm({
     setPickingImage(true);
     clearError("imageUri");
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.6,
-        base64: Platform.OS === "web",
-      });
-      if (result.canceled || !result.assets[0]) return;
-      const asset = result.assets[0];
-      if (Platform.OS === "web") {
-        if (!asset.base64) throw new Error("Missing image data");
-        updatePet("imageUri", `data:image/jpeg;base64,${asset.base64}`);
-      } else {
-        const photos = new Directory(Paths.document, "pet-photos");
-        photos.create({ idempotent: true });
-        const extension =
-          asset.mimeType === "image/png"
-            ? "png"
-            : asset.mimeType === "image/webp"
-              ? "webp"
-              : asset.mimeType === "image/heic"
-                ? "heic"
-                : "jpg";
-        const destination = new File(
-          photos,
-          `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`,
-        );
-        await new File(asset.uri).copy(destination);
-        updatePet("imageUri", destination.uri);
-      }
+      const imageUri = await pickProfileImage("pet-photos");
+      if (imageUri) updatePet("imageUri", imageUri);
     } catch {
       setErrors((current) => ({
         ...current,

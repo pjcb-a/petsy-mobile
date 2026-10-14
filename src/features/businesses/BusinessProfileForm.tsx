@@ -1,0 +1,183 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
+import { useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { Screen } from "@/components/ui/Screen";
+import { pickProfileImage } from "@/features/profiles/pickProfileImage";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+
+import { BusinessImages } from "./BusinessImages";
+import type { BusinessProfile, BusinessProfileInput, BusinessService } from "./model";
+
+const newService = (): BusinessService => ({
+  id: `service-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  name: "",
+  description: "",
+  imageUris: [],
+});
+
+type Errors = Record<string, string | undefined>;
+
+export function BusinessProfileForm({ initial, save }: {
+  initial: BusinessProfile | null;
+  save: (profile: BusinessProfileInput) => Promise<void>;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [address, setAddress] = useState(initial?.address ?? "");
+  const [imageUris, setImageUris] = useState(initial?.imageUris ?? []);
+  const [services, setServices] = useState<BusinessService[]>(initial?.services ?? [newService()]);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  function editService(id: string, change: Partial<BusinessService>) {
+    setServices((current) => current.map((service) => service.id === id ? { ...service, ...change } : service));
+    setErrors((current) => ({ ...current, [`service-${id}`]: undefined }));
+    setSaveError(null);
+  }
+
+  async function addPicture(serviceId?: string) {
+    if (picking) return;
+    const key = serviceId ?? "business";
+    setPicking(key);
+    setSaveError(null);
+    try {
+      const uri = await pickProfileImage("business-photos");
+      if (!uri) return;
+      if (serviceId) {
+        setServices((current) => current.map((service) => service.id === serviceId
+          ? { ...service, imageUris: [...service.imageUris, uri].slice(0, 8) }
+          : service));
+      } else {
+        setImageUris((current) => [...current, uri].slice(0, 8));
+      }
+    } catch {
+      setSaveError("The picture could not be added. Please try again.");
+    } finally {
+      setPicking(null);
+    }
+  }
+
+  async function submit() {
+    if (savingRef.current) return;
+    const nextErrors: Errors = {};
+    if (name.trim().length < 2 || name.trim().length > 80) nextErrors.name = "Enter a business name (2–80 characters).";
+    if (description.trim().length < 10 || description.trim().length > 500) nextErrors.description = "Add a short description (10–500 characters).";
+    if (address.trim().length < 5 || address.trim().length > 200) nextErrors.address = "Enter a location or address (5–200 characters).";
+    if (services.length === 0) nextErrors.services = "Add at least one service.";
+    services.forEach((service) => {
+      if (service.name.trim().length < 2 || service.name.trim().length > 80 ||
+          service.description.trim().length < 5 || service.description.trim().length > 250) {
+        nextErrors[`service-${service.id}`] = "Add a service name (2–80 characters) and description (5–250 characters).";
+      }
+    });
+    setErrors(nextErrors);
+    setSaveError(null);
+    if (Object.keys(nextErrors).length > 0) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await save({
+        name: name.trim(),
+        description: description.trim(),
+        address: address.trim(),
+        imageUris,
+        services: services.map((service) => ({ ...service, name: service.name.trim(), description: service.description.trim() })),
+      });
+    } catch {
+      setSaveError("Your business profile could not be saved. Please try again.");
+      savingRef.current = false;
+      setSaving(false);
+      return;
+    }
+    router.replace("/business/home");
+  }
+
+  return (
+    <Screen>
+      <Pressable accessibilityRole="button" onPress={() => router.replace(initial ? "/business/home" : "/choose-role")} style={styles.back}>
+        <Ionicons name="arrow-back" color={colors.primary} size={19} />
+        <Text style={styles.backText}>{initial ? "Business home" : "Choose role"}</Text>
+      </Pressable>
+      <Text style={styles.eyebrow}>PET BUSINESS</Text>
+      <Text style={styles.title}>{initial ? "Edit your business" : "Set up your business"}</Text>
+      <Text style={styles.subtitle}>Show pet owners what you offer and where to find you.</Text>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Business details</Text>
+        <Field label="Business name" value={name} onChange={(value) => { setName(value); setErrors((current) => ({ ...current, name: undefined })); }} error={errors.name} placeholder="Your business name" />
+        <Field label="Short description" value={description} onChange={(value) => { setDescription(value); setErrors((current) => ({ ...current, description: undefined })); }} error={errors.description} placeholder="What makes your services helpful?" multiline />
+        <Field label="Location or address" value={address} onChange={(value) => { setAddress(value); setErrors((current) => ({ ...current, address: undefined })); }} error={errors.address} placeholder="Neighborhood, city, or street address" />
+        <View style={styles.field}>
+          <Text style={styles.label}>Business pictures (optional)</Text>
+          <BusinessImages imageUris={imageUris} label="Business" adding={picking === "business"} onAdd={() => { void addPicture(); }} onRemove={(index) => setImageUris((current) => current.filter((_, itemIndex) => itemIndex !== index))} />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Services offered</Text>
+        {services.map((service, index) => (
+          <View key={service.id} style={styles.service}>
+            <View style={styles.serviceHeader}>
+              <Text style={styles.serviceTitle}>Service {index + 1}</Text>
+              {services.length > 1 ? <Pressable accessibilityRole="button" onPress={() => setServices((current) => current.filter((item) => item.id !== service.id))} style={styles.removeService}><Text style={styles.removeText}>Remove</Text></Pressable> : null}
+            </View>
+            <Field label="Service name" value={service.name} onChange={(value) => editService(service.id, { name: value })} placeholder="e.g. Bath and grooming" />
+            <Field label="Short description" value={service.description} onChange={(value) => editService(service.id, { description: value })} placeholder="What does this service include?" multiline />
+            <Text style={styles.label}>Service pictures (optional)</Text>
+            <BusinessImages imageUris={service.imageUris} label={service.name || `Service ${index + 1}`} adding={picking === service.id} onAdd={() => { void addPicture(service.id); }} onRemove={(imageIndex) => editService(service.id, { imageUris: service.imageUris.filter((_, itemIndex) => itemIndex !== imageIndex) })} />
+            {errors[`service-${service.id}`] ? <Text accessibilityRole="alert" style={styles.error}>{errors[`service-${service.id}`]}</Text> : null}
+          </View>
+        ))}
+        {errors.services ? <Text accessibilityRole="alert" style={styles.error}>{errors.services}</Text> : null}
+        {services.length < 10 ? <Pressable accessibilityRole="button" onPress={() => { setServices((current) => [...current, newService()]); setErrors((current) => ({ ...current, services: undefined })); }} style={styles.addService}><Ionicons name="add-circle-outline" size={20} color={colors.primary} /><Text style={styles.addText}>Add service</Text></Pressable> : null}
+      </View>
+      <Text style={styles.note}>Business profiles are saved on this device. Certification is not connected, so your business will show as Not verified.</Text>
+      {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
+      <PrimaryButton label={saving ? "Saving business…" : "Save business profile"} disabled={saving || picking !== null} onPress={() => { void submit(); }} />
+    </Screen>
+  );
+}
+
+function Field({ label, value, onChange, placeholder, multiline, error }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  multiline?: boolean;
+  error?: string;
+}) {
+  return <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.textMuted} multiline={multiline} textAlignVertical={multiline ? "top" : "center"} style={[styles.input, multiline && styles.multiline]} />
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  back: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  backText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1, marginTop: spacing.xl },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29, marginTop: spacing.sm },
+  subtitle: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, marginTop: spacing.sm },
+  section: { marginTop: spacing.xxl, padding: layout.cardPadding, gap: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
+  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19 },
+  field: { gap: spacing.sm },
+  label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  input: { minHeight: layout.controlHeight, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, paddingHorizontal: spacing.md, color: colors.text, fontFamily: fontFamily.regular, fontSize: 15 },
+  multiline: { minHeight: 90, paddingVertical: spacing.md },
+  service: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input },
+  serviceHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  serviceTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
+  removeService: { minHeight: 44, justifyContent: "center" },
+  removeText: { color: colors.error, fontFamily: fontFamily.bold, fontSize: 13 },
+  addService: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  addText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  note: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18, marginVertical: spacing.lg },
+});

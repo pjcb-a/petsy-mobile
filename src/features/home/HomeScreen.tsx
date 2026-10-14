@@ -6,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { BusinessCard } from "@/features/businesses/BusinessCard";
+import { useBusinesses } from "@/features/businesses/useBusinesses";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitters } from "@/features/sitters/useSitters";
@@ -68,6 +70,7 @@ function CareOption({
 export function HomeScreen() {
   const { bookings, isReady } = useBookings();
   const sitters = useSitters();
+  const businesses = useBusinesses();
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -141,7 +144,7 @@ export function HomeScreen() {
         </Pressable>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Get to know a sitter</Text>
+          <Text style={styles.sectionTitle}>Pet sitters</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.navigate("/sitters")}
@@ -151,7 +154,16 @@ export function HomeScreen() {
             <Ionicons color={colors.primary} name="arrow-forward" size={15} />
           </Pressable>
         </View>
-        <SitterCard sitter={sitters[0]} />
+        {sitters[0] ? <SitterCard sitter={sitters[0]} /> : <Text style={styles.subtitle}>No pet sitters to show yet.</Text>}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Pet businesses</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.navigate("/stores")} style={styles.seeAllButton}>
+            <Text style={styles.seeAll}>See all</Text>
+            <Ionicons color={colors.primary} name="arrow-forward" size={15} />
+          </Pressable>
+        </View>
+        {businesses[0] ? <BusinessCard business={businesses[0]} /> : <Text style={styles.subtitle}>No pet businesses to show yet.</Text>}
       </ScrollView>
       <AppTabBar active="home" mode="owner" />
     </SafeAreaView>
