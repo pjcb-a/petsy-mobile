@@ -11,6 +11,9 @@ import {
 } from "react";
 
 import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
+import { persistUserChange } from "@/features/demo/userChanges";
+import { sampleSitterRanges } from "@/features/sitters/sampleSitterAvailability";
 import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
 
 import { isValidIsoDate, todayIso } from "./dates";
@@ -22,10 +25,16 @@ import {
   type TimeRange,
 } from "./timeSlots";
 
-const KEY = "@petsy/availability-overrides/v2";
-const OLD_KEY = "@petsy/unavailable-dates/v1";
-const TIME_KEY = "@petsy/availability-times/v1";
-const RANGE_KEY = "@petsy/availability-ranges/v1";
+export const AVAILABILITY_STORAGE_KEYS = {
+  overrides: "@petsy/availability-overrides/v2",
+  legacy: "@petsy/unavailable-dates/v1",
+  times: "@petsy/availability-times/v1",
+  ranges: "@petsy/availability-ranges/v1",
+} as const;
+const KEY = AVAILABILITY_STORAGE_KEYS.overrides;
+const OLD_KEY = AVAILABILITY_STORAGE_KEYS.legacy;
+const TIME_KEY = AVAILABILITY_STORAGE_KEYS.times;
+const RANGE_KEY = AVAILABILITY_STORAGE_KEYS.ranges;
 type Overrides = Record<string, Record<string, boolean>>;
 type Times = Record<string, Record<string, string[]>>;
 type Ranges = Record<string, Record<string, TimeRange>>;
@@ -141,6 +150,7 @@ function migrateOld(raw: string | null): Overrides {
 
 export function AvailabilityProvider({ children }: PropsWithChildren) {
   const { sitter } = useProfiles();
+  const { accountId } = useRole();
   const [revision, setRevision] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +218,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       const legacyDateSlots = timesRef.current[sitterId]?.[date];
       if (legacyDateSlots) return rangesFromSlots(legacyDateSlots);
       if (sitterId === CURRENT_SITTER_ID) {
+        if (!sitter) return sampleSitterRanges(sitterId, date);
         if (sitter?.schedule.mode === "custom") {
           const savedDate = sitter.schedule.dateRanges?.[date];
           return savedDate ? [savedDate] : [];
@@ -220,7 +231,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
         );
       }
-      return [];
+      return sampleSitterRanges(sitterId, date);
     },
     [sitter],
   );
@@ -249,12 +260,15 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           ? sitter.schedule.weeklyRanges?.[String(weekdayFor(date))]
           : undefined;
       if (weekly) return startsWithinRanges([weekly]);
-      return sitterId === CURRENT_SITTER_ID &&
-        sitter?.schedule.mode !== "weekly"
-        ? []
-        : getConfiguredTimeSlots(sitterId, date);
+      const configured =
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode !== "weekly"
+          ? []
+          : getConfiguredTimeSlots(sitterId, date);
+      return configured.length
+        ? configured
+        : startsWithinRanges(getRanges(sitterId, date));
     },
-    [isBlocked, sitter, getConfiguredTimeSlots],
+    [isBlocked, sitter, getConfiguredTimeSlots, getRanges],
   );
   const getBookableTimes = useCallback(
     (sitterId: string, date: string, serviceName: string): string[] => {
@@ -296,10 +310,10 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           ...overridesRef.current,
           [sitterId]: sitterOverrides,
         };
-        await AsyncStorage.multiSet([
+        await persistUserChange([
           [RANGE_KEY, JSON.stringify(nextRanges)],
           [KEY, JSON.stringify(nextOverrides)],
-        ]);
+        ], accountId);
         rangesRef.current = nextRanges;
         overridesRef.current = nextOverrides;
         setRevision((current) => current + 1);
@@ -313,7 +327,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         throw new Error("Could not save available times");
       });
     },
-    [isReady],
+    [isReady, accountId],
   );
 
   const toggleDate = useCallback(
@@ -331,7 +345,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           delete sitterOverrides[date];
         else sitterOverrides[date] = newValue;
         const next = { ...overridesRef.current, [sitterId]: sitterOverrides };
-        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        await persistUserChange([[KEY, JSON.stringify(next)]], accountId);
         overridesRef.current = next;
         setRevision((current) => current + 1);
       });
@@ -344,7 +358,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         throw new Error("Could not save availability");
       });
     },
-    [isReady, baseBlocked],
+    [isReady, baseBlocked, accountId],
   );
 
   const value = useMemo(

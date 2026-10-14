@@ -102,7 +102,7 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
           <Text style={styles.from}>FROM</Text>
           <Text style={styles.price}>
             {formatPeso(startingService.price)}
-            <Text style={styles.unit}>/{startingService.unit}</Text>
+            <Text style={styles.unit}> /{startingService.unit}</Text>
           </Text>
         </View>
       </View>

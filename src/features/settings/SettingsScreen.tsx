@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Redirect, router } from "expo-router";
-import { useState } from "react";
+import { Redirect, router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -14,16 +13,18 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { useBookings } from "@/features/bookings/BookingStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
+import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
+import { resetDemoData } from "@/features/demo/resetDemoData";
+import { hasUserChanges } from "@/features/demo/userChanges";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
-  PROFILE_STORAGE_KEY,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import {
-  LOCAL_ACCOUNT_STORAGE_KEY,
-  ROLE_STORAGE_KEY,
   useRole,
   type AppRole,
 } from "@/features/roles/RoleStore";
@@ -38,13 +39,20 @@ export function SettingsScreen() {
     isReady,
     error,
     chooseRole,
-    retryLoad: retryRole,
+    finishReset,
   } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+  const [canReset, setCanReset] = useState(false);
+  const [eligibilityReady, setEligibilityReady] = useState(false);
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
+  const resetInFlight = useRef(false);
+  const { retryLoad: retryBookings } = useBookings();
+  const { retryLoad: retryReviews } = useBusinessReviews();
+  const { retryLoad: retryAvailability } = useAvailability();
   const {
     owner,
     sitter,
@@ -53,6 +61,35 @@ export function SettingsScreen() {
     error: profilesError,
     retryLoad: retryProfiles,
   } = useProfiles();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (resetInFlight.current) return;
+      let active = true;
+      setEligibilityReady(false);
+      setEligibilityError(null);
+      if (!accountId) return () => { active = false; };
+      void hasUserChanges(accountId)
+        .then((changed) => {
+          if (!active) return;
+          // Older profiles were saved manually before change tracking existed.
+          setCanReset(
+            changed ||
+              owner !== null ||
+              sitter !== null ||
+              business?.ownerAccountId === accountId,
+          );
+          setEligibilityReady(true);
+        })
+        .catch(() => {
+          if (!active) return;
+          setCanReset(false);
+          setEligibilityError("Reset availability could not be checked.");
+          setEligibilityReady(true);
+        });
+      return () => { active = false; };
+    }, [accountId, owner, sitter, business]),
+  );
 
   async function switchRole(nextRole: AppRole) {
     if (role === nextRole || switching) return;
@@ -81,38 +118,42 @@ export function SettingsScreen() {
   }
 
   async function resetProfiles() {
-    if (resetting) return;
+    if (resetInFlight.current || resetting || !canReset || !accountId || !eligibilityReady) return;
+    resetInFlight.current = true;
     setResetting(true);
     setResetError(null);
     try {
-      const keys = [
-        PROFILE_STORAGE_KEY,
-        ROLE_STORAGE_KEY,
-        LOCAL_ACCOUNT_STORAGE_KEY,
-      ];
-      await AsyncStorage.multiRemove(keys);
-      const remaining = await AsyncStorage.multiGet(keys);
-      if (remaining.some(([, value]) => value !== null)) {
-        throw new Error("The saved profile is still present.");
-      }
+      if (!(await hasUserChanges(accountId)) && owner === null && sitter === null && business?.ownerAccountId !== accountId && !resetError) return;
+      await resetDemoData(accountId, owner?.email);
+      const [profilesLoaded, bookingsLoaded, reviewsLoaded, availabilityLoaded] =
+        await Promise.all([
+          retryProfiles(),
+          retryBookings(false),
+          retryReviews(),
+          retryAvailability(),
+        ]);
+      if (!profilesLoaded || !bookingsLoaded || !reviewsLoaded || !availabilityLoaded)
+        throw new Error("Reset data could not be reloaded.");
+      setCanReset(false);
       setResetComplete(true);
-      await Promise.all([retryProfiles(), retryRole()]);
       setConfirmingReset(false);
+      finishReset();
       router.replace("/");
     } catch {
-      setResetError("Your profiles could not be reset. Please try again.");
+      setResetError("Your demo data could not be reset. Please try again.");
     } finally {
+      resetInFlight.current = false;
       setResetting(false);
     }
   }
 
-  if (!isReady || (!profilesReady && !profilesError))
+  if (!isReady || (!profilesReady && !profilesError && !confirmingReset))
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
       </View>
     );
-  if (profilesError)
+  if (profilesError && !confirmingReset)
     return (
       <View style={styles.loading}>
         <Text accessibilityRole="alert" style={styles.error}>
@@ -286,11 +327,14 @@ export function SettingsScreen() {
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: !eligibilityReady || !canReset || resetting }}
+          disabled={!eligibilityReady || !canReset || resetting}
           onPress={() => {
+            if (!canReset || resetting) return;
             setResetError(null);
             setConfirmingReset(true);
           }}
-          style={styles.infoRow3}
+          style={[styles.infoRow3, (!eligibilityReady || !canReset || resetting) && styles.disabled]}
         >
           <Ionicons name="refresh-outline" color={colors.error} size={23} />
           <View style={styles.rowCopy}>
@@ -300,6 +344,10 @@ export function SettingsScreen() {
             <Text style={styles.rowDetail}>Return to the welcome screen</Text>
           </View>
         </Pressable>
+        {!canReset && eligibilityReady ? (
+          <Text style={styles.rowDetail}>Reset becomes available after you save changes.</Text>
+        ) : null}
+        {eligibilityError ? <Text accessibilityRole="alert" style={styles.error}>{eligibilityError}</Text> : null}
         <Text style={styles.sectionTitle}>Login</Text>
         <Pressable
           accessibilityRole="button"
@@ -334,11 +382,12 @@ export function SettingsScreen() {
       >
         <View style={styles.overlay}>
           <View accessibilityViewIsModal style={styles.dialog}>
-            <Text style={styles.dialogTitle}>Reset saved profiles?</Text>
+            <Text style={styles.dialogTitle}>Reset demo data?</Text>
             <Text style={styles.dialogDescription}>
-              Your owner, sitter, and business profiles will be removed from
-              this device. Booking requests, business reviews, and availability
-              will remain saved. You will return to the welcome screen.
+              Your saved profiles, booking requests, reviews, and sitter
+              availability for this demo account will be cleared. Sample
+              listings and reviews will remain. You will return to the welcome
+              screen.
             </Text>
             {resetError ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -348,7 +397,7 @@ export function SettingsScreen() {
             <View style={styles.dialogActions}>
               <Pressable
                 accessibilityRole="button"
-                disabled={resetting}
+                disabled={resetting || !canReset}
                 onPress={() => setConfirmingReset(false)}
                 style={[styles.dialogButton, styles.keepButton]}
               >
@@ -494,6 +543,7 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
   },
+  disabled: { opacity: 0.5 },
   infoRow: {
     flexDirection: "row",
     alignItems: "flex-start",

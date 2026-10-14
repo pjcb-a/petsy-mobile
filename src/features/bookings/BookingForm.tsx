@@ -763,8 +763,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             color={colors.primary}
           />
           <Text style={styles.localNoteText}>
-            This request stays on this device until live delivery is connected.
-            You can review its status in Bookings.
+            Note text for additional info to the users about the booking
+            transaction validations and complete.
           </Text>
         </View>
         {storageError && (

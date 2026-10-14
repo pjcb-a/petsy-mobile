@@ -87,8 +87,8 @@ export function BookingReceiptScreen({
           color={colors.primary}
         />
         <Text style={styles.noticeText}>
-          This request is stored on this device. Live delivery to another sitter
-          account is not connected yet.
+          Where important input notice would be placed for additional context to
+          the users.
         </Text>
       </View>
       <View style={styles.actions}>

@@ -134,7 +134,7 @@ export function SitterProfileScreen({
               </View>
               <Text style={styles.servicePrice}>
                 {formatPeso(service.price)}
-                <Text style={styles.serviceUnit}>/{service.unit}</Text>
+                <Text style={styles.serviceUnit}> /{service.unit}</Text>
               </Text>
             </View>
           ))}

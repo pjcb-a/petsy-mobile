@@ -8,6 +8,7 @@ import {
   type BusinessProfile,
   type BusinessProfileInput,
 } from "@/features/businesses/model";
+import { persistUserChange } from "@/features/demo/userChanges";
 import { useRole } from "@/features/roles/RoleStore";
 import type { CareService } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -93,7 +94,7 @@ type ProfileValue = Profiles & {
   saveOwner: (profile: OwnerProfile) => Promise<void>;
   saveSitter: (profile: SitterProfile) => Promise<void>;
   saveBusiness: (profile: BusinessProfileInput) => Promise<void>;
-  retryLoad: () => Promise<void>;
+  retryLoad: () => Promise<boolean>;
 };
 
 const empty: Profiles = { owner: null, sitter: null, business: null };
@@ -377,8 +378,10 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY)),
       );
       setIsReady(true);
+      return true;
     } catch {
       setError("Your profiles could not be loaded. Please try again.");
+      return false;
     }
   }, []);
 
@@ -394,14 +397,17 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       if (!isReady) throw new Error("Profiles are still loading.");
       setError(null);
       try {
-        await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange(
+          [[PROFILE_STORAGE_KEY, JSON.stringify(next)]],
+          accountId,
+        );
         setProfiles(next);
       } catch {
         setError("Your profile could not be saved. Please try again.");
         throw new Error("Could not save profile");
       }
     },
-    [isReady],
+    [isReady, accountId],
   );
 
   const saveOwner = useCallback(

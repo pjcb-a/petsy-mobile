@@ -1,9 +1,17 @@
 import { datesInRange, isValidIsoDate } from "@/features/availability/dates";
 import { isValidTimeSlot } from "@/features/availability/timeSlots";
-import { useProfiles, type PetProfile } from "@/features/profiles/ProfileStore";
+import { mergeDemoOwnerBookings } from "@/features/demo/demoBookings";
+import { DEMO_MODE } from "@/features/demo/demoMode";
+import { persistUserChange } from "@/features/demo/userChanges";
+import {
+  hasCompleteOwnerProfile,
+  useProfiles,
+  type PetProfile,
+} from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { isPetAgeRange } from "@/features/profiles/petAge";
 import { isPetGender, isPetType } from "@/features/profiles/petOptions";
+import { useRole } from "@/features/roles/RoleStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -16,7 +24,8 @@ import {
   useState,
 } from "react";
 
-const STORAGE_KEY = "@petsy/booking-requests/v1";
+export const BOOKING_STORAGE_KEY = "@petsy/booking-requests/v1";
+const STORAGE_KEY = BOOKING_STORAGE_KEY;
 const OLD_DRAFT_KEY = "@petsy/care-request-drafts/v1";
 
 export type BookingStatus =
@@ -61,6 +70,7 @@ export type Booking = BookingInput & {
   id: string;
   createdAt: string;
   status: BookingStatus;
+  ownerAccountId?: string;
   completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
 };
@@ -89,7 +99,7 @@ type BookingStoreValue = {
   completeBooking: (id: string) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
   rateBooking: (id: string, score: number, comment: string) => Promise<void>;
-  retryLoad: () => Promise<boolean>;
+  retryLoad: (seedDemo?: boolean) => Promise<boolean>;
   getCurrentBookings: () => Booking[];
 };
 
@@ -150,6 +160,7 @@ function isStoredBooking(
     typeof item.sitterId === "string" &&
     typeof item.sitterName === "string" &&
     typeof item.ownerName === "string" &&
+    (item.ownerAccountId === undefined || typeof item.ownerAccountId === "string") &&
     (item.ownerAddress === undefined ||
       typeof item.ownerAddress === "string") &&
     typeof item.ownerContact === "string" &&
@@ -260,6 +271,7 @@ function migrateDrafts(raw: string | null): Booking[] {
 
 export function BookingProvider({ children }: PropsWithChildren) {
   const { owner } = useProfiles();
+  const { accountId } = useRole();
   const ownerEmail = owner?.email;
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isReady, setIsReady] = useState(false);
@@ -267,17 +279,30 @@ export function BookingProvider({ children }: PropsWithChildren) {
   const bookingsRef = useRef<Booking[]>([]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
-  const retryLoad = useCallback(async () => {
+  const retryLoad = useCallback(async (seedDemo = true) => {
     setError(null);
     setIsReady(false);
     try {
       await queueRef.current;
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      const loaded =
+      let loaded =
         stored === null
           ? migrateDrafts(await AsyncStorage.getItem(OLD_DRAFT_KEY))
           : parseBookings(stored);
-      if (stored === null && loaded.length > 0)
+      let seeded = false;
+      if (
+        seedDemo &&
+        DEMO_MODE &&
+        owner !== null &&
+        hasCompleteOwnerProfile(owner) &&
+        isValidEmail(owner.email) &&
+        owner.pets.length > 0
+      ) {
+        const merged = mergeDemoOwnerBookings(loaded, owner);
+        loaded = merged.bookings;
+        seeded = merged.changed;
+      }
+      if ((stored === null && loaded.length > 0) || seeded)
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
       bookingsRef.current = loaded;
       setBookings(loaded);
@@ -287,7 +312,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       setError("Bookings could not be loaded. Please try again.");
       return false;
     }
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -317,16 +342,17 @@ export function BookingProvider({ children }: PropsWithChildren) {
         id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
         createdAt: new Date().toISOString(),
         status: "pending",
+        ownerAccountId: accountId ?? undefined,
       };
       await commit(async () => {
         const next = [booking, ...bookingsRef.current];
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       });
       return booking;
     },
-    [commit],
+    [commit, accountId],
   );
 
   const respondToBooking = useCallback(
@@ -338,11 +364,11 @@ export function BookingProvider({ children }: PropsWithChildren) {
         const next = bookingsRef.current.map((item) =>
           item.id === id ? { ...item, status } : item,
         );
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, accountId],
   );
 
   const cancelBooking = useCallback(
@@ -357,11 +383,11 @@ export function BookingProvider({ children }: PropsWithChildren) {
         const next = bookingsRef.current.map((item) =>
           item.id === id ? { ...item, status: "cancelled" as const } : item,
         );
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, accountId],
   );
 
   const completeBooking = useCallback(
@@ -378,11 +404,11 @@ export function BookingProvider({ children }: PropsWithChildren) {
             ? { ...item, status: "completed" as const, completedAt }
             : item,
         );
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit, ownerEmail],
+    [commit, ownerEmail, accountId],
   );
 
   const rateBooking = useCallback(
@@ -408,11 +434,11 @@ export function BookingProvider({ children }: PropsWithChildren) {
         const next = bookingsRef.current.map((item) =>
           item.id === id ? { ...item, rating } : item,
         );
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit, ownerEmail],
+    [commit, ownerEmail, accountId],
   );
 
   const deleteDraft = useCallback(
@@ -422,11 +448,11 @@ export function BookingProvider({ children }: PropsWithChildren) {
         if (!current || current.status !== "draft")
           throw new Error("Only saved drafts can be removed.");
         const next = bookingsRef.current.filter((item) => item.id !== id);
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await persistUserChange([[STORAGE_KEY, JSON.stringify(next)]], accountId);
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, accountId],
   );
 
   const getCurrentBookings = useCallback(() => bookingsRef.current, []);

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -30,7 +30,7 @@ const requestFilters = [
 ] as const;
 type RequestFilter = (typeof requestFilters)[number]["status"];
 
-function BookingRow({ booking }: { booking: Booking }) {
+const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -73,6 +73,15 @@ function BookingRow({ booking }: { booking: Booking }) {
       )}
     </View>
   );
+});
+
+type BookingListItem =
+  | { kind: "booking"; booking: Booking }
+  | { kind: "completed-heading" }
+  | { kind: "empty-requests" };
+
+function BookingSeparator() {
+  return <View style={styles.separator} />;
 }
 
 export function BookingsScreen() {
@@ -97,14 +106,65 @@ export function BookingsScreen() {
         : requests.filter((booking) => booking.status === selectedFilter),
     [requests, selectedFilter],
   );
+  const listItems = useMemo<BookingListItem[]>(
+    () => [
+      ...(visibleRequests.length
+        ? visibleRequests.map((booking) => ({ kind: "booking" as const, booking }))
+        : [{ kind: "empty-requests" as const }]),
+      { kind: "completed-heading" },
+      ...completed.map((booking) => ({ kind: "booking" as const, booking })),
+    ],
+    [visibleRequests, completed],
+  );
+  const renderItem = useCallback(
+    ({ item }: { item: BookingListItem }) => {
+      if (item.kind === "booking") return <BookingRow booking={item.booking} />;
+      if (item.kind === "completed-heading")
+        return (
+          <View style={styles.completedSection}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              Completed bookings
+            </Text>
+            {completed.length === 0 ? (
+              <Text style={styles.subtitle}>No completed bookings yet.</Text>
+            ) : null}
+          </View>
+        );
+      if (selectedFilter !== "all")
+        return (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No {selectedFilter} requests</Text>
+            <Text style={styles.subtitle}>Choose another status to view requests.</Text>
+          </View>
+        );
+      if (completed.length > 0)
+        return (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No current requests</Text>
+            <Text style={styles.subtitle}>Your completed bookings are below.</Text>
+          </View>
+        );
+      return (
+        <View style={styles.empty}>
+          <Ionicons name="calendar-outline" color={colors.primary} size={30} />
+          <Text style={styles.emptyTitle}>No booking requests yet</Text>
+          <Text style={styles.subtitle}>
+            Explore sitters and choose dates that work for your pet.
+          </Text>
+          <PrimaryButton label="Find a sitter" onPress={() => router.navigate("/sitters")} />
+        </View>
+      );
+    },
+    [completed.length, selectedFilter],
+  );
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <FlatList
-        data={isReady ? visibleRequests : []}
-        keyExtractor={(item) => item.id}
+        data={isReady && !error ? listItems : []}
+        keyExtractor={(item) => item.kind === "booking" ? item.booking.id : item.kind}
         contentContainerStyle={styles.content}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={BookingSeparator}
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.eyebrow}>YOUR BOOKINGS</Text>
@@ -144,57 +204,11 @@ export function BookingsScreen() {
             </View>
           ) : !isReady ? (
             <ActivityIndicator color={colors.primary} />
-          ) : selectedFilter !== "all" ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>
-                No {selectedFilter} requests
-              </Text>
-              <Text style={styles.subtitle}>
-                Choose another status to view requests.
-              </Text>
-            </View>
-          ) : completed.length > 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>No current requests</Text>
-              <Text style={styles.subtitle}>
-                Your completed bookings are below.
-              </Text>
-            </View>
           ) : (
-            <View style={styles.empty}>
-              <Ionicons
-                name="calendar-outline"
-                color={colors.primary}
-                size={30}
-              />
-              <Text style={styles.emptyTitle}>No booking requests yet</Text>
-              <Text style={styles.subtitle}>
-                Explore sitters and choose dates that work for your pet.
-              </Text>
-              <PrimaryButton
-                label="Find a sitter"
-                onPress={() => router.navigate("/sitters")}
-              />
-            </View>
+            null
           )
         }
-        ListFooterComponent={
-          isReady && !error ? (
-            <View style={styles.completedSection}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Completed bookings
-              </Text>
-              {completed.length > 0 ? (
-                completed.map((booking) => (
-                  <BookingRow key={booking.id} booking={booking} />
-                ))
-              ) : (
-                <Text style={styles.subtitle}>No completed bookings yet.</Text>
-              )}
-            </View>
-          ) : null
-        }
-        renderItem={({ item }) => <BookingRow booking={item} />}
+        renderItem={renderItem}
       />
       <AppTabBar active="bookings" mode="owner" />
     </SafeAreaView>

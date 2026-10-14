@@ -23,6 +23,7 @@ type RoleStoreValue = {
   isReady: boolean;
   error: string | null;
   chooseRole: (role: AppRole) => Promise<void>;
+  finishReset: () => void;
   retryLoad: () => Promise<void>;
 };
 
@@ -84,6 +85,12 @@ export function RoleProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const finishReset = useCallback(() => {
+    setRole(null);
+    setActiveSitterId(CURRENT_SITTER_ID);
+    setError(null);
+  }, []);
+
   const value = useMemo(
     () => ({
       role,
@@ -92,9 +99,10 @@ export function RoleProvider({ children }: PropsWithChildren) {
       isReady,
       error,
       chooseRole,
+      finishReset,
       retryLoad,
     }),
-    [role, accountId, activeSitterId, isReady, error, chooseRole, retryLoad],
+    [role, accountId, activeSitterId, isReady, error, chooseRole, finishReset, retryLoad],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

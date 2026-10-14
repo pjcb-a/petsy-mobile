@@ -99,9 +99,11 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
 
 export function SitterProfileForm({
   initial,
+  demoDefaults,
   save,
 }: {
   initial: SitterProfile | null;
+  demoDefaults?: SitterProfile;
   save: (profile: SitterProfile) => Promise<void>;
 }) {
   const {
@@ -138,6 +140,7 @@ export function SitterProfileForm({
   return (
     <ReadySitterProfileForm
       initial={initial}
+      demoDefaults={demoDefaults}
       save={save}
       getSavedRange={(date) => getRanges(CURRENT_SITTER_ID, date)[0]}
       isDateClosed={(date) => isDateClosed(CURRENT_SITTER_ID, date)}
@@ -148,12 +151,14 @@ export function SitterProfileForm({
 
 function ReadySitterProfileForm({
   initial,
+  demoDefaults,
   save,
   getSavedRange,
   isDateClosed,
   setDateRanges,
 }: {
   initial: SitterProfile | null;
+  demoDefaults?: SitterProfile;
   save: (profile: SitterProfile) => Promise<void>;
   getSavedRange: (date: string) => TimeRange | undefined;
   isDateClosed: (date: string) => boolean;
@@ -163,13 +168,14 @@ function ReadySitterProfileForm({
     range: TimeRange,
   ) => Promise<void>;
 }) {
-  const savedSchedule: Schedule = initial?.schedule
+  const source = initial ?? demoDefaults;
+  const savedSchedule: Schedule = source?.schedule
     ? {
-        ...initial.schedule,
+        ...source.schedule,
         dateRanges: {
-          ...initial.schedule.dateRanges,
+          ...source.schedule.dateRanges,
           ...Object.fromEntries(
-            initial.schedule.dates.flatMap((date) => {
+            source.schedule.dates.flatMap((date) => {
               const range = getSavedRange(date);
               return range ? [[date, range]] : [];
             }),
@@ -177,35 +183,35 @@ function ReadySitterProfileForm({
         },
       }
     : { ...emptySchedule, mode: "weekly" as const, weeklyRanges: {} };
-  const [name, setName] = useState(initial?.name ?? "");
-  const [address, setAddress] = useState(initial?.address ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const careApproach = initial?.listing?.careApproach ?? "";
+  const [name, setName] = useState(source?.name ?? "");
+  const [address, setAddress] = useState(source?.address ?? "");
+  const [description, setDescription] = useState(source?.description ?? "");
+  const careApproach = source?.listing?.careApproach ?? "";
   const [experienceYears, setExperienceYears] = useState(
-    initial?.listing
-      ? initial.listing.experienceYearsPlus
+    source?.listing
+      ? source.listing.experienceYearsPlus
         ? "5+"
-        : String(initial.listing.experienceYears)
+        : String(source.listing.experienceYears)
       : "",
   );
-  const [petTypes, setPetTypes] = useState(initial?.listing?.petTypes ?? []);
+  const [petTypes, setPetTypes] = useState(source?.listing?.petTypes ?? []);
   const [maxPets, setMaxPets] = useState(
-    initial?.listing
-      ? initial.listing.maxPetsPlus
+    source?.listing
+      ? source.listing.maxPetsPlus
         ? "5+"
-        : String(initial.listing.maxPets)
+        : String(source.listing.maxPets)
       : "",
   );
   const [longStayNights, setLongStayNights] = useState(
-    initial?.listing?.longStayNights
-      ? String(initial.listing.longStayNights)
+    source?.listing?.longStayNights
+      ? String(source.listing.longStayNights)
       : "",
   );
   const [introAvailable, setIntroAvailable] = useState(
-    initial?.listing?.introAvailable ?? false,
+    source?.listing?.introAvailable ?? false,
   );
   const [services, setServices] = useState<ServiceDrafts>(() =>
-    draftServices(initial),
+    draftServices(source ?? null),
   );
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
@@ -224,15 +230,15 @@ function ReadySitterProfileForm({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const editing = !!initial?.listing;
-  const savedExperience = initial?.listing
-    ? initial.listing.experienceYearsPlus
+  const savedExperience = source?.listing
+    ? source.listing.experienceYearsPlus
       ? "5+"
-      : String(initial.listing.experienceYears)
+      : String(source.listing.experienceYears)
     : "";
-  const savedCapacity = initial?.listing
-    ? initial.listing.maxPetsPlus
+  const savedCapacity = source?.listing
+    ? source.listing.maxPetsPlus
       ? "5+"
-      : String(initial.listing.maxPets)
+      : String(source.listing.maxPets)
     : "";
   const availableExperienceOptions = optionsWithSavedValue(
     experienceOptions,

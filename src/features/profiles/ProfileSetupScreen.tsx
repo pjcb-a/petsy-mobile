@@ -7,6 +7,12 @@ import { useRole } from "@/features/roles/RoleStore";
 import { colors } from "@/styles/global";
 
 import { BusinessProfileForm } from "@/features/businesses/BusinessProfileForm";
+import { DEMO_MODE } from "@/features/demo/demoMode";
+import {
+  demoBusinessProfile,
+  demoOwnerProfile,
+  demoSitterProfile,
+} from "@/features/demo/demoProfiles";
 import { OwnerProfileForm } from "./OwnerProfileForm";
 import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
@@ -83,17 +89,25 @@ export function ProfileSetupScreen() {
   return role === "owner" ? (
     <OwnerProfileForm
       key={`owner-${mode}-${petIndex}`}
-      initial={owner}
+      initial={
+        owner ?? (DEMO_MODE && mode === "setup" ? demoOwnerProfile : null)
+      }
       save={saveOwner}
       mode={mode}
       selectedPetIndex={petIndex}
     />
   ) : role === "sitter" ? (
-    <SitterProfileForm key="sitter" initial={sitter} save={saveSitter} />
+    <SitterProfileForm
+      key="sitter"
+      initial={sitter}
+      demoDefaults={DEMO_MODE && !sitter ? demoSitterProfile : undefined}
+      save={saveSitter}
+    />
   ) : (
     <BusinessProfileForm
       key="business"
       initial={business}
+      demoDefaults={DEMO_MODE && !business ? demoBusinessProfile : undefined}
       save={saveBusiness}
     />
   );
