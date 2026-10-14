@@ -12,13 +12,16 @@ export function WelcomeScreen() {
       <StatusBar style="light" />
       <View style={styles.content}>
         <View style={styles.logoStage}>
-          <Image
-            source={require("../../../assets/branding/petsy-paw-foreground.png")}
-            style={styles.logo}
-            contentFit="contain"
-            accessibilityLabel="Petsy logo"
-            accessible
-          />
+          <View style={styles.logoFrame}>
+            <Image
+              source={require("../../../assets/branding/petsy-paw-foreground.png")}
+              style={styles.logo}
+              contentFit="contain"
+              accessibilityLabel="Petsy logo"
+              accessible
+            />
+          </View>
+          <Text style={styles.markCaption}>GOOD CARE, HAPPY PAWS</Text>
         </View>
 
         <Pressable
@@ -52,11 +55,18 @@ const styles = StyleSheet.create({
     width: "100%",
     alignItems: "center",
     justifyContent: "center",
+    gap: spacing.xxl,
+  },
+  logoFrame: {
+    width: 220,
+    height: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   logo: {
-    width: "100%",
-    maxWidth: 300,
-    aspectRatio: 1,
+    width: 440,
+    height: 440,
   },
   button: {
     width: "100%",
@@ -74,5 +84,11 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fontFamily.extrabold,
     fontSize: 15,
+  },
+  markCaption: {
+    color: colors.textOnPrimary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 11,
+    letterSpacing: 1,
   },
 });

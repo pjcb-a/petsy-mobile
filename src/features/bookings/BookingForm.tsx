@@ -36,7 +36,7 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
-import { formatPetAge } from "@/features/profiles/petAge";
+import { petAgeRange } from "@/features/profiles/petAge";
 import { combinedPetNotes } from "@/features/profiles/petNotes";
 import {
   capacityLabel,
@@ -286,6 +286,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         petType,
         gender,
         birthday,
+        ageRange,
         breed,
         temperament,
         details,
@@ -295,6 +296,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         petType,
         gender,
         birthday,
+        ageRange,
         breed,
         temperament,
         details,
@@ -475,7 +477,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             </Text>
           ) : (
             registeredPets.map((pet, index) => {
-              const age = formatPetAge(pet.birthday);
+              const ageRange = petAgeRange(pet);
               const notes = combinedPetNotes(pet);
               return (
                 <View key={`${pet.name}-${index}`} style={styles.petCard}>
@@ -507,10 +509,13 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                     <Text style={styles.petDetail}>Breed: {pet.breed}</Text>
                   ) : null}
                   <Text style={styles.petDetail}>
-                    Birthday:{" "}
-                    {pet.birthday ? readableDate(pet.birthday) : "Not set"}
-                    {age ? ` · ${age}` : ""}
+                    {ageRange ? `Age range: ${ageRange}` : "Age not specified"}
                   </Text>
+                  {pet.birthday ? (
+                    <Text style={styles.petDetail}>
+                      Date of birth: {readableDate(pet.birthday)}
+                    </Text>
+                  ) : null}
                   <Text style={styles.petDetail}>
                     Temperament: {pet.temperament || "Not set"}
                   </Text>

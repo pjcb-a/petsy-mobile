@@ -2,6 +2,7 @@ import { datesInRange, isValidIsoDate } from "@/features/availability/dates";
 import { isValidTimeSlot } from "@/features/availability/timeSlots";
 import { useProfiles, type PetProfile } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
+import { isPetAgeRange } from "@/features/profiles/petAge";
 import { isPetGender, isPetType } from "@/features/profiles/petOptions";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
@@ -31,6 +32,7 @@ export type BookingPet = Pick<
   | "petType"
   | "gender"
   | "birthday"
+  | "ageRange"
   | "breed"
   | "temperament"
   | "details"
@@ -107,6 +109,9 @@ function isBookingPet(value: unknown): value is BookingPet {
     (pet.petType === undefined || isPetType(pet.petType)) &&
     (pet.gender === undefined || isPetGender(pet.gender)) &&
     typeof pet.birthday === "string" &&
+    (pet.ageRange === undefined ||
+      pet.ageRange === null ||
+      isPetAgeRange(pet.ageRange)) &&
     typeof pet.breed === "string" &&
     typeof pet.temperament === "string" &&
     typeof pet.details === "string" &&

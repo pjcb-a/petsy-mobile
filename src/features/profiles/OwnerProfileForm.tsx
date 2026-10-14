@@ -14,9 +14,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-import { BirthdayPicker } from "./BirthdayPicker";
 import { isValidEmail } from "./email";
-import { formatPetAge } from "./petAge";
+import { isPetAgeRange, PET_AGE_RANGES, petAgeRange } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
 import {
   breedOptionsFor,
@@ -35,6 +34,7 @@ const emptyPet = (): PetProfile => ({
   petType: undefined,
   gender: undefined,
   birthday: "",
+  ageRange: null,
   breed: "",
   temperament: "",
   details: "",
@@ -103,8 +103,8 @@ function validatePet(pet: PetProfile): Errors {
     next.name = "Enter a name between 2 and 80 characters.";
   if (!pet.gender) next.gender = "Choose boy or girl.";
   if (!pet.petType) next.petType = "Choose a pet type.";
-  if (!formatPetAge(pet.birthday))
-    next.birthday = "Enter a valid birthday on or before today.";
+  if (pet.ageRange && !isPetAgeRange(pet.ageRange))
+    next.ageRange = "Choose a valid age range.";
   if (breedOptionsFor(pet.petType).length > 0 && !pet.breed.trim())
     next.breed = "Choose a breed, Mixed breed, Other, or Unknown.";
   else if (pet.breed.length > 80)
@@ -161,7 +161,6 @@ export function OwnerProfileForm({
 
   const petIndex = step - 1;
   const pet = petIndex >= 0 ? (pets[petIndex] ?? emptyPet()) : null;
-  const calculatedAge = pet ? formatPetAge(pet.birthday) : null;
   const totalSteps = mode === "setup" ? petCount + 1 : 1;
   const visibleStep = mode === "setup" ? step + 1 : 1;
   const progress = (visibleStep / totalSteps) * 100;
@@ -277,6 +276,8 @@ export function OwnerProfileForm({
           petType: item.petType,
           gender: item.gender,
           birthday: item.birthday,
+          ageRange: petAgeRange(item),
+          previousAge: item.previousAge,
           breed: item.breed.trim(),
           temperament: item.temperament.trim(),
           details: item.details.trim(),
@@ -505,23 +506,35 @@ export function OwnerProfileForm({
             error={errors.petType}
           />
           <View style={styles.field}>
-            <Text style={styles.label}>Birthday</Text>
-            <BirthdayPicker
-              value={pet.birthday}
-              onChange={(value) => updatePet("birthday", value)}
+            <PetSelectField
+              label="Age range"
+              value={petAgeRange(pet) ?? ""}
+              options={PET_AGE_RANGES.map((range) => ({
+                label: range,
+                value: range,
+              }))}
+              onChange={(value) => {
+                if (isPetAgeRange(value)) updatePet("ageRange", value);
+              }}
+              placeholder="Choose age range (optional)"
+              error={errors.ageRange}
             />
-            {calculatedAge && (
-              <Text style={styles.agePreview}>Age: {calculatedAge}</Text>
+            <Text style={styles.agePreview}>
+              An approximate age helps your sitter understand your pet&apos;s care
+              needs.
+            </Text>
+            {petAgeRange(pet) && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => updatePet("ageRange", null)}
+                style={styles.clearAge}
+              >
+                <Text style={styles.clearAgeText}>Clear age range</Text>
+              </Pressable>
             )}
-            {!calculatedAge && pet.previousAge && (
+            {!petAgeRange(pet) && pet.previousAge && (
               <Text style={styles.agePreview}>
-                Previously entered age: {pet.previousAge}. Add the exact
-                birthday to continue.
-              </Text>
-            )}
-            {errors.birthday && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {errors.birthday}
+                Previously entered age: {pet.previousAge}
               </Text>
             )}
           </View>
@@ -722,6 +735,16 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
     lineHeight: 18,
+  },
+  clearAge: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  clearAgeText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 13,
   },
   input: {
     minHeight: layout.controlHeight,

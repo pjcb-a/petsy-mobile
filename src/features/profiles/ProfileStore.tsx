@@ -21,7 +21,11 @@ import {
   useState,
 } from "react";
 
-import { formatPetAge } from "./petAge";
+import {
+  ageRangeFromBirthday,
+  isPetAgeRange,
+  type PetAgeRange,
+} from "./petAge";
 import {
   breedOptionsFor,
   isPetGender,
@@ -45,6 +49,7 @@ export type PetProfile = {
   petType?: PetType;
   gender?: PetGender;
   birthday: string;
+  ageRange?: PetAgeRange | null;
   previousAge?: string;
   breed: string;
   temperament: string;
@@ -145,7 +150,12 @@ function isPetProfile(value: unknown): value is PetProfile {
     typeof pet.name === "string" &&
     (pet.petType === undefined || isPetType(pet.petType)) &&
     (pet.gender === undefined || isPetGender(pet.gender)) &&
-    (typeof pet.birthday === "string" || typeof pet.age === "string") &&
+    (pet.birthday === undefined || typeof pet.birthday === "string") &&
+    (pet.age === undefined || typeof pet.age === "string") &&
+    (pet.ageRange === undefined ||
+      pet.ageRange === null ||
+      isPetAgeRange(pet.ageRange)) &&
+    (pet.previousAge === undefined || typeof pet.previousAge === "string") &&
     typeof pet.breed === "string" &&
     typeof pet.temperament === "string" &&
     typeof pet.details === "string" &&
@@ -157,12 +167,11 @@ function isPetProfile(value: unknown): value is PetProfile {
 export function hasCompletePetProfile(
   pet: Pick<
     PetProfile,
-    "name" | "petType" | "gender" | "birthday" | "breed" | "temperament"
+    "name" | "petType" | "gender" | "breed" | "temperament"
   >,
 ): boolean {
   return (
     pet.name.trim().length >= 2 &&
-    formatPetAge(pet.birthday) !== null &&
     pet.temperament.trim().length > 0 &&
     (!pet.petType || !!pet.gender) &&
     ((!!pet.petType && breedOptionsFor(pet.petType).length === 0) ||
@@ -316,10 +325,19 @@ function parseProfiles(raw: string | null): Profiles {
                 petType: isPetType(pet.petType) ? pet.petType : undefined,
                 gender: isPetGender(pet.gender) ? pet.gender : undefined,
                 birthday: typeof pet.birthday === "string" ? pet.birthday : "",
+                ageRange: isPetAgeRange(pet.ageRange)
+                  ? pet.ageRange
+                  : pet.ageRange === null
+                    ? null
+                    : ageRangeFromBirthday(
+                        typeof pet.birthday === "string" ? pet.birthday : "",
+                      ),
                 previousAge:
-                  typeof pet.birthday === "string"
-                    ? undefined
-                    : (pet.age as string),
+                  typeof pet.previousAge === "string"
+                    ? pet.previousAge
+                    : typeof pet.age === "string"
+                      ? pet.age
+                      : undefined,
                 breed: pet.breed as string,
                 temperament: pet.temperament as string,
                 details: pet.details as string,
@@ -331,6 +349,7 @@ function parseProfiles(raw: string | null): Profiles {
                 petType: undefined,
                 gender: undefined,
                 birthday: "",
+                ageRange: null,
                 breed: "",
                 temperament: "",
                 details: index === 0 ? (owner.petDetails as string) : "",

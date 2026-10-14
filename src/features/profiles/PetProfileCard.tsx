@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { readableDate } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { formatPetAge } from "./petAge";
+import { petAgeRange } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
 import type { PetProfile } from "./ProfileStore";
 
@@ -19,7 +19,7 @@ export function PetProfileCard({
   onDelete: () => void;
 }) {
   const name = pet.name || `Pet ${index + 1}`;
-  const age = formatPetAge(pet.birthday);
+  const ageRange = petAgeRange(pet);
   return (
     <View style={styles.card}>
       <View style={styles.petHeader}>
@@ -37,14 +37,19 @@ export function PetProfileCard({
         <View style={styles.petHeading}>
           <Text style={styles.petName}>{name}</Text>
           <Text style={styles.subline}>
-            {[pet.petType, pet.breed, age].filter(Boolean).join(" · ") ||
+            {[pet.petType, pet.breed].filter(Boolean).join(" · ") ||
               "Pet profile"}
           </Text>
         </View>
       </View>
       <Text style={styles.detail}>
-        Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}
+        {ageRange ? `Age range: ${ageRange}` : "Age not specified"}
       </Text>
+      {pet.birthday ? (
+        <Text style={styles.detail}>
+          Date of birth: {readableDate(pet.birthday)}
+        </Text>
+      ) : null}
       <Text style={styles.detail}>
         Gender: {pet.gender || "Not set"} · Temperament:{" "}
         {pet.temperament || "Not set"}
