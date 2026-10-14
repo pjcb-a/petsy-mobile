@@ -7,7 +7,7 @@ export const seedBusinesses: BusinessProfile[] = [
     ownerAccountId: "seed-paw-and-whisker",
     name: "Paw & Whisker Grooming",
     description: "A calm grooming studio with wash, trim, and coat care for dogs and cats.",
-    address: "Diliman, Quezon City",
+    address: "Barangay Triangulo, Naga City, Camarines Sur",
     imageUris: ["https://images.unsplash.com/photo-1517849845537-4d257902454a?w=1000&q=80"],
     services: [
       {
@@ -29,7 +29,7 @@ export const seedBusinesses: BusinessProfile[] = [
     ownerAccountId: "seed-happy-tails",
     name: "Happy Tails Training Studio",
     description: "Small-group classes focused on everyday manners and confidence.",
-    address: "Poblacion, Makati",
+    address: "Barangay San Felipe, Naga City, Camarines Sur",
     imageUris: ["https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=1000&q=80"],
     services: [
       {

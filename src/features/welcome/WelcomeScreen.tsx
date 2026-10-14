@@ -30,7 +30,7 @@ export function WelcomeScreen() {
             onPress={() => router.replace("/choose-role")}
           />
           <Text style={styles.location}>
-            Made for pet families around Metro Manila
+            Made for pet families in Naga City and Camarines Sur
           </Text>
         </View>
       </ScrollView>

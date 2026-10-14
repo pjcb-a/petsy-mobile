@@ -125,15 +125,15 @@ export function OwnerProfileForm({
 }: {
   initial: OwnerProfile | null;
   save: (value: OwnerProfile) => Promise<void>;
-  mode?: "setup" | "owner" | "pet";
+  mode?: "setup" | "owner" | "pet" | "add-pet";
   selectedPetIndex?: number;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
-  const [petCount, setPetCount] = useState(initial?.petCount ?? 1);
-  const [pets, setPets] = useState<PetProfile[]>(initial?.pets ?? [emptyPet()]);
-  const [step, setStep] = useState(mode === "pet" ? selectedPetIndex + 1 : 0);
+  const [petCount, setPetCount] = useState(mode === "add-pet" ? (initial?.petCount ?? 0) + 1 : initial?.petCount ?? 1);
+  const [pets, setPets] = useState<PetProfile[]>(mode === "add-pet" ? [...(initial?.pets ?? []), emptyPet()] : initial?.pets ?? [emptyPet()]);
+  const [step, setStep] = useState(mode === "pet" ? selectedPetIndex + 1 : mode === "add-pet" ? (initial?.petCount ?? 0) + 1 : 0);
   const [errors, setErrors] = useState<Errors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -235,7 +235,7 @@ export function OwnerProfileForm({
           imageUri: item.imageUri,
         })),
       });
-      router.replace(mode === "setup" ? "/home" : "/settings");
+      router.replace(mode === "setup" ? "/home" : mode === "owner" ? "/settings" : "/pets");
     } catch {
       setSaveError("Your profile could not be saved. Please try again.");
     } finally {
@@ -265,7 +265,7 @@ export function OwnerProfileForm({
     const nextErrors = validatePet(pet);
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) return;
-    if (mode !== "pet" && step < petCount) {
+    if ((mode === "setup" || mode === "owner") && step < petCount) {
       setStep(step + 1);
       setErrors({});
       return;
@@ -278,7 +278,7 @@ export function OwnerProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() => {
-          if (mode === "pet") router.replace("/settings");
+          if (mode === "pet" || mode === "add-pet") router.replace("/pets");
           else if (step === 0) router.replace(mode === "owner" ? "/settings" : "/choose-role");
           else {
             setStep(mode === "owner" && step === initialPetCount + 1 ? 0 : step - 1);
@@ -290,19 +290,19 @@ export function OwnerProfileForm({
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>
-          {mode === "pet" || (mode === "owner" && step === 0) ? "Settings" : step === 0 ? "Choose role" : "Back"}
+          {mode === "pet" || mode === "add-pet" ? "Manage pets" : mode === "owner" && step === 0 ? "Settings" : step === 0 ? "Choose role" : "Back"}
         </Text>
       </Pressable>
-      <Text style={styles.eyebrow}>YOUR PETSY PROFILE</Text>
+      <Text style={styles.eyebrow}>{mode === "pet" || mode === "add-pet" ? "PET PROFILE" : "YOUR PETSY PROFILE"}</Text>
       <Text style={styles.title}>
         {step === 0
           ? mode === "owner" ? "Edit your profile" : "Welcome! Set up your profile"
-          : mode === "pet" ? `Edit ${pet?.name.trim() || `pet ${step}`}` : `Tell us about ${pet?.name.trim() || `pet ${step}`}`}
+          : mode === "pet" ? `Edit ${pet?.name.trim() || `pet ${step}`}` : mode === "add-pet" ? "Add a pet" : `Tell us about ${pet?.name.trim() || `pet ${step}`}`}
       </Text>
       <Text style={styles.subtitle}>
         {step === 0
           ? mode === "owner" ? "Update your details and number of pets." : "Start with your details. Then we'll make a profile for each pet."
-          : mode === "pet" ? "Update this pet's details and care needs." : `Pet ${step} of ${petCount}. Share the details a sitter needs to care for them.`}
+          : mode === "pet" ? "Update this pet's details and care needs." : mode === "add-pet" ? "Add the details a sitter needs to care for your pet." : `Pet ${step} of ${petCount}. Share the details a sitter needs to care for them.`}
       </Text>
       <View
         accessibilityLabel={`Step ${visibleStep} of ${totalSteps}`}
@@ -351,7 +351,7 @@ export function OwnerProfileForm({
               setAddress(value);
               clearError("address");
             }}
-            placeholder="Street or area, Metro Manila"
+            placeholder="Barangay, Naga City, Camarines Sur"
             error={errors.address}
           />
           <View style={styles.field}>
@@ -531,7 +531,7 @@ export function OwnerProfileForm({
           {saveError}
         </Text>
       )}
-      {(mode === "pet" || (mode === "owner" && step === 0) || step === petCount) && (
+      {(mode === "pet" || mode === "add-pet" || (mode === "owner" && step === 0) || step === petCount) && (
         <Text style={styles.localNote}>
           Your profile is saved on this device. It does not sync to another
           device yet.
@@ -541,6 +541,7 @@ export function OwnerProfileForm({
         label={
           saving
             ? "Saving…"
+            : mode === "add-pet" ? "Save pet"
             : mode === "pet" || (mode === "owner" && step === 0 && petCount <= initialPetCount)
               ? "Save changes"
             : step === 0

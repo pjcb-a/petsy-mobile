@@ -52,7 +52,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
           <View>
             <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
-            <Text style={styles.subtitle}>Explore sitters around Metro Manila.</Text>
+            <Text style={styles.subtitle}>Explore sitters in Naga City and Camarines Sur.</Text>
 
             <View style={styles.searchBar}>
               <Ionicons color={colors.textMuted} name="search-outline" size={20} />

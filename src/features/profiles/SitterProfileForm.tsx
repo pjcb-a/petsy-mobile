@@ -253,7 +253,7 @@ export function SitterProfileForm({
           label="Neighborhood or service area"
           value={address}
           onChange={setAddress}
-          placeholder="e.g. Poblacion, Makati"
+          placeholder="e.g. Barangay San Felipe, Naga City, Camarines Sur"
           error={errors.address}
         />
         <Field

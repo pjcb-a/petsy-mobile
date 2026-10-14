@@ -1,91 +1,23 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { readableDate } from "@/features/availability/dates";
-import type {
-  OwnerProfile,
-  PetProfile,
-} from "@/features/profiles/ProfileStore";
-import { formatPetAge } from "@/features/profiles/petAge";
-import { combinedPetNotes } from "@/features/profiles/petNotes";
+import type { OwnerProfile } from "@/features/profiles/ProfileStore";
+import { PetProfileCard } from "@/features/profiles/PetProfileCard";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <Text style={styles.detail}>
-      <Text style={styles.detailLabel}>{label}: </Text>
-      {value}
-    </Text>
-  );
+  return <Text style={styles.detail}><Text style={styles.detailLabel}>{label}: </Text>{value}</Text>;
 }
 
-function PetCard({ pet, index }: { pet: PetProfile; index: number }) {
-  const age = formatPetAge(pet.birthday);
-  return (
-    <Pressable
-      accessibilityLabel={`Edit ${pet.name || `pet ${index + 1}`} profile`}
-      accessibilityRole="button"
-      onPress={() =>
-        router.push({
-          pathname: "/setup-profile",
-          params: { section: "pet", pet: String(index) },
-        })
-      }
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.petHeader}>
-        {pet.imageUri ? (
-          <Image
-            accessibilityLabel={`${pet.name} photo`}
-            source={{ uri: pet.imageUri }}
-            style={styles.petImage}
-          />
-        ) : (
-          <View style={styles.petIcon}>
-            <Ionicons name="paw-outline" color={colors.primary} size={24} />
-          </View>
-        )}
-        <View style={styles.petHeading}>
-          <Text style={styles.cardTitle}>{pet.name || `Pet ${index + 1}`}</Text>
-          <Text style={styles.subline}>
-            {[pet.petType, pet.breed, age].filter(Boolean).join(" · ")}
-          </Text>
-        </View>
-        <Ionicons name="create-outline" color={colors.primary} size={20} />
-      </View>
-      <Detail
-        label="Birthday"
-        value={pet.birthday ? readableDate(pet.birthday) : "Not set"}
-      />
-      <Detail label="Pet type" value={pet.petType || "Not set"} />
-      <Detail label="Gender" value={pet.gender || "Not set"} />
-      <Detail label="Temperament" value={pet.temperament || "Not set"} />
-      <Text numberOfLines={3} style={styles.detail}>
-        <Text style={styles.detailLabel}>Additional details and care instructions: </Text>
-        {combinedPetNotes(pet) || "Not set"}
-      </Text>
-    </Pressable>
-  );
-}
-
-export function OwnerProfileSettings({
-  profile,
-}: {
-  profile: OwnerProfile | null;
-}) {
+export function OwnerProfileSettings({ profile }: { profile: OwnerProfile | null }) {
   return (
     <>
       <Text style={styles.sectionTitle}>Your profile</Text>
       <Pressable
         accessibilityLabel="Edit your profile"
         accessibilityRole="button"
-        onPress={() =>
-          router.push({
-            pathname: "/setup-profile",
-            params: { section: "owner" },
-          })
-        }
+        onPress={() => router.push({ pathname: "/setup-profile", params: { section: "owner" } })}
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
         <View style={styles.cardHeading}>
@@ -100,135 +32,39 @@ export function OwnerProfileSettings({
             <Detail label="Address or neighborhood" value={profile.address} />
             <Detail label="Number of pets" value={String(profile.petCount)} />
           </>
-        ) : (
-          <Text style={styles.detail}>Set up your owner profile.</Text>
-        )}
+        ) : <Text style={styles.detail}>Set up your owner profile.</Text>}
       </Pressable>
-
-      <View style={styles.petAddContainer}>
-        <Text style={styles.sectionTitle}>Pet profiles</Text>
-
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: "/setup-profile",
-              params: { section: "owner" },
-            })
-          }
-          style={styles.petAddContent}
-        >
-          <Text style={styles.petAddButtonName}>Add pet</Text>
-          <Ionicons
-            name="add"
-            color={colors.text}
-            size={20}
-            style={styles.petAddButton}
-          />
-        </Pressable>
-      </View>
+      <Text style={styles.sectionTitle}>Pet profiles</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/pets")}
+        style={({ pressed }) => [styles.card, styles.manageRow, pressed && styles.pressed]}
+      >
+        <Ionicons name="paw-outline" color={colors.primary} size={23} />
+        <View style={styles.manageCopy}>
+          <Text style={styles.cardTitle}>Manage pets</Text>
+          <Text style={styles.detail}>{profile?.pets.length ?? 0} registered {(profile?.pets.length ?? 0) === 1 ? "pet" : "pets"}</Text>
+        </View>
+        <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+      </Pressable>
       {profile?.pets.length ? (
-        profile.pets.map((pet, index) => (
-          <PetCard key={index} pet={pet} index={index} />
-        ))
-      ) : (
-        <Text style={styles.detail}>
-          Your pets will appear here after setup.
-        </Text>
-      )}
+        <View style={styles.petList}>
+          {profile.pets.map((pet, index) => <PetProfileCard key={index} pet={pet} index={index} />)}
+        </View>
+      ) : <Text style={styles.detail}>Your pets will appear here after setup.</Text>}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 18,
-    marginTop: spacing.xxxl,
-    marginBottom: spacing.sm,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
+  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18, marginTop: spacing.xxxl, marginBottom: spacing.sm },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
   pressed: { opacity: 0.75 },
-  cardHeading: {
-    minHeight: 36,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  petAddContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  petAddContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.primarySoft,
-    borderWidth: 6,
-    borderStyle: "solid",
-    borderColor: colors.primarySoft,
-    borderRadius: radius.button,
-    color: colors.primary,
-    gap: spacing.xs,
-  },
-  petAddButton: {
-    color: colors.primary,
-  },
-  petAddButtonName: {
-    color: colors.primary,
-    fontFamily: fontFamily.bold,
-  },
-  cardTitle: {
-    flex: 1,
-    color: colors.text,
-    fontFamily: fontFamily.bold,
-    fontSize: 15,
-  },
-  detail: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  detailLabel: {
-    color: colors.text,
-    fontFamily: fontFamily.bold,
-  },
-  petHeader: {
-    minHeight: 60,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  petHeading: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  subline: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-  },
-  petImage: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.input,
-    backgroundColor: colors.surfaceMuted,
-  },
-  petIcon: {
-    width: 56,
-    height: 56,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.input,
-    backgroundColor: colors.primarySoft,
-  },
+  cardHeading: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  cardTitle: { flex: 1, color: colors.text, fontFamily: fontFamily.bold, fontSize: 15 },
+  detail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
+  detailLabel: { color: colors.text, fontFamily: fontFamily.bold },
+  manageRow: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  manageCopy: { flex: 1, gap: spacing.xs },
+  petList: { gap: spacing.md },
 });

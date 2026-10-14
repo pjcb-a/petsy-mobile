@@ -112,7 +112,7 @@ export function BusinessProfileForm({ initial, save }: {
         <Text style={styles.sectionTitle}>Business details</Text>
         <Field label="Business name" value={name} onChange={(value) => { setName(value); setErrors((current) => ({ ...current, name: undefined })); }} error={errors.name} placeholder="Your business name" />
         <Field label="Short description" value={description} onChange={(value) => { setDescription(value); setErrors((current) => ({ ...current, description: undefined })); }} error={errors.description} placeholder="What makes your services helpful?" multiline />
-        <Field label="Location or address" value={address} onChange={(value) => { setAddress(value); setErrors((current) => ({ ...current, address: undefined })); }} error={errors.address} placeholder="Neighborhood, city, or street address" />
+        <Field label="Location or address" value={address} onChange={(value) => { setAddress(value); setErrors((current) => ({ ...current, address: undefined })); }} error={errors.address} placeholder="Barangay, Naga City, Camarines Sur" />
         <View style={styles.field}>
           <Text style={styles.label}>Business pictures (optional)</Text>
           <BusinessImages imageUris={imageUris} label="Business" adding={picking === "business"} onAdd={() => { void addPicture(); }} onRemove={(index) => setImageUris((current) => current.filter((_, itemIndex) => itemIndex !== index))} />

@@ -39,7 +39,8 @@ export function ProfileSetupScreen() {
   const petIndex = Number(petParam);
   const canEdit = hasCompleteOwnerProfile(owner);
   const mode = canEdit && section === "owner" ? "owner" :
-    canEdit && section === "pet" && Number.isInteger(petIndex) && petIndex >= 0 && petIndex < owner!.petCount ? "pet" : "setup";
+    owner && section === "pet" && Number.isInteger(petIndex) && petIndex >= 0 && petIndex < owner.petCount ? "pet" :
+      canEdit && section === "add-pet" && owner!.petCount < 20 ? "add-pet" : "setup";
   return role === "owner" ? (
     <OwnerProfileForm key={`owner-${mode}-${petIndex}`} initial={owner} save={saveOwner} mode={mode} selectedPetIndex={petIndex} />
   ) : role === "sitter" ? (
