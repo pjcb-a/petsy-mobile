@@ -9,45 +9,133 @@ import { formatPetAge } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
 import type { PetProfile } from "./ProfileStore";
 
-export function PetProfileCard({ pet, index }: { pet: PetProfile; index: number }) {
+export function PetProfileCard({
+  pet,
+  index,
+  onDelete,
+}: {
+  pet: PetProfile;
+  index: number;
+  onDelete: () => void;
+}) {
   const name = pet.name || `Pet ${index + 1}`;
   const age = formatPetAge(pet.birthday);
   return (
     <View style={styles.card}>
       <View style={styles.petHeader}>
-        {pet.imageUri ? <Image accessibilityLabel={`${name} photo`} source={{ uri: pet.imageUri }} style={styles.petImage} />
-          : <View style={styles.petIcon}><Ionicons name="paw-outline" color={colors.primary} size={24} /></View>}
+        {pet.imageUri ? (
+          <Image
+            accessibilityLabel={`${name} photo`}
+            source={{ uri: pet.imageUri }}
+            style={styles.petImage}
+          />
+        ) : (
+          <View style={styles.petIcon}>
+            <Ionicons name="paw-outline" color={colors.primary} size={24} />
+          </View>
+        )}
         <View style={styles.petHeading}>
           <Text style={styles.petName}>{name}</Text>
-          <Text style={styles.subline}>{[pet.petType, pet.breed, age].filter(Boolean).join(" · ") || "Pet profile"}</Text>
+          <Text style={styles.subline}>
+            {[pet.petType, pet.breed, age].filter(Boolean).join(" · ") ||
+              "Pet profile"}
+          </Text>
         </View>
       </View>
-      <Text style={styles.detail}>Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}</Text>
-      <Text style={styles.detail}>Gender: {pet.gender || "Not set"} · Temperament: {pet.temperament || "Not set"}</Text>
-      {combinedPetNotes(pet) ? <Text numberOfLines={3} style={styles.detail}>{combinedPetNotes(pet)}</Text> : null}
-      <Pressable
-        accessibilityLabel={`Edit ${name}`}
-        accessibilityRole="button"
-        onPress={() => router.push({ pathname: "/setup-profile", params: { section: "pet", pet: String(index) } })}
-        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
-      >
-        <Ionicons name="create-outline" color={colors.primary} size={18} />
-        <Text style={styles.editText}>Edit pet</Text>
-      </Pressable>
+      <Text style={styles.detail}>
+        Birthday: {pet.birthday ? readableDate(pet.birthday) : "Not set"}
+      </Text>
+      <Text style={styles.detail}>
+        Gender: {pet.gender || "Not set"} · Temperament:{" "}
+        {pet.temperament || "Not set"}
+      </Text>
+      {combinedPetNotes(pet) ? (
+        <Text numberOfLines={3} style={styles.detail}>
+          {combinedPetNotes(pet)}
+        </Text>
+      ) : null}
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityLabel={`Edit ${name}`}
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({
+              pathname: "/setup-profile",
+              params: { section: "pet", pet: String(index) },
+            })
+          }
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="create-outline" color={colors.primary} size={18} />
+          <Text style={styles.editText}>Edit pet</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel={`Delete ${name}`}
+          accessibilityRole="button"
+          onPress={onDelete}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="trash-outline" color={colors.error} size={18} />
+          <Text style={styles.deleteText}>Delete pet</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
+  card: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
   petHeader: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   petHeading: { flex: 1, gap: spacing.xs },
-  petName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
-  subline: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
-  petImage: { width: 56, height: 56, borderRadius: radius.input, backgroundColor: colors.surfaceMuted },
-  petIcon: { width: 56, height: 56, borderRadius: radius.input, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
-  detail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
-  editButton: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  editText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  petName: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 17,
+  },
+  subline: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+  },
+  petImage: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.input,
+    backgroundColor: colors.surfaceMuted,
+  },
+  petIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.input,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primarySoft,
+  },
+  detail: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.lg },
+  actionButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  editText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
+    fontSize: 14,
+  },
+  deleteText: { color: colors.error, fontFamily: fontFamily.bold, fontSize: 14 },
   pressed: { opacity: 0.75 },
 });

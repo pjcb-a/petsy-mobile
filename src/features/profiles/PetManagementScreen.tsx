@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
@@ -8,14 +9,48 @@ import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { PetProfileCard } from "./PetProfileCard";
-import { useProfiles } from "./ProfileStore";
+import { useProfiles, type PetProfile } from "./ProfileStore";
 
 export function PetManagementScreen() {
   const { role, isReady: roleReady } = useRole();
-  const { owner, isReady, error, retryLoad } = useProfiles();
+  const { owner, isReady, error, retryLoad, saveOwner } = useProfiles();
+  const [pendingDelete, setPendingDelete] = useState<{ pet: PetProfile; index: number } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deletingRef = useRef(false);
+
+  function closeDelete() {
+    if (deletingRef.current) return;
+    setPendingDelete(null);
+    setDeleteError(null);
+    if (error) void retryLoad();
+  }
+
+  async function confirmDelete() {
+    if (deletingRef.current || !pendingDelete || !owner) return;
+    if (owner.pets[pendingDelete.index] !== pendingDelete.pet) {
+      setPendingDelete(null);
+      setDeleteError("This pet profile changed. Please try again.");
+      return;
+    }
+    deletingRef.current = true;
+    setDeleting(true);
+    setDeleteError(null);
+    const pets = owner.pets.filter((_, index) => index !== pendingDelete.index);
+    try {
+      await saveOwner({ ...owner, petCount: pets.length, pets });
+      setPendingDelete(null);
+    } catch {
+      setDeleteError("This pet could not be deleted. Please try again.");
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
+  }
+
   if (!roleReady || (!isReady && !error)) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;
   if (role !== "owner") return <Redirect href="/choose-role" />;
-  if (error) return <View style={styles.loading}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { void retryLoad(); }}><Text style={styles.editText}>Try again</Text></Pressable></View>;
+  if (!isReady && error) return <View style={styles.loading}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { void retryLoad(); }}><Text style={styles.editText}>Try again</Text></Pressable></View>;
 
   const pets = owner?.pets ?? [];
   const atLimit = pets.length >= 20;
@@ -32,7 +67,8 @@ export function PetManagementScreen() {
         <Text style={styles.eyebrow}>PET PROFILES</Text>
         <Text style={styles.title}>Manage pets</Text>
         <Text style={styles.subtitle}>Review and update the pets registered to your profile.</Text>
-        {pets.length ? <View style={styles.list}>{pets.map((pet, index) => <PetProfileCard key={index} pet={pet} index={index} />)}</View> : (
+        {deleteError && !pendingDelete ? <Text accessibilityRole="alert" style={styles.error}>{deleteError}</Text> : null}
+        {pets.length ? <View style={styles.list}>{pets.map((pet, index) => <PetProfileCard key={index} pet={pet} index={index} onDelete={() => { setDeleteError(null); setPendingDelete({ pet, index }); }} />)}</View> : (
           <View style={styles.emptyCard}>
             <Ionicons name="paw-outline" color={colors.primary} size={30} />
             <Text style={styles.emptyTitle}>No pets added yet</Text>
@@ -46,6 +82,19 @@ export function PetManagementScreen() {
         {atLimit ? <Text style={styles.detail}>You can register up to 20 pets.</Text> : null}
       </ScrollView>
       <AppTabBar active="settings" mode="owner" />
+      <Modal animationType="fade" onRequestClose={closeDelete} transparent visible={pendingDelete !== null}>
+        <View style={styles.overlay}>
+          <View accessibilityViewIsModal style={styles.dialog}>
+            <Text style={styles.dialogTitle}>Delete {pendingDelete?.pet.name || "this pet"}?</Text>
+            <Text style={styles.dialogText}>This removes the pet from your profile. Existing booking requests and history keep the details saved when they were made.</Text>
+            {deleteError ? <Text accessibilityRole="alert" style={styles.error}>{deleteError}</Text> : null}
+            <View style={styles.dialogActions}>
+              <Pressable accessibilityRole="button" disabled={deleting} onPress={closeDelete} style={[styles.dialogButton, styles.keepButton]}><Text style={styles.keepText}>Keep pet</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={deleting} onPress={() => { void confirmDelete(); }} style={[styles.dialogButton, styles.deleteButton]}><Text style={styles.deleteText}>{deleting ? "Deleting…" : "Delete pet"}</Text></Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -69,4 +118,14 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.75 },
   error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  overlay: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(34, 35, 32, 0.48)", padding: spacing.xl },
+  dialog: { width: "100%", maxWidth: 420, gap: spacing.lg, padding: spacing.xl, borderRadius: radius.modal, backgroundColor: colors.surface },
+  dialogTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
+  dialogText: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  dialogActions: { flexDirection: "row", gap: spacing.sm },
+  dialogButton: { flex: 1, minHeight: layout.controlHeight, alignItems: "center", justifyContent: "center", borderRadius: radius.button, paddingHorizontal: spacing.sm },
+  keepButton: { borderWidth: 1, borderColor: colors.borderStrong },
+  deleteButton: { backgroundColor: colors.error },
+  keepText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  deleteText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 14 },
 });

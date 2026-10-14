@@ -18,7 +18,14 @@ import { BirthdayPicker } from "./BirthdayPicker";
 import { isValidEmail } from "./email";
 import { formatPetAge } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
-import { breedOptionsFor, isPetGender, isPetType, PET_TYPES, temperamentOptionsFor, type PetType } from "./petOptions";
+import {
+  breedOptionsFor,
+  isPetGender,
+  isPetType,
+  PET_TYPES,
+  temperamentOptionsFor,
+  type PetType,
+} from "./petOptions";
 import { PetSelectField } from "./PetSelectField";
 import { pickProfileImage } from "./pickProfileImage";
 import type { OwnerProfile, PetProfile } from "./ProfileStore";
@@ -79,11 +86,7 @@ function Field({
   );
 }
 
-function validateOwner(
-  name: string,
-  email: string,
-  address: string,
-): Errors {
+function validateOwner(name: string, email: string, address: string): Errors {
   const next: Errors = {};
   if (name.trim().length < 2 || name.trim().length > 80)
     next.name = "Enter a name between 2 and 80 characters.";
@@ -106,7 +109,10 @@ function validatePet(pet: PetProfile): Errors {
     next.breed = "Choose a breed, Mixed breed, Other, or Unknown.";
   else if (pet.breed.length > 80)
     next.breed = "Keep the breed under 80 characters.";
-  if (!pet.temperament || !temperamentOptionsFor(pet.petType).includes(pet.temperament))
+  if (
+    !pet.temperament ||
+    !temperamentOptionsFor(pet.petType).includes(pet.temperament)
+  )
     next.temperament = "Choose a temperament or Not sure.";
   if (combinedPetNotes(pet).length > 2000)
     next.details = "Keep additional details under 2,000 characters.";
@@ -131,9 +137,23 @@ export function OwnerProfileForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
-  const [petCount, setPetCount] = useState(mode === "add-pet" ? (initial?.petCount ?? 0) + 1 : initial?.petCount ?? 1);
-  const [pets, setPets] = useState<PetProfile[]>(mode === "add-pet" ? [...(initial?.pets ?? []), emptyPet()] : initial?.pets ?? [emptyPet()]);
-  const [step, setStep] = useState(mode === "pet" ? selectedPetIndex + 1 : mode === "add-pet" ? (initial?.petCount ?? 0) + 1 : 0);
+  const [petCount, setPetCount] = useState(
+    mode === "add-pet"
+      ? (initial?.petCount ?? 0) + 1
+      : (initial?.petCount ?? 1),
+  );
+  const [pets, setPets] = useState<PetProfile[]>(
+    mode === "add-pet"
+      ? [...(initial?.pets ?? []), emptyPet()]
+      : (initial?.pets ?? [emptyPet()]),
+  );
+  const [step, setStep] = useState(
+    mode === "pet"
+      ? selectedPetIndex + 1
+      : mode === "add-pet"
+        ? (initial?.petCount ?? 0) + 1
+        : 0,
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -142,9 +162,8 @@ export function OwnerProfileForm({
   const petIndex = step - 1;
   const pet = petIndex >= 0 ? (pets[petIndex] ?? emptyPet()) : null;
   const calculatedAge = pet ? formatPetAge(pet.birthday) : null;
-  const initialPetCount = initial?.petCount ?? 0;
-  const totalSteps = mode === "setup" ? petCount + 1 : mode === "owner" ? Math.max(1, petCount - initialPetCount + 1) : 1;
-  const visibleStep = mode === "setup" ? step + 1 : mode === "owner" ? (step === 0 ? 1 : step - initialPetCount + 1) : 1;
+  const totalSteps = mode === "setup" ? petCount + 1 : 1;
+  const visibleStep = mode === "setup" ? step + 1 : 1;
   const progress = (visibleStep / totalSteps) * 100;
 
   function clearError(field: string) {
@@ -152,7 +171,10 @@ export function OwnerProfileForm({
     setSaveError(null);
   }
 
-  function updatePet<K extends keyof PetProfile>(field: K, value: PetProfile[K]) {
+  function updatePet<K extends keyof PetProfile>(
+    field: K,
+    value: PetProfile[K],
+  ) {
     setPets((current) => {
       const next = [...current];
       next[petIndex] = { ...(next[petIndex] ?? emptyPet()), [field]: value };
@@ -164,7 +186,11 @@ export function OwnerProfileForm({
   function updatePetNotes(value: string) {
     setPets((current) => {
       const next = [...current];
-      next[petIndex] = { ...(next[petIndex] ?? emptyPet()), details: value, careNeeds: "" };
+      next[petIndex] = {
+        ...(next[petIndex] ?? emptyPet()),
+        details: value,
+        careNeeds: "",
+      };
       return next;
     });
     clearError("details");
@@ -177,23 +203,46 @@ export function OwnerProfileForm({
       if (previous.petType === nextType) return current;
       const allowedBreeds = breedOptionsFor(nextType);
       const allowedTemperaments = temperamentOptionsFor(nextType);
-      const breed = allowedBreeds.includes(previous.breed) ? previous.breed : "";
-      const temperament = allowedTemperaments.includes(previous.temperament) ? previous.temperament : "";
+      const breed = allowedBreeds.includes(previous.breed)
+        ? previous.breed
+        : "";
+      const temperament = allowedTemperaments.includes(previous.temperament)
+        ? previous.temperament
+        : "";
       // Older profiles have no pet type. Keep any displaced free-text values in notes.
-      const archived = !previous.petType ? [
-        previous.breed && !breed ? `Previously saved breed: ${previous.breed}` : "",
-        previous.temperament && !temperament ? `Previously saved temperament: ${previous.temperament}` : "",
-      ].filter(Boolean) : [];
+      const archived = !previous.petType
+        ? [
+            previous.breed && !breed
+              ? `Previously saved breed: ${previous.breed}`
+              : "",
+            previous.temperament && !temperament
+              ? `Previously saved temperament: ${previous.temperament}`
+              : "",
+          ].filter(Boolean)
+        : [];
       next[petIndex] = {
         ...previous,
         petType: nextType,
         breed,
         temperament,
-        ...(archived.length ? { details: [combinedPetNotes(previous), ...archived].filter(Boolean).join("\n\n"), careNeeds: "" } : {}),
+        ...(archived.length
+          ? {
+              details: [combinedPetNotes(previous), ...archived]
+                .filter(Boolean)
+                .join("\n\n"),
+              careNeeds: "",
+            }
+          : {}),
       };
       return next;
     });
-    setErrors((current) => ({ ...current, petType: undefined, breed: undefined, temperament: undefined, details: undefined }));
+    setErrors((current) => ({
+      ...current,
+      petType: undefined,
+      breed: undefined,
+      temperament: undefined,
+      details: undefined,
+    }));
     setSaveError(null);
   }
 
@@ -235,7 +284,9 @@ export function OwnerProfileForm({
           imageUri: item.imageUri,
         })),
       });
-      router.replace(mode === "setup" ? "/home" : mode === "owner" ? "/settings" : "/pets");
+      router.replace(
+        mode === "setup" ? "/home" : mode === "owner" ? "/settings" : "/pets",
+      );
     } catch {
       setSaveError("Your profile could not be saved. Please try again.");
     } finally {
@@ -248,7 +299,7 @@ export function OwnerProfileForm({
       const nextErrors = validateOwner(name, email, address);
       setErrors(nextErrors);
       if (hasErrors(nextErrors)) return;
-      if (mode === "owner" && initial && petCount <= initial.petCount) {
+      if (mode === "owner") {
         await finish(pets);
         return;
       }
@@ -258,14 +309,14 @@ export function OwnerProfileForm({
           (_, index) => current[index] ?? emptyPet(),
         ),
       );
-      setStep(mode === "owner" ? initialPetCount + 1 : 1);
+      setStep(1);
       return;
     }
     if (!pet) return;
     const nextErrors = validatePet(pet);
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) return;
-    if ((mode === "setup" || mode === "owner") && step < petCount) {
+    if (mode === "setup" && step < petCount) {
       setStep(step + 1);
       setErrors({});
       return;
@@ -279,9 +330,10 @@ export function OwnerProfileForm({
         accessibilityRole="button"
         onPress={() => {
           if (mode === "pet" || mode === "add-pet") router.replace("/pets");
-          else if (step === 0) router.replace(mode === "owner" ? "/settings" : "/choose-role");
+          else if (step === 0)
+            router.replace(mode === "owner" ? "/settings" : "/choose-role");
           else {
-            setStep(mode === "owner" && step === initialPetCount + 1 ? 0 : step - 1);
+            setStep(step - 1);
             setErrors({});
             setSaveError(null);
           }
@@ -290,19 +342,41 @@ export function OwnerProfileForm({
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>
-          {mode === "pet" || mode === "add-pet" ? "Manage pets" : mode === "owner" && step === 0 ? "Settings" : step === 0 ? "Choose role" : "Back"}
+          {mode === "pet" || mode === "add-pet"
+            ? "Manage pets"
+            : mode === "owner" && step === 0
+              ? "Settings"
+              : step === 0
+                ? "Choose role"
+                : "Back"}
         </Text>
       </Pressable>
-      <Text style={styles.eyebrow}>{mode === "pet" || mode === "add-pet" ? "PET PROFILE" : "YOUR PETSY PROFILE"}</Text>
+      <Text style={styles.eyebrow}>
+        {mode === "pet" || mode === "add-pet"
+          ? "PET PROFILE"
+          : "YOUR PETSY PROFILE"}
+      </Text>
       <Text style={styles.title}>
         {step === 0
-          ? mode === "owner" ? "Edit your profile" : "Welcome! Set up your profile"
-          : mode === "pet" ? `Edit ${pet?.name.trim() || `pet ${step}`}` : mode === "add-pet" ? "Add a pet" : `Tell us about ${pet?.name.trim() || `pet ${step}`}`}
+          ? mode === "owner"
+            ? "Edit your profile"
+            : "Welcome! Set up your profile"
+          : mode === "pet"
+            ? `Edit ${pet?.name.trim() || `pet ${step}`}`
+            : mode === "add-pet"
+              ? "Add a pet"
+              : `Tell us about ${pet?.name.trim() || `pet ${step}`}`}
       </Text>
       <Text style={styles.subtitle}>
         {step === 0
-          ? mode === "owner" ? "Update your details and number of pets." : "Start with your details. Then we'll make a profile for each pet."
-          : mode === "pet" ? "Update this pet's details and care needs." : mode === "add-pet" ? "Add the details a sitter needs to care for your pet." : `Pet ${step} of ${petCount}. Share the details a sitter needs to care for them.`}
+          ? mode === "owner"
+            ? "Update your name, email, and address."
+            : "Start with your details. Then we'll make a profile for each pet."
+          : mode === "pet"
+            ? "Update this pet's details and care needs."
+            : mode === "add-pet"
+              ? "Add the details a sitter needs to care for your pet."
+              : `Pet ${step} of ${petCount}. Share the details a sitter needs to care for them.`}
       </Text>
       <View
         accessibilityLabel={`Step ${visibleStep} of ${totalSteps}`}
@@ -354,7 +428,7 @@ export function OwnerProfileForm({
             placeholder="Barangay, Naga City, Camarines Sur"
             error={errors.address}
           />
-          <View style={styles.field}>
+          {mode === "setup" && <View style={styles.field}>
             <Text style={styles.label}>Number of pets</Text>
             <View style={styles.counter}>
               <Pressable
@@ -392,12 +466,7 @@ export function OwnerProfileForm({
                 />
               </Pressable>
             </View>
-            {mode === "owner" && petCount < initialPetCount && (
-              <Text style={styles.removalNote}>
-                Saving will remove the last {initialPetCount - petCount} {initialPetCount - petCount === 1 ? "pet profile" : "pet profiles"}.
-              </Text>
-            )}
-          </View>
+          </View>}
         </View>
       ) : pet ? (
         <View style={styles.card}>
@@ -415,7 +484,9 @@ export function OwnerProfileForm({
               { label: "Boy", value: "Boy", icon: "male" },
               { label: "Girl", value: "Girl", icon: "female" },
             ]}
-            onChange={(value) => { if (isPetGender(value)) updatePet("gender", value); }}
+            onChange={(value) => {
+              if (isPetGender(value)) updatePet("gender", value);
+            }}
             placeholder="Choose boy or girl"
             error={errors.gender}
           />
@@ -423,13 +494,18 @@ export function OwnerProfileForm({
             label="Pet type"
             value={pet.petType ?? ""}
             options={PET_TYPES.map((type) => ({ label: type, value: type }))}
-            onChange={(value) => { if (isPetType(value)) changePetType(value); }}
+            onChange={(value) => {
+              if (isPetType(value)) changePetType(value);
+            }}
             placeholder="Choose pet type"
             error={errors.petType}
           />
           <View style={styles.field}>
             <Text style={styles.label}>Birthday</Text>
-            <BirthdayPicker value={pet.birthday} onChange={(value) => updatePet("birthday", value)} />
+            <BirthdayPicker
+              value={pet.birthday}
+              onChange={(value) => updatePet("birthday", value)}
+            />
             {calculatedAge && (
               <Text style={styles.agePreview}>Age: {calculatedAge}</Text>
             )}
@@ -450,8 +526,12 @@ export function OwnerProfileForm({
               label="Breed"
               value={pet.breed}
               options={[
-                ...breedOptionsFor(pet.petType).map((breed) => ({ label: breed, value: breed })),
-                ...(pet.breed && !breedOptionsFor(pet.petType).includes(pet.breed)
+                ...breedOptionsFor(pet.petType).map((breed) => ({
+                  label: breed,
+                  value: breed,
+                })),
+                ...(pet.breed &&
+                !breedOptionsFor(pet.petType).includes(pet.breed)
                   ? [{ label: `${pet.breed} (saved)`, value: pet.breed }]
                   : []),
               ]}
@@ -461,14 +541,22 @@ export function OwnerProfileForm({
               error={errors.breed}
             />
           ) : pet.petType ? (
-            <Text style={styles.agePreview}>Breed choices are not available for this pet type. Add any breed or species details below if needed.</Text>
+            <Text style={styles.agePreview}>
+              Breed choices are not available for this pet type. Add any breed
+              or species details below if needed.
+            </Text>
           ) : null}
           <PetSelectField
             label="Temperament"
             value={pet.temperament}
-            options={temperamentOptionsFor(pet.petType).map((item) => ({ label: item, value: item }))}
+            options={temperamentOptionsFor(pet.petType).map((item) => ({
+              label: item,
+              value: item,
+            }))}
             onChange={(value) => updatePet("temperament", value)}
-            placeholder={pet.petType ? "Choose temperament" : "Choose pet type first"}
+            placeholder={
+              pet.petType ? "Choose temperament" : "Choose pet type first"
+            }
             disabled={!pet.petType}
             error={errors.temperament}
           />
@@ -531,7 +619,10 @@ export function OwnerProfileForm({
           {saveError}
         </Text>
       )}
-      {(mode === "pet" || mode === "add-pet" || (mode === "owner" && step === 0) || step === petCount) && (
+      {(mode === "pet" ||
+        mode === "add-pet" ||
+        (mode === "owner" && step === 0) ||
+        step === petCount) && (
         <Text style={styles.localNote}>
           Your profile is saved on this device. It does not sync to another
           device yet.
@@ -541,14 +632,15 @@ export function OwnerProfileForm({
         label={
           saving
             ? "Saving…"
-            : mode === "add-pet" ? "Save pet"
-            : mode === "pet" || (mode === "owner" && step === 0 && petCount <= initialPetCount)
-              ? "Save changes"
-            : step === 0
-              ? "Continue"
-              : step < petCount
-                ? "Next pet"
-                : mode === "owner" ? "Save changes" : "Save and continue"
+            : mode === "add-pet"
+              ? "Save pet"
+              : mode === "pet" || mode === "owner"
+                ? "Save changes"
+                : step === 0
+                  ? "Continue"
+                  : step < petCount
+                    ? "Next pet"
+                    : "Save and continue"
         }
         disabled={saving || pickingImage}
         onPress={() => {
@@ -627,7 +719,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-  removalNote: { color: colors.warning, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   input: {
     minHeight: layout.controlHeight,
     borderWidth: 1,

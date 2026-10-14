@@ -123,7 +123,7 @@ export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
   return !!profile &&
     profile.name.trim().length >= 2 &&
     profile.address.trim().length >= 5 &&
-    profile.petCount >= 1 &&
+    profile.petCount >= 0 &&
     profile.petCount <= 20 &&
     profile.pets.length === profile.petCount &&
     profile.pets.every(hasCompletePetProfile);
@@ -226,7 +226,7 @@ function parseProfiles(raw: string | null): Profiles {
       typeof owner.name !== "string" ||
       typeof owner.address !== "string" ||
       !Number.isInteger(owner.petCount) ||
-      Number(owner.petCount) < 1 ||
+      Number(owner.petCount) < 0 ||
       Number(owner.petCount) > 20 ||
       (Array.isArray(owner.pets)
         ? owner.pets.length !== owner.petCount || !owner.pets.every(isPetProfile)
