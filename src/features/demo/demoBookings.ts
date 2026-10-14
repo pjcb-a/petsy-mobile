@@ -151,6 +151,7 @@ export function demoRatedSitterBookings(): Booking[] {
         },
         sitterId: sitter.id,
         sitterName: sitter.name,
+        ownerAccountId: reviewer.id,
         ownerName: reviewer.name,
         ownerAddress: "Naga City, Camarines Sur",
         ownerContact: reviewer.email,

@@ -126,8 +126,8 @@ export function HomeScreen() {
           </View>
         </View>
 
-        <Text style={styles.welcome}>Welcome to Petsy.</Text>
-        <Text style={styles.subtitle}>What does your pet need today?</Text>
+        <Text style={styles.welcome}>What does your pet need today?</Text>
+        <Text style={styles.subtitle}>Welcome to Petsy.</Text>
 
         <Pressable
           accessibilityRole="button"
@@ -190,9 +190,7 @@ export function HomeScreen() {
           <Text style={styles.opportunityTitle}>
             Interested in pet sitting or own a pet business?
           </Text>
-          <Text style={styles.opportunityDetail}>
-            Offer your services to pet owners in Naga City and Camarines Sur.
-          </Text>
+
           {roleError ? (
             <Text accessibilityRole="alert" style={styles.opportunityError}>
               {roleError}
@@ -484,12 +482,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.extrabold,
     fontSize: 20,
     lineHeight: 26,
-  },
-  opportunityDetail: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 21,
   },
   opportunityError: {
     color: colors.error,

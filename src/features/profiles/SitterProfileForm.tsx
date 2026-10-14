@@ -704,10 +704,6 @@ function ReadySitterProfileForm({
           {saveError}
         </Text>
       )}
-      <Text style={styles.help}>
-        Changes to this listing are saved on this device. Existing booking
-        requests keep their original details.
-      </Text>
       <PrimaryButton
         label={
           saving ? "Saving…" : editing ? "Save listing" : "Save and continue"

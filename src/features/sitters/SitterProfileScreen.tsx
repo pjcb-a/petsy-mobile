@@ -155,9 +155,6 @@ export function SitterProfileScreen({
       </View>
 
       <View style={styles.cta}>
-        <Text style={styles.ctaNote}>
-          Share your pet&apos;s routine and dates in a booking request.
-        </Text>
         <PrimaryButton
           label={`Request ${sitter.name.split(" ")[0]}`}
           onPress={() =>
