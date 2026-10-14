@@ -111,13 +111,17 @@ export function SitterProfileScreen({
         <Text style={styles.sectionTitle}>
           A little about {sitter.name.split(" ")[0]}
         </Text>
-        <Text style={styles.body}>{sitter.experience}</Text>
+        <View style={styles.copyCard}>
+          <Text style={styles.body}>{sitter.experience}</Text>
+        </View>
       </View>
 
       {sitter.careApproach ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Their care approach</Text>
-          <Text style={styles.body}>{sitter.careApproach}</Text>
+          <View style={styles.copyCard}>
+            <Text style={styles.body}>{sitter.careApproach}</Text>
+          </View>
         </View>
       ) : null}
 
@@ -148,10 +152,12 @@ export function SitterProfileScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Before you book</Text>
-        <Text style={styles.body}>
-          Identity verification and in-app chat are not available yet. You can
-          request an introduction in the booking form.
-        </Text>
+        <View style={styles.copyCard}>
+          <Text style={styles.body}>
+            Identity verification and in-app chat are not available yet. You can
+            request an introduction in the booking form.
+          </Text>
+        </View>
       </View>
 
       <View style={styles.cta}>
@@ -240,10 +246,13 @@ const styles = StyleSheet.create({
   factLabel: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,
-    fontSize: 10,
+    fontSize: 11,
     textAlign: "center",
   },
-  section: { marginTop: spacing.xxxl, gap: spacing.md },
+  section: {
+    marginTop: spacing.xxxl,
+    gap: spacing.md,
+  },
   sectionTitle: {
     color: colors.text,
     fontFamily: fontFamily.extrabold,
@@ -255,6 +264,13 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 15,
     lineHeight: 23,
+  },
+  copyCard: {
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.lg,
   },
   serviceList: { gap: spacing.sm },
   serviceCard: {
@@ -290,10 +306,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   cta: { gap: spacing.md, marginTop: spacing.xxxl, paddingBottom: spacing.lg },
-  ctaNote: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    textAlign: "center",
-  },
 });

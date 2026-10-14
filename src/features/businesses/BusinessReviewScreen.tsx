@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
   section: { gap: spacing.md, marginTop: spacing.xl, padding: spacing.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
-  stars: { flexDirection: "row", gap: spacing.sm },
+  stars: { flexDirection: "row", gap: spacing.xs },
   starButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   input: { minHeight: 100, padding: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, color: colors.text, fontFamily: fontFamily.regular },
   error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },

@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -194,12 +193,7 @@ export function BookingsScreen() {
             <Text style={styles.subtitle}>
               Track each request as it moves from pending to a sitter response.
             </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.filterStrip}
-              contentContainerStyle={styles.filters}
-            >
+            <View style={styles.filters}>
               {requestFilters.map((filter) => (
                 <FilterChip
                   key={filter.status}
@@ -208,7 +202,7 @@ export function BookingsScreen() {
                   onPress={() => setSelectedFilter(filter.status)}
                 />
               ))}
-            </ScrollView>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -250,13 +244,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.xl,
   },
-  filterStrip: {
-    marginHorizontal: -spacing.xl,
-    marginTop: spacing.sm,
-  },
   filters: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
+    marginTop: spacing.sm,
   },
   eyebrow: {
     color: colors.primary,

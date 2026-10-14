@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.extrabold,
     fontSize: 18,
   },
-  stars: { flexDirection: "row", gap: spacing.sm },
+  stars: { flexDirection: "row", gap: spacing.xs },
   starButton: {
     width: 44,
     height: 44,

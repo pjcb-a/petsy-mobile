@@ -39,17 +39,27 @@ export function SitterHomeScreen() {
         </Text>
 
         <View style={styles.identityCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.initials}>{sitter.initials}</Text>
-            <Ionicons
-              name="paw"
-              color={colors.text}
-              size={14}
-              style={styles.paw}
-            />
+          <View style={styles.identityTop}>
+            <View style={styles.avatar}>
+              <Text style={styles.initials}>{sitter.initials}</Text>
+              <Ionicons
+                name="paw"
+                color={colors.text}
+                size={14}
+                style={styles.paw}
+              />
+            </View>
+            <Text style={styles.name}>{sitter.name}</Text>
+            <Pressable
+              accessibilityLabel="Edit public listing"
+              accessibilityRole="button"
+              onPress={() => router.push("/setup-profile")}
+              style={styles.editIcon}
+            >
+              <Ionicons name="create-outline" size={21} color={colors.primary} />
+            </Pressable>
           </View>
           <View style={styles.identityCopy}>
-            <Text style={styles.name}>{sitter.name}</Text>
             <Text style={styles.location}>{sitterLocation(sitter)}</Text>
             <Text style={styles.rating}>
               {error
@@ -61,14 +71,6 @@ export function SitterHomeScreen() {
                     : "No reliability ratings yet"}
             </Text>
           </View>
-          <Pressable
-            accessibilityLabel="Edit public listing"
-            accessibilityRole="button"
-            onPress={() => router.push("/setup-profile")}
-            style={styles.editIcon}
-          >
-            <Ionicons name="create-outline" size={21} color={colors.primary} />
-          </Pressable>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -218,14 +220,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   identityCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.secondary,
     borderWidth: 1,
     borderColor: colors.text,
     borderRadius: radius.card,
     padding: spacing.lg,
+  },
+  identityTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
   },
   avatar: {
     width: 56,
@@ -243,8 +248,8 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   paw: { position: "absolute", right: 3, bottom: 2 },
-  identityCopy: { flex: 1, minWidth: 0, gap: 3 },
-  name: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18 },
+  identityCopy: { gap: 3 },
+  name: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18 },
   location: {
     color: colors.text,
     fontFamily: fontFamily.regular,

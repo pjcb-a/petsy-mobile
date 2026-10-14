@@ -30,7 +30,9 @@ export function BusinessHomeScreen() {
       </View>
       {error ? <View style={styles.reviewError}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><PrimaryButton label="Retry reviews" onPress={() => { void retryLoad(); }} /></View> : null}
       <BusinessImages imageUris={business.imageUris} label={business.name} />
-      <Text style={styles.description}>{business.description}</Text>
+      <View style={styles.descriptionCard}>
+        <Text style={styles.description}>{business.description}</Text>
+      </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Your services</Text>
         {business.services.map((service) => {
@@ -58,6 +60,7 @@ const styles = StyleSheet.create({
   location: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   description: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  descriptionCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg },
   section: { gap: spacing.md, marginTop: spacing.xl },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
   service: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },

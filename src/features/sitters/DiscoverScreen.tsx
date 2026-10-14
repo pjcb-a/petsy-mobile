@@ -238,10 +238,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   resultsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginTop: spacing.xxl,
     marginBottom: spacing.md,
   },
@@ -254,8 +251,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fontFamily.regular,
     fontSize: 11,
-    maxWidth: 150,
-    textAlign: "right",
+    lineHeight: 16,
   },
   separator: { height: spacing.md },
   emptyCard: {

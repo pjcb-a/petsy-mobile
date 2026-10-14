@@ -40,13 +40,17 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
     <Text style={styles.title}>{business.name}</Text>
     <View style={styles.location}><Ionicons name="location-outline" color={colors.primary} size={19} /><Text style={styles.locationText}>{business.address}</Text></View>
     <CertificationBadge />
-    <Text style={styles.certNote}>Certification has not been checked through a trusted provider.</Text>
-    {business.id.startsWith("seed-") ? <Text style={styles.certNote}>This is a fictional sample listing with example photos.</Text> : null}
+    <View style={styles.certNotes}>
+      <Text style={styles.certNote}>Certification has not been checked through a trusted provider.</Text>
+      {business.id.startsWith("seed-") ? <Text style={styles.certNote}>This is a fictional sample listing with example photos.</Text> : null}
+    </View>
     <BusinessImages imageUris={business.imageUris} label={business.name} />
 
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>About this business</Text>
-      <Text style={styles.body}>{business.description}</Text>
+      <View style={styles.descriptionCard}>
+        <Text style={styles.body}>{business.description}</Text>
+      </View>
     </View>
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Services offered</Text>
@@ -88,10 +92,12 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28, marginTop: spacing.sm },
   location: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginVertical: spacing.md },
   locationText: { flex: 1, color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
-  certNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, marginTop: spacing.sm, marginBottom: spacing.lg },
+  certNotes: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.lg },
+  certNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   section: { gap: spacing.md, marginTop: spacing.xxxl },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
   body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  descriptionCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg },
   service: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   serviceName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
   serviceCategory: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },

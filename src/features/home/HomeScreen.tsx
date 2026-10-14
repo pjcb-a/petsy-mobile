@@ -127,7 +127,6 @@ export function HomeScreen() {
         </View>
 
         <Text style={styles.welcome}>What does your pet need today?</Text>
-        <Text style={styles.subtitle}>Welcome to Petsy.</Text>
 
         <Pressable
           accessibilityRole="button"
