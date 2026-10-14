@@ -104,16 +104,23 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
   const reviewsRef = useRef<BusinessReview[]>([]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const lastReviewsJsonRef = useRef<string | null>(null);
+  const readyRef = useRef(false);
 
   const retryLoad = useCallback(async () => {
-    setIsReady(false);
+    if (!readyRef.current) setIsReady(false);
     setError(null);
     try {
       await queueRef.current;
       const saved = parseReviews(await AsyncStorage.getItem(STORAGE_KEY));
       const loaded = mergeDemoBusinessReviews(saved, demoReviews);
-      reviewsRef.current = loaded;
-      setReviews(loaded);
+      const serialized = JSON.stringify(loaded);
+      if (serialized !== lastReviewsJsonRef.current) {
+        reviewsRef.current = loaded;
+        lastReviewsJsonRef.current = serialized;
+        setReviews(loaded);
+      }
+      readyRef.current = true;
       setIsReady(true);
       return true;
     } catch {
@@ -176,9 +183,17 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
         };
         const next = [review, ...reviewsRef.current];
         await persistUserChange(
-          [[STORAGE_KEY, JSON.stringify(next.filter((item) => !demoReviewIds.has(item.id)))]],
+          [
+            [
+              STORAGE_KEY,
+              JSON.stringify(
+                next.filter((item) => !demoReviewIds.has(item.id)),
+              ),
+            ],
+          ],
           accountId,
         );
+        lastReviewsJsonRef.current = JSON.stringify(next);
         reviewsRef.current = next;
         setReviews(next);
       });

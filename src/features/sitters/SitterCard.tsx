@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -15,7 +16,11 @@ import {
 import { SitterRating, sitterRatingLabel } from "./SitterRating";
 import { sitterLocation } from "./useSitters";
 
-export function SitterCard({ sitter }: { sitter: Sitter }) {
+export const SitterCard = memo(function SitterCard({
+  sitter,
+}: {
+  sitter: Sitter;
+}) {
   const {
     bookings,
     isReady: ratingsReady,
@@ -108,7 +113,7 @@ export function SitterCard({ sitter }: { sitter: Sitter }) {
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

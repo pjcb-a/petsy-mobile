@@ -20,7 +20,9 @@ function arrayValue(raw: string, label: string): Record<string, unknown>[] {
   const value: unknown = JSON.parse(raw);
   if (
     !Array.isArray(value) ||
-    value.some((item) => !item || typeof item !== "object" || Array.isArray(item))
+    value.some(
+      (item) => !item || typeof item !== "object" || Array.isArray(item),
+    )
   )
     throw new Error(`Invalid ${label}`);
   return value as Record<string, unknown>[];
@@ -49,7 +51,7 @@ export function resetValues(
         typeof business === "object" &&
         (business as Record<string, unknown>).ownerAccountId === accountId
           ? null
-          : business ?? null,
+          : (business ?? null),
     });
   }
 
@@ -62,7 +64,7 @@ export function resetValues(
       bookings.filter((booking) => {
         if (typeof booking.id !== "string")
           throw new Error("Invalid booking identifier");
-        if (email && booking.id.startsWith("demo-owner-")) return false;
+        if (booking.id.startsWith("demo-owner-")) return false;
         if (booking.ownerAccountId === accountId) return false;
         return (
           !email ||
@@ -122,8 +124,12 @@ export async function resetDemoData(
     )
       throw new Error("Reset data was not saved.");
   } catch (error) {
-    const present = before.filter((entry): entry is [string, string] => entry[1] !== null);
-    const absent = before.filter((entry) => entry[1] === null).map(([key]) => key);
+    const present = before.filter(
+      (entry): entry is [string, string] => entry[1] !== null,
+    );
+    const absent = before
+      .filter((entry) => entry[1] === null)
+      .map(([key]) => key);
     try {
       if (present.length) await AsyncStorage.multiSet(present);
       if (absent.length) await AsyncStorage.multiRemove(absent);

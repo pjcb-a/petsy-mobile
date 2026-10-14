@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMemo, useState } from "react";
+import type { ListRenderItemInfo } from "react-native";
 import {
   FlatList,
   Keyboard,
@@ -22,8 +23,17 @@ import {
   filterBusinesses,
   suggestBusinessCategories,
 } from "./filterBusinesses";
+import type { BusinessProfile } from "./model";
 import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
+
+function renderBusiness({ item }: ListRenderItemInfo<BusinessProfile>) {
+  return <BusinessCard business={item} />;
+}
+
+function ListSeparator() {
+  return <View style={styles.separator} />;
+}
 
 export function StoresScreen() {
   const businesses = useBusinesses();
@@ -59,7 +69,7 @@ export function StoresScreen() {
         data={results}
         keyExtractor={(business) => business.id}
         keyboardShouldPersistTaps="always"
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ListSeparator}
         ListHeaderComponent={
           <View>
             <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
@@ -131,7 +141,8 @@ export function StoresScreen() {
             ) : null}
 
             <Text style={styles.results}>
-              {results.length} {results.length === 1 ? "business" : "businesses"}
+              {results.length}{" "}
+              {results.length === 1 ? "business" : "businesses"}
             </Text>
             {error ? (
               <View style={styles.reviewError}>
@@ -140,7 +151,9 @@ export function StoresScreen() {
                 </Text>
                 <PrimaryButton
                   label="Retry reviews"
-                  onPress={() => { void retryLoad(); }}
+                  onPress={() => {
+                    void retryLoad();
+                  }}
                 />
               </View>
             ) : null}
@@ -163,15 +176,12 @@ export function StoresScreen() {
             </Text>
             {hasSearch ? (
               <View style={styles.clearSearchButton}>
-                <PrimaryButton
-                  label="Clear search"
-                  onPress={clearSearch}
-                />
+                <PrimaryButton label="Clear search" onPress={clearSearch} />
               </View>
             ) : null}
           </View>
         }
-        renderItem={({ item }) => <BusinessCard business={item} />}
+        renderItem={renderBusiness}
       />
       <AppTabBar active="stores" mode="owner" />
     </SafeAreaView>

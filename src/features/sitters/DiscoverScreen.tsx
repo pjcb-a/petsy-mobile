@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMemo, useState } from "react";
+import type { ListRenderItemInfo } from "react-native";
 import {
   FlatList,
   Pressable,
@@ -16,7 +17,16 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { FilterChip } from "./FilterChip";
 import { FilterSheet } from "./FilterSheet";
 import { SitterCard } from "./SitterCard";
+import type { Sitter } from "./model";
 import { useSitters } from "./useSitters";
+
+function renderSitter({ item }: ListRenderItemInfo<Sitter>) {
+  return <SitterCard sitter={item} />;
+}
+
+function ListSeparator() {
+  return <View style={styles.separator} />;
+}
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   const [query, setQuery] = useState("");
@@ -56,7 +66,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={sitters}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
         ListEmptyComponent={
@@ -142,7 +152,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             </View>
           </View>
         }
-        renderItem={({ item }) => <SitterCard sitter={item} />}
+        renderItem={renderSitter}
       />
       <AppTabBar active="sitters" mode="owner" />
       <FilterSheet

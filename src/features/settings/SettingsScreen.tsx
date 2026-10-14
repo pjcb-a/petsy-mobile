@@ -24,23 +24,13 @@ import {
   hasCompleteSitterProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
-import {
-  useRole,
-  type AppRole,
-} from "@/features/roles/RoleStore";
+import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 
 export function SettingsScreen() {
-  const {
-    role,
-    accountId,
-    isReady,
-    error,
-    chooseRole,
-    finishReset,
-  } = useRole();
+  const { role, accountId, isReady, error, chooseRole, finishReset } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -50,7 +40,8 @@ export function SettingsScreen() {
   const [eligibilityReady, setEligibilityReady] = useState(false);
   const [eligibilityError, setEligibilityError] = useState<string | null>(null);
   const resetInFlight = useRef(false);
-  const { retryLoad: retryBookings } = useBookings();
+  const { retryLoad: retryBookings, waitForIdle: waitForBookings } =
+    useBookings();
   const { retryLoad: retryReviews } = useBusinessReviews();
   const { retryLoad: retryAvailability } = useAvailability();
   const {
@@ -68,7 +59,10 @@ export function SettingsScreen() {
       let active = true;
       setEligibilityReady(false);
       setEligibilityError(null);
-      if (!accountId) return () => { active = false; };
+      if (!accountId)
+        return () => {
+          active = false;
+        };
       void hasUserChanges(accountId)
         .then((changed) => {
           if (!active) return;
@@ -87,7 +81,9 @@ export function SettingsScreen() {
           setEligibilityError("Reset availability could not be checked.");
           setEligibilityReady(true);
         });
-      return () => { active = false; };
+      return () => {
+        active = false;
+      };
     }, [accountId, owner, sitter, business]),
   );
 
@@ -118,12 +114,27 @@ export function SettingsScreen() {
   }
 
   async function resetProfiles() {
-    if (resetInFlight.current || resetting || !canReset || !accountId || !eligibilityReady) return;
+    if (
+      resetInFlight.current ||
+      resetting ||
+      !canReset ||
+      !accountId ||
+      !eligibilityReady
+    )
+      return;
     resetInFlight.current = true;
     setResetting(true);
     setResetError(null);
     try {
-      if (!(await hasUserChanges(accountId)) && owner === null && sitter === null && business?.ownerAccountId !== accountId && !resetError) return;
+      if (
+        !(await hasUserChanges(accountId)) &&
+        owner === null &&
+        sitter === null &&
+        business?.ownerAccountId !== accountId &&
+        !resetError
+      )
+        return;
+      await waitForBookings();
       await resetDemoData(accountId, owner?.email);
       const [profilesLoaded, bookingsLoaded, reviewsLoaded, availabilityLoaded] =
         await Promise.all([
@@ -132,15 +143,19 @@ export function SettingsScreen() {
           retryReviews(),
           retryAvailability(),
         ]);
-      if (!profilesLoaded || !bookingsLoaded || !reviewsLoaded || !availabilityLoaded)
+      if (
+        !profilesLoaded ||
+        !bookingsLoaded ||
+        !reviewsLoaded ||
+        !availabilityLoaded
+      )
         throw new Error("Reset data could not be reloaded.");
       setCanReset(false);
       setResetComplete(true);
       setConfirmingReset(false);
       finishReset();
-      router.replace("/");
     } catch {
-      setResetError("Your demo data could not be reset. Please try again.");
+      setResetError("Your saved data could not be reset. Please try again.");
     } finally {
       resetInFlight.current = false;
       setResetting(false);
@@ -344,7 +359,7 @@ export function SettingsScreen() {
             <Text style={styles.rowDetail}>Return to the welcome screen</Text>
           </View>
         </Pressable>
-        {!canReset && eligibilityReady ? (
+        {!canReset && eligibilityReady && !eligibilityError ? (
           <Text style={styles.rowDetail}>Reset becomes available after you save changes.</Text>
         ) : null}
         {eligibilityError ? <Text accessibilityRole="alert" style={styles.error}>{eligibilityError}</Text> : null}
@@ -382,10 +397,10 @@ export function SettingsScreen() {
       >
         <View style={styles.overlay}>
           <View accessibilityViewIsModal style={styles.dialog}>
-            <Text style={styles.dialogTitle}>Reset demo data?</Text>
+            <Text style={styles.dialogTitle}>Reset saved data?</Text>
             <Text style={styles.dialogDescription}>
               Your saved profiles, booking requests, reviews, and sitter
-              availability for this demo account will be cleared. Sample
+              availability for this account will be cleared. Sample
               listings and reviews will remain. You will return to the welcome
               screen.
             </Text>
@@ -412,7 +427,7 @@ export function SettingsScreen() {
                 style={[styles.dialogButton, styles.resetButton]}
               >
                 <Text style={styles.resetText}>
-                  {resetting ? "Resetting…" : "Reset profiles"}
+                  {resetting ? "Resetting…" : "Reset data"}
                 </Text>
               </Pressable>
             </View>

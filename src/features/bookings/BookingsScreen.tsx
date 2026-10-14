@@ -14,13 +14,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
 import { FilterChip } from "@/features/sitters/FilterChip";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
-import { useBookings, type Booking } from "./BookingStore";
+import { isBookingOwner, useBookings, type Booking } from "./BookingStore";
 
 const requestFilters = [
   { label: "All", status: "all" },
@@ -86,11 +88,19 @@ function BookingSeparator() {
 
 export function BookingsScreen() {
   const { bookings, isReady, error, retryLoad } = useBookings();
+  const { owner } = useProfiles();
+  const { accountId } = useRole();
   const [selectedFilter, setSelectedFilter] = useState<RequestFilter>("all");
   const { requests, completed } = useMemo(() => {
     const requests: Booking[] = [];
     const completed: Booking[] = [];
     for (const booking of bookings) {
+      if (
+        booking.ownerAccountId
+          ? booking.ownerAccountId !== accountId
+          : !isBookingOwner(booking, owner?.email)
+      )
+        continue;
       if (booking.status === "completed") completed.push(booking);
       else requests.push(booking);
     }
@@ -98,7 +108,7 @@ export function BookingsScreen() {
       (second.completedAt ?? "").localeCompare(first.completedAt ?? ""),
     );
     return { requests, completed };
-  }, [bookings]);
+  }, [bookings, owner?.email, accountId]);
   const visibleRequests = useMemo(
     () =>
       selectedFilter === "all"
@@ -109,7 +119,10 @@ export function BookingsScreen() {
   const listItems = useMemo<BookingListItem[]>(
     () => [
       ...(visibleRequests.length
-        ? visibleRequests.map((booking) => ({ kind: "booking" as const, booking }))
+        ? visibleRequests.map((booking) => ({
+            kind: "booking" as const,
+            booking,
+          }))
         : [{ kind: "empty-requests" as const }]),
       { kind: "completed-heading" },
       ...completed.map((booking) => ({ kind: "booking" as const, booking })),
@@ -134,14 +147,18 @@ export function BookingsScreen() {
         return (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No {selectedFilter} requests</Text>
-            <Text style={styles.subtitle}>Choose another status to view requests.</Text>
+            <Text style={styles.subtitle}>
+              Choose another status to view requests.
+            </Text>
           </View>
         );
       if (completed.length > 0)
         return (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No current requests</Text>
-            <Text style={styles.subtitle}>Your completed bookings are below.</Text>
+            <Text style={styles.subtitle}>
+              Your completed bookings are below.
+            </Text>
           </View>
         );
       return (
@@ -151,7 +168,10 @@ export function BookingsScreen() {
           <Text style={styles.subtitle}>
             Explore sitters and choose dates that work for your pet.
           </Text>
-          <PrimaryButton label="Find a sitter" onPress={() => router.navigate("/sitters")} />
+          <PrimaryButton
+            label="Find a sitter"
+            onPress={() => router.navigate("/sitters")}
+          />
         </View>
       );
     },
@@ -162,7 +182,9 @@ export function BookingsScreen() {
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <FlatList
         data={isReady && !error ? listItems : []}
-        keyExtractor={(item) => item.kind === "booking" ? item.booking.id : item.kind}
+        keyExtractor={(item) =>
+          item.kind === "booking" ? item.booking.id : item.kind
+        }
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={BookingSeparator}
         ListHeaderComponent={
@@ -204,9 +226,7 @@ export function BookingsScreen() {
             </View>
           ) : !isReady ? (
             <ActivityIndicator color={colors.primary} />
-          ) : (
-            null
-          )
+          ) : null
         }
         renderItem={renderItem}
       />
