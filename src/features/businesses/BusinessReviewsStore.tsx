@@ -11,12 +11,6 @@ import {
 } from "react";
 
 import {
-  demoBusinessReviews,
-  mergeDemoBusinessReviews,
-} from "@/features/demo/demoBusinessReviews";
-import { DEMO_MODE } from "@/features/demo/demoMode";
-import { persistUserChange } from "@/features/demo/userChanges";
-import {
   hasCompleteOwnerProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
@@ -28,8 +22,6 @@ import { useBusinesses } from "./useBusinesses";
 
 export const BUSINESS_REVIEWS_STORAGE_KEY = "@petsy/business-reviews/v1";
 const STORAGE_KEY = BUSINESS_REVIEWS_STORAGE_KEY;
-const demoReviews = DEMO_MODE ? demoBusinessReviews() : [];
-const demoReviewIds = new Set(demoReviews.map((review) => review.id));
 
 export type BusinessReview = {
   id: string;
@@ -86,13 +78,16 @@ function parseReviews(raw: string | null): BusinessReview[] {
   const parsed: unknown = JSON.parse(raw);
   if (!Array.isArray(parsed) || !parsed.every(isReview))
     throw new Error("Invalid saved reviews");
+  const reviews = (parsed as BusinessReview[]).filter(
+    (review) => !review.businessId.startsWith("seed-"),
+  );
   const pairs = new Set<string>();
-  for (const review of parsed as BusinessReview[]) {
+  for (const review of reviews) {
     const pair = `${review.businessId}\u0000${review.reviewerAccountId}`;
     if (pairs.has(pair)) throw new Error("Duplicate saved review");
     pairs.add(pair);
   }
-  return parsed;
+  return reviews;
 }
 
 export function BusinessReviewsProvider({ children }: PropsWithChildren) {
@@ -112,9 +107,11 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       await queueRef.current;
-      const saved = parseReviews(await AsyncStorage.getItem(STORAGE_KEY));
-      const loaded = mergeDemoBusinessReviews(saved, demoReviews);
+      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const loaded = parseReviews(stored);
       const serialized = JSON.stringify(loaded);
+      if (stored !== null && stored !== serialized)
+        await AsyncStorage.setItem(STORAGE_KEY, serialized);
       if (serialized !== lastReviewsJsonRef.current) {
         reviewsRef.current = loaded;
         lastReviewsJsonRef.current = serialized;
@@ -182,17 +179,7 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
           createdAt: new Date().toISOString(),
         };
         const next = [review, ...reviewsRef.current];
-        await persistUserChange(
-          [
-            [
-              STORAGE_KEY,
-              JSON.stringify(
-                next.filter((item) => !demoReviewIds.has(item.id)),
-              ),
-            ],
-          ],
-          accountId,
-        );
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         lastReviewsJsonRef.current = JSON.stringify(next);
         reviewsRef.current = next;
         setReviews(next);

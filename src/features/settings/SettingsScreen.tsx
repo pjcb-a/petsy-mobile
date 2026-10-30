@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Redirect, router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { Redirect, router } from "expo-router";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -17,8 +17,6 @@ import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
-import { resetDemoData } from "@/features/demo/resetDemoData";
-import { hasUserChanges } from "@/features/demo/userChanges";
 import {
   hasCompleteOwnerProfile,
   hasCompleteSitterProfile,
@@ -28,6 +26,7 @@ import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
+import { resetLocalData } from "./resetLocalData";
 
 export function SettingsScreen() {
   const { role, accountId, isReady, error, chooseRole, finishReset } = useRole();
@@ -36,9 +35,6 @@ export function SettingsScreen() {
   const [resetting, setResetting] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
-  const [canReset, setCanReset] = useState(false);
-  const [eligibilityReady, setEligibilityReady] = useState(false);
-  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
   const resetInFlight = useRef(false);
   const { retryLoad: retryBookings, waitForIdle: waitForBookings } =
     useBookings();
@@ -52,40 +48,6 @@ export function SettingsScreen() {
     error: profilesError,
     retryLoad: retryProfiles,
   } = useProfiles();
-
-  useFocusEffect(
-    useCallback(() => {
-      if (resetInFlight.current) return;
-      let active = true;
-      setEligibilityReady(false);
-      setEligibilityError(null);
-      if (!accountId)
-        return () => {
-          active = false;
-        };
-      void hasUserChanges(accountId)
-        .then((changed) => {
-          if (!active) return;
-          // Older profiles were saved manually before change tracking existed.
-          setCanReset(
-            changed ||
-              owner !== null ||
-              sitter !== null ||
-              business?.ownerAccountId === accountId,
-          );
-          setEligibilityReady(true);
-        })
-        .catch(() => {
-          if (!active) return;
-          setCanReset(false);
-          setEligibilityError("Reset availability could not be checked.");
-          setEligibilityReady(true);
-        });
-      return () => {
-        active = false;
-      };
-    }, [accountId, owner, sitter, business]),
-  );
 
   async function switchRole(nextRole: AppRole) {
     if (role === nextRole || switching) return;
@@ -113,44 +75,20 @@ export function SettingsScreen() {
     }
   }
 
-  async function resetProfiles() {
-    if (
-      resetInFlight.current ||
-      resetting ||
-      !canReset ||
-      !accountId ||
-      !eligibilityReady
-    )
-      return;
+  async function resetSavedData() {
+    if (resetInFlight.current || resetting || !accountId) return;
     resetInFlight.current = true;
     setResetting(true);
     setResetError(null);
     try {
-      if (
-        !(await hasUserChanges(accountId)) &&
-        owner === null &&
-        sitter === null &&
-        business?.ownerAccountId !== accountId &&
-        !resetError
-      )
-        return;
       await waitForBookings();
-      await resetDemoData(accountId, owner?.email);
-      const [profilesLoaded, bookingsLoaded, reviewsLoaded, availabilityLoaded] =
-        await Promise.all([
-          retryProfiles(),
-          retryBookings(false),
-          retryReviews(),
-          retryAvailability(),
-        ]);
-      if (
-        !profilesLoaded ||
-        !bookingsLoaded ||
-        !reviewsLoaded ||
-        !availabilityLoaded
-      )
-        throw new Error("Reset data could not be reloaded.");
-      setCanReset(false);
+      await resetLocalData(accountId);
+      await Promise.allSettled([
+        retryProfiles(),
+        retryBookings(),
+        retryReviews(),
+        retryAvailability(),
+      ]);
       setResetComplete(true);
       setConfirmingReset(false);
       finishReset();
@@ -315,74 +253,29 @@ export function SettingsScreen() {
           </>
         )}
 
-        <Text style={styles.sectionTitle}>Account and safety</Text>
-        <InfoRow
-          icon="shield-checkmark-outline"
-          title="Verification"
-          detail={
-            role === "pet-business"
-              ? "Business certification is not connected yet. Your business appears as Not verified."
-              : "Identity checks are not connected yet. Arrange a meet-and-greet before a booking."
-          }
-        />
-        <InfoRow
-          icon="chatbubble-outline"
-          title="Messaging"
-          detail={
-            role === "pet-business"
-              ? "In-app chat is planned and is not available for businesses yet."
-              : "In-app chat is planned. Booking requests include the owner's saved email."
-          }
-        />
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow
           icon="phone-portrait-outline"
           title="Stored on this device"
-          detail="Profiles, reviews, ratings, requests, and availability are saved locally. They do not sync to another device yet."
+          detail="Profiles, reviews, ratings, requests, and availability are saved on this device."
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !eligibilityReady || !canReset || resetting }}
-          disabled={!eligibilityReady || !canReset || resetting}
+          accessibilityState={{ disabled: !accountId || resetting }}
+          disabled={!accountId || resetting}
           onPress={() => {
-            if (!canReset || resetting) return;
+            if (!accountId || resetting) return;
             setResetError(null);
             setConfirmingReset(true);
           }}
-          style={[styles.infoRow3, (!eligibilityReady || !canReset || resetting) && styles.disabled]}
+          style={[styles.infoRow3, (!accountId || resetting) && styles.disabled]}
         >
           <Ionicons name="refresh-outline" color={colors.error} size={23} />
           <View style={styles.rowCopy}>
             <Text style={styles.rowTitleLogoutAccount}>
-              Reset profiles and start over
+              Delete saved data and start over
             </Text>
             <Text style={styles.rowDetail}>Return to the welcome screen</Text>
-          </View>
-        </Pressable>
-        {!canReset && eligibilityReady && !eligibilityError ? (
-          <Text style={styles.rowDetail}>Reset becomes available after you save changes.</Text>
-        ) : null}
-        {eligibilityError ? <Text accessibilityRole="alert" style={styles.error}>{eligibilityError}</Text> : null}
-        <Text style={styles.sectionTitle}>Login</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/choose-role")}
-          style={styles.infoRow2}
-        >
-          <Ionicons name="shuffle" color={colors.primary} size={23} />
-          <View style={styles.rowCopy}>
-            <Text style={styles.rowTitleSwitchAccount}>Switch account</Text>
-          </View>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/")}
-          style={styles.infoRow3}
-        >
-          <Ionicons name="log-out-outline" color={colors.error} size={23} />
-          <View style={styles.rowCopy}>
-            <Text style={styles.rowTitleLogoutAccount}>Log out</Text>
           </View>
         </Pressable>
       </ScrollView>
@@ -400,9 +293,8 @@ export function SettingsScreen() {
             <Text style={styles.dialogTitle}>Reset saved data?</Text>
             <Text style={styles.dialogDescription}>
               Your saved profiles, booking requests, reviews, and sitter
-              availability for this account will be cleared. Sample
-              listings and reviews will remain. You will return to the welcome
-              screen.
+              availability on this device will be cleared. You will return to
+              the welcome screen.
             </Text>
             {resetError ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -412,7 +304,7 @@ export function SettingsScreen() {
             <View style={styles.dialogActions}>
               <Pressable
                 accessibilityRole="button"
-                disabled={resetting || !canReset}
+                disabled={resetting}
                 onPress={() => setConfirmingReset(false)}
                 style={[styles.dialogButton, styles.keepButton]}
               >
@@ -422,7 +314,7 @@ export function SettingsScreen() {
                 accessibilityRole="button"
                 disabled={resetting}
                 onPress={() => {
-                  void resetProfiles();
+                  void resetSavedData();
                 }}
                 style={[styles.dialogButton, styles.resetButton]}
               >
@@ -488,10 +380,7 @@ function InfoRow({
   title,
   detail,
 }: {
-  icon:
-    | "shield-checkmark-outline"
-    | "chatbubble-outline"
-    | "phone-portrait-outline";
+  icon: "phone-portrait-outline";
   title: string;
   detail: string;
 }) {
@@ -569,16 +458,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.card,
   },
-  infoRow2: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-  },
   infoRow3: {
     flexDirection: "row",
     alignItems: "center",
@@ -595,11 +474,6 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     color: colors.text,
-    fontFamily: fontFamily.bold,
-    fontSize: 14,
-  },
-  rowTitleSwitchAccount: {
-    color: colors.primary,
     fontFamily: fontFamily.bold,
     fontSize: 14,
   },

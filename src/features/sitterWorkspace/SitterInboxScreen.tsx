@@ -64,13 +64,13 @@ function IncomingCard({
       </Text>
       <View style={styles.infoBox}>
         <Ionicons
-          name="shield-checkmark-outline"
+          name="mail-outline"
           size={18}
           color={colors.primary}
         />
         <Text style={styles.infoText}>
           {booking.ownerContact.includes("@") ? "Email" : "Contact"}:{" "}
-          {booking.ownerContact}. Identity verification is not available yet.
+          {booking.ownerContact}
         </Text>
       </View>
       {booking.timePreference ? (
@@ -84,16 +84,6 @@ function IncomingCard({
       {booking.introPreferred ? (
         <Text style={styles.detail}>Owner prefers a meet-and-greet first.</Text>
       ) : null}
-      <View style={styles.chatBox}>
-        <Ionicons
-          name="chatbubble-outline"
-          size={18}
-          color={colors.textMuted}
-        />
-        <Text style={styles.chatText}>
-          In-app chat is coming later. Use the contact details above for now.
-        </Text>
-      </View>
       {booking.status === "pending" &&
         (confirming ? (
           <View style={styles.confirmBox}>
@@ -356,7 +346,7 @@ export function SitterInboxScreen() {
               />
               <Text style={styles.emptyTitle}>No requests for you yet</Text>
               <Text style={styles.subtitle}>
-                New booking requests will appear here.
+                Booking requests recorded on this device will appear here.
               </Text>
             </View>
           )
@@ -472,14 +462,6 @@ const styles = StyleSheet.create({
   infoText: {
     flex: 1,
     color: colors.text,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  chatBox: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
-  chatText: {
-    flex: 1,
-    color: colors.textMuted,
     fontFamily: fontFamily.regular,
     fontSize: 12,
     lineHeight: 18,

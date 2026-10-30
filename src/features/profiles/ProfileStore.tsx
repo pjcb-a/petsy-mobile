@@ -8,7 +8,6 @@ import {
   type BusinessProfile,
   type BusinessProfileInput,
 } from "@/features/businesses/model";
-import { persistUserChange } from "@/features/demo/userChanges";
 import { useRole } from "@/features/roles/RoleStore";
 import type { CareService } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -27,6 +26,7 @@ import {
   isPetAgeRange,
   type PetAgeRange,
 } from "./petAge";
+import { isValidEmail } from "./email";
 import {
   breedOptionsFor,
   isPetGender,
@@ -184,7 +184,10 @@ export function hasCompleteOwnerProfile(profile: OwnerProfile | null): boolean {
   return (
     !!profile &&
     profile.name.trim().length >= 2 &&
+    profile.name.trim().length <= 80 &&
+    isValidEmail(profile.email) &&
     profile.address.trim().length >= 5 &&
+    profile.address.trim().length <= 200 &&
     profile.petCount >= 0 &&
     profile.petCount <= 20 &&
     profile.pets.length === profile.petCount &&
@@ -274,7 +277,37 @@ export function isSitterListing(value: unknown): value is SitterListing {
 export function hasCompleteSitterProfile(
   profile: SitterProfile | null,
 ): boolean {
-  return !!profile && isSitterListing(profile.listing);
+  if (
+    !profile ||
+    !isSitterListing(profile.listing) ||
+    !isSchedule(profile.schedule)
+  )
+    return false;
+  const { name, address, description, schedule } = profile;
+  if (
+    name.trim().length < 2 ||
+    name.trim().length > 80 ||
+    address.trim().length < 5 ||
+    address.trim().length > 200 ||
+    description.trim().length < 20 ||
+    description.trim().length > 1000
+  )
+    return false;
+  if (schedule.mode === "custom")
+    return (
+      schedule.dates.length > 0 &&
+      schedule.dates.every((date) => !!schedule.dateRanges?.[date])
+    );
+  if (schedule.mode === "weekly")
+    return (
+      schedule.weekdays.length > 0 &&
+      schedule.weekdays.every(
+        (day) =>
+          !!schedule.weeklyRanges?.[String(day)] ||
+          !!schedule.weeklyTimeSlots?.[String(day)]?.length,
+      )
+    );
+  return false;
 }
 
 function parseProfiles(raw: string | null): Profiles {
@@ -364,6 +397,67 @@ function parseProfiles(raw: string | null): Profiles {
   };
 }
 
+// Fingerprints of the previous prefilled form values. Keep the old records out
+// of the app while clearing only profiles whose full saved content still matches.
+const LEGACY_PREFILL_SIGNATURES = {
+  owner: "872:ae673f47:cfdbb8c1",
+  sitter: "1097:9298f507:f84d4c9f",
+  business: "726:655d63cc:304e64d4",
+} as const;
+
+function profileSignature(value: unknown): string {
+  const serialized = JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const record = item as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, record[key]]),
+    );
+  });
+  let first = 2166136261;
+  let second = 5381;
+  for (let index = 0; index < serialized.length; index++) {
+    const code = serialized.charCodeAt(index);
+    first = Math.imul(first ^ code, 16777619);
+    second = Math.imul(second, 33) ^ code;
+  }
+  return `${serialized.length}:${(first >>> 0).toString(16)}:${(second >>> 0).toString(16)}`;
+}
+
+function removeLegacyPrefills(profiles: Profiles): Profiles {
+  const owner =
+    profiles.owner &&
+    profileSignature(profiles.owner) === LEGACY_PREFILL_SIGNATURES.owner
+      ? null
+      : profiles.owner;
+  const sitter =
+    profiles.sitter &&
+    profileSignature(profiles.sitter) === LEGACY_PREFILL_SIGNATURES.sitter
+      ? null
+      : profiles.sitter;
+  const business = profiles.business;
+  const businessInput = business && {
+    name: business.name,
+    description: business.description,
+    address: business.address,
+    imageUris: business.imageUris,
+    services: business.services,
+  };
+  const cleanedBusiness =
+    businessInput &&
+    profileSignature(businessInput) === LEGACY_PREFILL_SIGNATURES.business
+      ? null
+      : business;
+  if (
+    owner === profiles.owner &&
+    sitter === profiles.sitter &&
+    cleanedBusiness === business
+  )
+    return profiles;
+  return { owner, sitter, business: cleanedBusiness };
+}
+
 export function ProfileProvider({ children }: PropsWithChildren) {
   const { role, accountId } = useRole();
   const [profiles, setProfiles] = useState<Profiles>(empty);
@@ -374,9 +468,11 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setIsReady(false);
     setError(null);
     try {
-      setProfiles(
-        parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY)),
-      );
+      const loaded = parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY));
+      const cleaned = removeLegacyPrefills(loaded);
+      if (cleaned !== loaded)
+        await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(cleaned));
+      setProfiles(cleaned);
       setIsReady(true);
       return true;
     } catch {
@@ -397,17 +493,14 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       if (!isReady) throw new Error("Profiles are still loading.");
       setError(null);
       try {
-        await persistUserChange(
-          [[PROFILE_STORAGE_KEY, JSON.stringify(next)]],
-          accountId,
-        );
+        await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
         setProfiles(next);
       } catch {
         setError("Your profile could not be saved. Please try again.");
         throw new Error("Could not save profile");
       }
     },
-    [isReady, accountId],
+    [isReady],
   );
 
   const saveOwner = useCallback(

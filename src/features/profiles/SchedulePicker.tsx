@@ -88,11 +88,16 @@ export function SchedulePicker({
       </Text>
       <View style={styles.modeRow}>
         {(
-          [
-            ["none", audience === "sitter" ? "Any day with times" : "Not set"],
-            ["custom", "Pick dates"],
-            ["weekly", "Repeat weekly"],
-          ] as const
+          audience === "sitter"
+            ? ([
+                ["custom", "Pick dates"],
+                ["weekly", "Repeat weekly"],
+              ] as const)
+            : ([
+                ["none", "Not set"],
+                ["custom", "Pick dates"],
+                ["weekly", "Repeat weekly"],
+              ] as const)
         ).map(([mode, label]) => (
           <Pressable
             key={mode}

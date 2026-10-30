@@ -730,31 +730,6 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         )}
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Verification and communication</Text>
-        <View style={styles.localNote}>
-          <Ionicons
-            name="shield-checkmark-outline"
-            size={20}
-            color={colors.primary}
-          />
-          <Text style={styles.localNoteText}>
-            Sitter identity verification is not available yet. Ask for an
-            introduction before confirming care.
-          </Text>
-        </View>
-        <View style={styles.localNote}>
-          <Ionicons
-            name="chatbubble-ellipses-outline"
-            size={20}
-            color={colors.primary}
-          />
-          <Text style={styles.localNoteText}>
-            In-app chat is coming later. This form does not send a chat message.
-          </Text>
-        </View>
-      </View>
-
       <View style={styles.saveSection}>
         <View style={styles.localNote}>
           <Ionicons
@@ -763,8 +738,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             color={colors.primary}
           />
           <Text style={styles.localNoteText}>
-            Note text for additional info to the users about the booking
-            transaction validations and complete.
+            When you request a booking, it will be saved on this device and
+            appear in its sitter workspace. It will not reach another device.
           </Text>
         </View>
         {storageError && (

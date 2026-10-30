@@ -45,10 +45,10 @@ export function BusinessReviewScreen({ businessId }: { businessId: string | unde
     }
   }
 
+  if (!business) return <Screen><Text style={styles.title}>Business unavailable</Text><PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} /></Screen>;
   if (!isReady) return <Screen>
     {loadError ? <View style={styles.section}><Text accessibilityRole="alert" style={styles.error}>{loadError}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View> : <ActivityIndicator color={colors.primary} />}
   </Screen>;
-  if (!business) return <Screen><Text style={styles.title}>Business unavailable</Text><PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} /></Screen>;
   const restriction = businessReviewRestriction(business, accountId, reviews);
   if (role !== "owner" || !accountId || restriction || !isValidEmail(owner?.email ?? "")) return <Screen>
     <Text style={styles.title}>Review unavailable</Text>
@@ -60,7 +60,7 @@ export function BusinessReviewScreen({ businessId }: { businessId: string | unde
     <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Ionicons name="arrow-back" color={colors.primary} size={19} /><Text style={styles.backText}>Business details</Text></Pressable>
     <Text style={styles.eyebrow}>PET BUSINESS REVIEW</Text>
     <Text style={styles.title}>Review {business.name}</Text>
-    <Text style={styles.body}>Share your rating and a short review. This is not marked as a verified service experience.</Text>
+    <Text style={styles.body}>Share your rating and a short review.</Text>
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Your rating</Text>
       <View style={styles.stars}>{[1, 2, 3, 4, 5].map((value) => <Pressable key={value} accessibilityLabel={`Rate ${business.name} ${value} ${value === 1 ? "star" : "stars"}`} accessibilityRole="radio" accessibilityState={{ selected: score === value }} disabled={saving} onPress={() => { setScore(value); setError(null); }} style={styles.starButton}><Ionicons name={value <= score ? "star" : "star-outline"} size={29} color={colors.warning} /></Pressable>)}</View>

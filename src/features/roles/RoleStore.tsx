@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
+import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 
 export const ROLE_STORAGE_KEY = "@petsy/active-role/v1";
 export const LOCAL_ACCOUNT_STORAGE_KEY = "@petsy/local-account-id/v1";

@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
-import { useBookings } from "@/features/bookings/BookingStore";
+import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
@@ -74,18 +74,21 @@ function CareOption({
 }
 
 export function HomeScreen() {
-  const { bookings, isReady } = useBookings();
-  const { sitter, business } = useProfiles();
+  const { bookings, isReady, error: bookingsError } = useBookings();
+  const { owner, sitter, business } = useProfiles();
   const { accountId, chooseRole } = useRole();
   const [switchingTo, setSwitchingTo] = useState<AppRole | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
   const sitters = useSitters();
   const businesses = useBusinesses();
+  const ownerBookingCount = bookings.filter((booking) =>
+    isBookingOwner(booking, owner?.email),
+  ).length;
 
   async function joinAs(nextRole: "sitter" | "pet-business") {
     if (switchingTo) return;
     if (!accountId) {
-      setRoleError("Your account is still loading. Please try again.");
+      setRoleError("Your profile is still loading. Please try again.");
       return;
     }
     setSwitchingTo(nextRole);
@@ -122,7 +125,9 @@ export function HomeScreen() {
               name="location-outline"
               size={15}
             />
-            <Text style={styles.locationText}>Naga City</Text>
+            <Text numberOfLines={1} style={styles.locationText}>
+              {owner?.address || "Your area"}
+            </Text>
           </View>
         </View>
 
@@ -135,9 +140,11 @@ export function HomeScreen() {
         >
           <View style={styles.heroTop}>
             <View style={styles.heroCopy}>
-              <Text style={styles.heroEyebrow}>FIND THE RIGHT CARE</Text>
+              <Text style={styles.heroEyebrow}>PET CARE</Text>
               <Text style={styles.heroTitle}>
-                A caring match is a tap away.
+                {sitters.length > 0
+                  ? "Find care that fits your pet."
+                  : "Sitter listings will appear here."}
               </Text>
             </View>
             <View style={styles.heroMark}>
@@ -145,19 +152,23 @@ export function HomeScreen() {
             </View>
           </View>
           <View style={styles.heroAction}>
-            <Text style={styles.heroActionText}>Find a sitter</Text>
+            <Text style={styles.heroActionText}>Browse sitters</Text>
             <Ionicons color={colors.text} name="arrow-forward" size={18} />
           </View>
         </Pressable>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Choose a care need</Text>
-        </View>
-        <View style={styles.careList}>
-          {careOptions.map((option) => (
-            <CareOption key={option.title} {...option} />
-          ))}
-        </View>
+        {sitters.length > 0 ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Choose a care need</Text>
+            </View>
+            <View style={styles.careList}>
+              {careOptions.map((option) => (
+                <CareOption key={option.title} {...option} />
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -170,9 +181,13 @@ export function HomeScreen() {
           <View style={styles.plansText}>
             <Text style={styles.plansTitle}>Your bookings</Text>
             <Text style={styles.plansDetail}>
-              {isReady && bookings.length > 0
-                ? `${bookings.length} ${bookings.length === 1 ? "request" : "requests"} to track`
-                : "Track requests and sitter responses"}
+              {bookingsError
+                ? "Bookings could not be loaded"
+                : !isReady
+                  ? "Loading bookings…"
+                  : ownerBookingCount > 0
+                    ? `${ownerBookingCount} ${ownerBookingCount === 1 ? "request" : "requests"} to track`
+                    : "No bookings yet"}
             </Text>
           </View>
           <Ionicons color={colors.text} name="chevron-forward" size={20} />
@@ -211,7 +226,7 @@ export function HomeScreen() {
               <Text style={styles.opportunityPrimaryText}>
                 {switchingTo === "sitter"
                   ? "Opening sitter setup…"
-                  : "Sign up as a sitter"}
+                  : "Create sitter profile"}
               </Text>
               <Ionicons
                 color={colors.textOnPrimary}
@@ -234,7 +249,7 @@ export function HomeScreen() {
               <Text style={styles.opportunitySecondaryText}>
                 {switchingTo === "pet-business"
                   ? "Opening business setup…"
-                  : "Sign up as a pet business"}
+                  : "Create business profile"}
               </Text>
               <Ionicons color={colors.primary} name="arrow-forward" size={18} />
             </Pressable>
@@ -255,7 +270,13 @@ export function HomeScreen() {
         {sitters[0] ? (
           <SitterCard sitter={sitters[0]} />
         ) : (
-          <Text style={styles.subtitle}>No pet sitters to show yet.</Text>
+          <View style={styles.emptyCard}>
+            <Ionicons color={colors.primary} name="paw-outline" size={24} />
+            <Text style={styles.emptyTitle}>No sitters available yet</Text>
+            <Text style={styles.subtitle}>
+              Sitter profiles created here will appear in this list.
+            </Text>
+          </View>
         )}
 
         <View style={styles.sectionHeader}>
@@ -272,7 +293,13 @@ export function HomeScreen() {
         {businesses[0] ? (
           <BusinessCard business={businesses[0]} />
         ) : (
-          <Text style={styles.subtitle}>No pet businesses to show yet.</Text>
+          <View style={styles.emptyCard}>
+            <Ionicons color={colors.primary} name="storefront-outline" size={24} />
+            <Text style={styles.emptyTitle}>No businesses available yet</Text>
+            <Text style={styles.subtitle}>
+              Business profiles created here will appear in this list.
+            </Text>
+          </View>
         )}
       </ScrollView>
       <AppTabBar active="home" mode="owner" />
@@ -300,6 +327,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
+    maxWidth: "60%",
   },
   locationText: {
     color: colors.primary,
@@ -320,6 +348,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 23,
     marginTop: spacing.xs,
+  },
+  emptyCard: {
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.bold,
+    fontSize: 16,
   },
   hero: {
     marginTop: spacing.xxl,

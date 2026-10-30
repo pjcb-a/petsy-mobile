@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
@@ -47,7 +48,9 @@ export function StoresScreen() {
     [businesses, query, selectedCategory],
   );
   const suggestions = useMemo(() => suggestBusinessCategories(query), [query]);
-  const hasSearch = query.trim().length > 0 || selectedCategory !== null;
+  const hasSearch =
+    businesses.length > 0 &&
+    (query.trim().length > 0 || selectedCategory !== null);
 
   function clearSearch() {
     setQuery("");
@@ -75,9 +78,13 @@ export function StoresScreen() {
             <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
-              Browse local pet services, pictures, and owner reviews.
+              {businesses.length
+                ? "Browse pet services and business profiles saved on this device."
+                : "Business profiles created on this device will appear here."}
             </Text>
 
+            {businesses.length > 0 ? (
+              <>
             <View style={styles.searchBar}>
               <Ionicons
                 name="search-outline"
@@ -144,6 +151,8 @@ export function StoresScreen() {
               {results.length}{" "}
               {results.length === 1 ? "business" : "businesses"}
             </Text>
+              </>
+            ) : null}
             {error ? (
               <View style={styles.reviewError}>
                 <Text accessibilityRole="alert" style={styles.errorText}>
@@ -172,13 +181,20 @@ export function StoresScreen() {
             <Text style={styles.emptyText}>
               {hasSearch
                 ? "Try another business name or service category."
-                : "Pet businesses will appear here when they are available."}
+                : "Create a pet business profile to add your first listing."}
             </Text>
             {hasSearch ? (
               <View style={styles.clearSearchButton}>
                 <PrimaryButton label="Clear search" onPress={clearSearch} />
               </View>
-            ) : null}
+            ) : (
+              <View style={styles.clearSearchButton}>
+                <PrimaryButton
+                  label="Set up a business"
+                  onPress={() => router.push("/choose-role")}
+                />
+              </View>
+            )}
           </View>
         }
         renderItem={renderBusiness}

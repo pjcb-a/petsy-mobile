@@ -34,14 +34,12 @@ type Errors = Record<string, string | undefined>;
 
 export function BusinessProfileForm({
   initial,
-  demoDefaults,
   save,
 }: {
   initial: BusinessProfile | null;
-  demoDefaults?: BusinessProfileInput;
   save: (profile: BusinessProfileInput) => Promise<void>;
 }) {
-  const source = initial ?? demoDefaults;
+  const source = initial;
   const [name, setName] = useState(source?.name ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
   const [address, setAddress] = useState(source?.address ?? "");

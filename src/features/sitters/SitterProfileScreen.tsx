@@ -150,16 +150,6 @@ export function SitterProfileScreen({
         <AvailabilityCalendar sitterId={sitter.id} />
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Before you book</Text>
-        <View style={styles.copyCard}>
-          <Text style={styles.body}>
-            Identity verification and in-app chat are not available yet. You can
-            request an introduction in the booking form.
-          </Text>
-        </View>
-      </View>
-
       <View style={styles.cta}>
         <PrimaryButton
           label={`Request ${sitter.name.split(" ")[0]}`}

@@ -21,7 +21,7 @@ import {
   type TimeRange,
 } from "@/features/availability/timeSlots";
 import type { CareService } from "@/features/sitters/model";
-import { CURRENT_SITTER_ID } from "@/features/sitters/sampleSitters";
+import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { PetSelectField, type PetOption } from "./PetSelectField";
@@ -99,11 +99,9 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
 
 export function SitterProfileForm({
   initial,
-  demoDefaults,
   save,
 }: {
   initial: SitterProfile | null;
-  demoDefaults?: SitterProfile;
   save: (profile: SitterProfile) => Promise<void>;
 }) {
   const {
@@ -140,7 +138,6 @@ export function SitterProfileForm({
   return (
     <ReadySitterProfileForm
       initial={initial}
-      demoDefaults={demoDefaults}
       save={save}
       getSavedRange={(date) => getRanges(CURRENT_SITTER_ID, date)[0]}
       isDateClosed={(date) => isDateClosed(CURRENT_SITTER_ID, date)}
@@ -151,14 +148,12 @@ export function SitterProfileForm({
 
 function ReadySitterProfileForm({
   initial,
-  demoDefaults,
   save,
   getSavedRange,
   isDateClosed,
   setDateRanges,
 }: {
   initial: SitterProfile | null;
-  demoDefaults?: SitterProfile;
   save: (profile: SitterProfile) => Promise<void>;
   getSavedRange: (date: string) => TimeRange | undefined;
   isDateClosed: (date: string) => boolean;
@@ -168,10 +163,11 @@ function ReadySitterProfileForm({
     range: TimeRange,
   ) => Promise<void>;
 }) {
-  const source = initial ?? demoDefaults;
+  const source = initial;
   const savedSchedule: Schedule = source?.schedule
     ? {
         ...source.schedule,
+        mode: source.schedule.mode === "none" ? "weekly" : source.schedule.mode,
         dateRanges: {
           ...source.schedule.dateRanges,
           ...Object.fromEntries(
@@ -182,7 +178,7 @@ function ReadySitterProfileForm({
           ),
         },
       }
-    : { ...emptySchedule, mode: "weekly" as const, weeklyRanges: {} };
+    : { ...emptySchedule, mode: "weekly", weeklyRanges: {} };
   const [name, setName] = useState(source?.name ?? "");
   const [address, setAddress] = useState(source?.address ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
@@ -329,6 +325,8 @@ function ReadySitterProfileForm({
     const nights = overnight ? Number(longStayNights) : 0;
     if (overnight && (!Number.isInteger(nights) || nights < 1 || nights > 60))
       nextErrors.longStayNights = "Enter a longest stay from 1 to 60 nights.";
+    if (schedule.mode === "none")
+      nextErrors.schedule = "Choose dates or weekdays with available times.";
     if (
       schedule.mode === "custom" &&
       (schedule.dates.length === 0 ||

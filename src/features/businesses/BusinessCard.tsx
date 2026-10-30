@@ -8,7 +8,6 @@ import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { ShowcaseImage } from "./BusinessImages";
-import { CertificationBadge } from "./CertificationBadge";
 import type { BusinessProfile } from "./model";
 import { businessRatingSummary } from "./ratings";
 import { categoryLabel, serviceCategory } from "./serviceCategories";
@@ -57,9 +56,7 @@ export const BusinessCard = memo(function BusinessCard({
       ) : null}
       <View style={styles.topRow}>
         <View style={styles.copy}>
-          <Text style={styles.type}>
-            PET BUSINESS{business.id.startsWith("seed-") ? " · SAMPLE" : ""}
-          </Text>
+          <Text style={styles.type}>PET BUSINESS</Text>
           <Text style={styles.name}>{business.name}</Text>
           <View style={styles.location}>
             <Ionicons
@@ -83,7 +80,6 @@ export const BusinessCard = memo(function BusinessCard({
         </Text>
       ) : null}
       <View style={styles.badges}>
-        <CertificationBadge />
         <RatingBadge
           rating={rating}
           isReady={isReady}

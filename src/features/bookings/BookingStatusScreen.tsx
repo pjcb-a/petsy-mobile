@@ -99,9 +99,9 @@ export function BookingStatusScreen({
       <BookingStatusBadge status={booking.status} />
       <Text style={styles.statusExplanation}>
         {booking.status === "pending"
-          ? "Waiting for the sitter to respond in this app."
+          ? "Waiting for a response in the sitter workspace on this device."
           : booking.status === "accepted"
-            ? "The sitter accepted this request in this app. Confirm details directly before care begins."
+            ? "The request was accepted in the sitter workspace. Confirm details directly before care begins."
             : booking.status === "completed"
               ? "You confirmed that this care service is complete."
               : booking.status === "declined"
@@ -183,33 +183,6 @@ export function BookingStatusScreen({
           />
         </View>
       ) : null}
-      <View style={styles.placeholder}>
-        <Ionicons
-          name="shield-checkmark-outline"
-          size={22}
-          color={colors.primary}
-        />
-        <View style={styles.placeholderCopy}>
-          <Text style={styles.placeholderTitle}>Sitter verification</Text>
-          <Text style={styles.placeholderText}>
-            Identity checks are not available in the app yet. Review the profile
-            and arrange an introduction before care.
-          </Text>
-        </View>
-      </View>
-      <View style={styles.placeholder}>
-        <Ionicons
-          name="chatbubble-ellipses-outline"
-          size={22}
-          color={colors.primary}
-        />
-        <View style={styles.placeholderCopy}>
-          <Text style={styles.placeholderTitle}>In-app chat</Text>
-          <Text style={styles.placeholderText}>
-            Messaging will be added later. No chat is sent from this screen.
-          </Text>
-        </View>
-      </View>
       <Text style={styles.localNote}>
         Booking changes on this device are not delivered to another device yet.
       </Text>
@@ -303,26 +276,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 13,
     lineHeight: 19,
-  },
-  placeholder: {
-    flexDirection: "row",
-    gap: spacing.md,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.input,
-    padding: spacing.md,
-    marginTop: spacing.md,
-  },
-  placeholderCopy: { flex: 1, gap: spacing.xs },
-  placeholderTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.bold,
-    fontSize: 14,
-  },
-  placeholderText: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 12,
-    lineHeight: 18,
   },
   localNote: {
     color: colors.textMuted,

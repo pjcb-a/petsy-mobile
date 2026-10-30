@@ -27,7 +27,7 @@ export function SitterHomeScreen() {
       ? "Repeats weekly"
       : profile?.schedule.mode === "custom"
         ? "Selected dates"
-        : "Every unblocked day";
+        : "Choose dates and times";
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>

@@ -5,28 +5,27 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 
+import { CURRENT_SITTER_ID } from "./localSitter";
 import type { Sitter } from "./model";
-import { CURRENT_SITTER_ID, sampleSitters } from "./sampleSitters";
 
 export function useSitters(): Sitter[] {
   const { sitter: profile } = useProfiles();
   return useMemo(
-    () =>
-      sampleSitters.map((item) => {
-        if (item.id !== CURRENT_SITTER_ID || !hasCompleteSitterProfile(profile))
-          return item;
-        const listing = profile!.listing!;
-        return {
-          ...item,
-          name: profile!.name,
-          initials: profile!.name
+    () => {
+      if (!profile || !hasCompleteSitterProfile(profile)) return [];
+      const listing = profile.listing!;
+      return [
+        {
+          id: CURRENT_SITTER_ID,
+          name: profile.name,
+          initials: profile.name
             .split(/\s+/)
             .slice(0, 2)
             .map((part) => part[0]?.toUpperCase() ?? "")
             .join(""),
-          area: profile!.address,
+          area: profile.address,
           city: "",
-          experience: profile!.description,
+          experience: profile.description,
           careTypes: listing.services.map((service) => service.name),
           petTypes: listing.petTypes,
           experienceYears: listing.experienceYears,
@@ -37,8 +36,9 @@ export function useSitters(): Sitter[] {
           longStayNights: listing.longStayNights,
           introAvailable: listing.introAvailable,
           services: listing.services,
-        };
-      }),
+        },
+      ];
+    },
     [profile],
   );
 }

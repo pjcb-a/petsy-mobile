@@ -11,7 +11,6 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
 import { useBusinessReviews } from "./BusinessReviewsStore";
-import { CertificationBadge } from "./CertificationBadge";
 import { businessRatingSummary } from "./ratings";
 import { categoryLabel, serviceCategory } from "./serviceCategories";
 
@@ -25,7 +24,6 @@ export function BusinessHomeScreen() {
       <Text style={styles.title}>{business.name}</Text>
       <Text style={styles.location}><Ionicons name="location-outline" size={16} color={colors.primary} /> {business.address}</Text>
       <View style={styles.badges}>
-        <CertificationBadge />
         <RatingBadge rating={businessRatingSummary(reviews, business.id)} isReady={isReady} error={error} subject={`${business.name} rating`} emptyLabel="No reviews yet" />
       </View>
       {error ? <View style={styles.reviewError}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><PrimaryButton label="Retry reviews" onPress={() => { void retryLoad(); }} /></View> : null}

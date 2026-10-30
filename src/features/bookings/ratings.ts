@@ -1,14 +1,10 @@
-import { demoRatedSitterBookings } from "@/features/demo/demoBookings";
-import { DEMO_MODE } from "@/features/demo/demoMode";
 import type { Booking } from "./BookingStore";
-
-const demoRatings = DEMO_MODE ? demoRatedSitterBookings() : [];
 
 export function ratingSummary(
   bookings: Booking[],
   sitterId: string,
 ): { average: number; count: number } | null {
-  const ratings = [...bookings, ...demoRatings]
+  const ratings = bookings
     .filter((booking) => booking.sitterId === sitterId && booking.rating)
     .map((booking) => booking.rating!.score);
   if (!ratings.length) return null;

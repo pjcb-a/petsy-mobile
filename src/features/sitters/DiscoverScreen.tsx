@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
@@ -72,10 +73,37 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         ListEmptyComponent={
           <View style={styles.emptyCard}>
             <Ionicons color={colors.primary} name="search-outline" size={28} />
-            <Text style={styles.emptyTitle}>No matches yet</Text>
-            <Text style={styles.emptyText}>
-              Try another area, pet type, or care need.
+            <Text style={styles.emptyTitle}>
+              {allSitters.length === 0 ? "No sitters yet" : "No matches yet"}
             </Text>
+            <Text style={styles.emptyText}>
+              {allSitters.length === 0
+                ? "Sitter profiles created on this device will appear here."
+                : "Try another area, pet type, or care need."}
+            </Text>
+            {allSitters.length === 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/choose-role")}
+                style={styles.emptyAction}
+              >
+                <Text style={styles.emptyActionText}>Set up sitter profile</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setQuery("");
+                  setPetType(null);
+                  setCareType(null);
+                  setMultiPetOnly(false);
+                  setExtendedStayOnly(false);
+                }}
+                style={styles.emptyAction}
+              >
+                <Text style={styles.emptyActionText}>Clear search and filters</Text>
+              </Pressable>
+            )}
           </View>
         }
         ListHeaderComponent={
@@ -83,73 +111,77 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
-              Explore sitters in Naga City and Camarines Sur.
+              Browse available sitter profiles and their care services.
             </Text>
 
-            <View style={styles.searchBar}>
-              <Ionicons
-                color={colors.textMuted}
-                name="search-outline"
-                size={20}
-              />
-              <TextInput
-                accessibilityLabel="Search sitters by name, area, or care need"
-                autoCapitalize="none"
-                onChangeText={setQuery}
-                placeholder="Name, area, or care need"
-                placeholderTextColor={colors.textMuted}
-                style={styles.searchInput}
-                value={query}
-              />
-              <Pressable
-                accessibilityLabel="Open filters"
-                accessibilityRole="button"
-                onPress={() => setFiltersOpen(true)}
-                style={styles.filterButton}
-              >
-                <Ionicons
-                  color={colors.primary}
-                  name="options-outline"
-                  size={22}
-                />
-              </Pressable>
-            </View>
+            {allSitters.length > 0 ? (
+              <>
+                <View style={styles.searchBar}>
+                  <Ionicons
+                    color={colors.textMuted}
+                    name="search-outline"
+                    size={20}
+                  />
+                  <TextInput
+                    accessibilityLabel="Search sitters by name, area, or care need"
+                    autoCapitalize="none"
+                    onChangeText={setQuery}
+                    placeholder="Name, area, or care need"
+                    placeholderTextColor={colors.textMuted}
+                    style={styles.searchInput}
+                    value={query}
+                  />
+                  <Pressable
+                    accessibilityLabel="Open filters"
+                    accessibilityRole="button"
+                    onPress={() => setFiltersOpen(true)}
+                    style={styles.filterButton}
+                  >
+                    <Ionicons
+                      color={colors.primary}
+                      name="options-outline"
+                      size={22}
+                    />
+                  </Pressable>
+                </View>
 
-            <View style={styles.chips}>
-              <FilterChip
-                label="Dogs"
-                selected={petType === "Dogs"}
-                onPress={() => setPetType(petType === "Dogs" ? null : "Dogs")}
-              />
-              <FilterChip
-                label="Cats"
-                selected={petType === "Cats"}
-                onPress={() => setPetType(petType === "Cats" ? null : "Cats")}
-              />
-              <FilterChip
-                label="Overnight"
-                selected={careType === "Overnight care"}
-                onPress={() =>
-                  setCareType(
-                    careType === "Overnight care" ? null : "Overnight care",
-                  )
-                }
-              />
-              <FilterChip
-                label="3+ pets"
-                selected={multiPetOnly}
-                onPress={() => setMultiPetOnly(!multiPetOnly)}
-              />
-            </View>
+                <View style={styles.chips}>
+                  <FilterChip
+                    label="Dogs"
+                    selected={petType === "Dogs"}
+                    onPress={() => setPetType(petType === "Dogs" ? null : "Dogs")}
+                  />
+                  <FilterChip
+                    label="Cats"
+                    selected={petType === "Cats"}
+                    onPress={() => setPetType(petType === "Cats" ? null : "Cats")}
+                  />
+                  <FilterChip
+                    label="Overnight"
+                    selected={careType === "Overnight care"}
+                    onPress={() =>
+                      setCareType(
+                        careType === "Overnight care" ? null : "Overnight care",
+                      )
+                    }
+                  />
+                  <FilterChip
+                    label="3+ pets"
+                    selected={multiPetOnly}
+                    onPress={() => setMultiPetOnly(!multiPetOnly)}
+                  />
+                </View>
 
-            <View style={styles.resultsRow}>
-              <Text style={styles.results}>
-                {sitters.length} {sitters.length === 1 ? "sitter" : "sitters"}
-              </Text>
-              <Text style={styles.resultsHint}>
-                Read profiles before planning care
-              </Text>
-            </View>
+                <View style={styles.resultsRow}>
+                  <Text style={styles.results}>
+                    {sitters.length} {sitters.length === 1 ? "sitter" : "sitters"}
+                  </Text>
+                  <Text style={styles.resultsHint}>
+                    Read profiles before planning care
+                  </Text>
+                </View>
+              </>
+            ) : null}
           </View>
         }
         renderItem={renderSitter}
@@ -271,6 +303,19 @@ const styles = StyleSheet.create({
   emptyText: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  emptyAction: {
+    minHeight: layout.minimumTouchTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.button,
+    backgroundColor: colors.primarySoft,
+  },
+  emptyActionText: {
+    color: colors.primary,
+    fontFamily: fontFamily.bold,
     fontSize: 13,
     textAlign: "center",
   },

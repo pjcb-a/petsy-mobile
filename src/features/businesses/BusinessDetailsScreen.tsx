@@ -12,7 +12,6 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
 import { useBusinessReviews } from "./BusinessReviewsStore";
-import { CertificationBadge } from "./CertificationBadge";
 import { businessRatingSummary } from "./ratings";
 import { businessReviewRestriction } from "./reviewEligibility";
 import { categoryLabel, serviceCategory } from "./serviceCategories";
@@ -36,14 +35,9 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
       <Ionicons name="arrow-back" color={colors.primary} size={19} />
       <Text style={styles.backText}>Stores</Text>
     </Pressable>
-    <Text style={styles.type}>PET BUSINESS{business.id.startsWith("seed-") ? " · SAMPLE" : ""}</Text>
+    <Text style={styles.type}>PET BUSINESS</Text>
     <Text style={styles.title}>{business.name}</Text>
     <View style={styles.location}><Ionicons name="location-outline" color={colors.primary} size={19} /><Text style={styles.locationText}>{business.address}</Text></View>
-    <CertificationBadge />
-    <View style={styles.certNotes}>
-      <Text style={styles.certNote}>Certification has not been checked through a trusted provider.</Text>
-      {business.id.startsWith("seed-") ? <Text style={styles.certNote}>This is a fictional sample listing with example photos.</Text> : null}
-    </View>
     <BusinessImages imageUris={business.imageUris} label={business.name} />
 
     <View style={styles.section}>
@@ -71,7 +65,6 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
         : !isReady ? <ActivityIndicator color={colors.primary} />
           : <>
             <RatingBadge rating={rating} isReady={isReady} error={error} subject={`${business.name} rating`} emptyLabel="No reviews yet" />
-            <Text style={styles.note}>Owner reviews on this device are not verified service experiences.</Text>
             {businessReviews.map((review) => <View key={review.id} style={styles.review}>
               <View style={styles.reviewHeader}><Text style={styles.reviewer}>{review.reviewerName}</Text><Text style={styles.stars}>{"★".repeat(review.score)}{"☆".repeat(5 - review.score)} · {review.score}/5</Text></View>
               <Text style={styles.body}>{review.comment}</Text>
@@ -92,8 +85,6 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28, marginTop: spacing.sm },
   location: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginVertical: spacing.md },
   locationText: { flex: 1, color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
-  certNotes: { gap: spacing.xs, marginTop: spacing.sm, marginBottom: spacing.lg },
-  certNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   section: { gap: spacing.md, marginTop: spacing.xxxl },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
   body: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },

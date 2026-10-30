@@ -1,43 +1,27 @@
-# Petsy MVP flow
+# Petsy frontend direction
 
-Petsy opens on a welcome screen, then asks whether the person is using the app as a pet owner or pet sitter. Each role has a required profile setup before entering its workspace. Settings can edit either profile or switch roles. This is a local role choice, not authentication or identity verification.
+Petsy has three local workspaces: pet owner, pet sitter, and pet business. Role choice and profile setup happen before entering a workspace. Role switching is a local app action, not a separate account sign-in.
 
 ## Owner flow
 
-`Welcome → Choose role → Owner profile → Home → Sitters → Sitter profile and availability → Booking form → Receipt → Booking status → Reliability rating after care`
+`Welcome → Choose owner → Complete profile and pets → Home → Browse sitters or businesses`
 
-Owners enter their name, address, pet count, pet details, and care needs. They can optionally mark individual preferred care dates or a repeating weekly pattern. These are profile preferences; the booking form still asks for exact dates for each request. The form pre-fills profile details and validates contact details, pets, dates, sitter capacity, and unavailable dates. The receipt and Bookings page show a pending status. A sitter response changes that status to accepted or declined. Once an accepted booking's end date has passed, the owner can save one 1–5 reliability rating and optional comment. Unrated sitters show no score. The booking form and status view contain clear verification and chat placeholders; neither feature sends messages or proves identity.
+Owners can manage pet details, view sitter listings created in this installation, choose a service and available dates, and record a booking request. The booking form checks contact details, pets, sitter capacity, date and time availability, and accepted-booking conflicts. A recorded request appears in Bookings and in the local sitter inbox. Owners can track status, cancel an eligible request, confirm accepted care as complete, and leave one sitter rating. Business profiles created in this installation appear in the business directory. Business reviews require a complete owner profile and cannot review a business owned by the same local account.
 
 ## Sitter flow
 
-`Welcome → Choose role → Sitter listing → Sitter home → Requests / Calendar / Settings`
+`Choose sitter → Complete listing and services → Sitter home → Requests / Calendar / Settings`
 
-The local sitter workspace uses one fixed local identity. Sitters configure their name, service area, description, care approach, pet types, experience, pet capacity, overnight stay limit, introduction preference, offered services, and per-service PHP rates. A small home screen previews this owner-facing listing and links to editing, requests, and availability. Setup can leave availability open, choose individual available dates, or repeat selected weekdays. The calendar allows day-by-day overrides. The combined availability appears on the owner-facing sitter profile and is checked during booking and acceptance. Requests show the owner's supplied address, contact, and pet details. The sitter can accept or decline a pending request and see their locally recorded reliability score. This is not account authentication.
+Sitters enter their public profile, pet types, experience, capacity, care approach, offered services, PHP rates, and an availability schedule with time ranges. The calendar supports individual date and time overrides. Pending requests can be accepted or declined. Acceptance refreshes local bookings and availability and rechecks conflicts.
 
-## Data and delivery boundary
+## Business flow
 
-Profiles, bookings, ratings, active role, and availability are saved with AsyncStorage on this device. A booking entered in owner mode appears in sitter mode on the same device. It is **not delivered to another device or real sitter**, so the UI says "request recorded" rather than claiming it was sent over a network. The UI displays load, validation, and save errors with retry paths. Existing care request drafts and blocked dates are migrated; drafts remain unsent.
+`Choose pet business → Complete business profile and services → Business home / Settings`
 
-The four sitter profiles and PHP rates are seed records for development. Once a sitter completes their own listing, its services, prices, limits, and public details replace the first seed record's values. Previously saved local sitter profiles without these new fields return to listing setup rather than inheriting a seed sitter's prices. Local ratings cannot be treated as public reputation or fraud-resistant reviews. Before a public release, replace the remaining seeded profiles with consented profiles and confirmed rates, and add authenticated accounts plus server-enforced rating eligibility. Avoid verification badges, payments, or live chat until those services are real.
+Business owners can save a name, description, address, images, and services. The saved business appears in the owner directory on this device. A business cannot review itself.
 
-## Frontend organization
+## Data and UI boundary
 
-```text
-src/app/                    Expo Router routes and role gates
-src/features/roles/         Role selection and local role state
-src/features/profiles/      Role profiles and optional schedule picker
-src/features/home/          Owner home
-src/features/sitters/       Search, profiles, seed records
-src/features/bookings/      Booking form, receipt, status, local store
-src/features/availability/  Calendar, date utilities, local store
-src/features/sitterWorkspace/  Sitter home, requests, and calendar screens
-src/features/settings/      Role switching, safety and data information
-src/components/             Shared navigation, branding, and controls
-src/styles/global.ts        Brand colors, spacing, typography, radii
-```
+Profiles, pets, availability, bookings, ratings, reviews, and active role use AsyncStorage. They remain on this device. There are no built-in sitter or business listings on a fresh installation. Discovery screens therefore have empty states until local profiles are created. A request is **recorded locally** and does not reach another device or person. The UI must keep that distinction clear and provide loading, validation, save-error, and retry states.
 
-The old `/requests` URLs redirect to `/bookings` so existing links keep working.
-
-## Backend connection
-
-React Native, Express, and Supabase/PostgreSQL remain viable. Before claiming cross-device request delivery, add authentication and server-owned booking state. The mobile app should call an HTTPS API; Express should verify identity, authorize owner and sitter actions, validate availability and booking transitions, and persist them in PostgreSQL. The client should show “sent” only after the API confirms delivery. Availability must be fetched from the server and checked again during request submission; a local calendar alone cannot prevent double bookings. In-app chat and identity verification need separate real services and policies.
+The repository does not contain authentication, a network API, chat, payments, or verification. Do not represent these as active capabilities in frontend copy. `src/app/` owns routes, `src/features/` owns screens and behavior, `src/components/` holds shared controls, and `src/styles/global.ts` holds brand values. See [SKILLS.md](../SKILLS.md) for the detailed code map.
