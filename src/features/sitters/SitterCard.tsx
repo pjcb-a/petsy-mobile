@@ -14,7 +14,9 @@ import {
   type Sitter,
 } from "./model";
 import { SitterRating, sitterRatingLabel } from "./SitterRating";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { sitterLocation } from "./useSitters";
+import { useSitterDirectory } from "./SitterDirectoryStore";
 
 export const SitterCard = memo(function SitterCard({
   sitter,
@@ -27,7 +29,8 @@ export const SitterCard = memo(function SitterCard({
     error: ratingsError,
   } = useBookings();
   const rating = ratingSummary(bookings, sitter.id);
-  const ratingProps = { rating, isReady: ratingsReady, error: ratingsError };
+  const { ratings } = useSitterDirectory();
+  const ratingProps = { rating: isBackendConfigured ? ratings[sitter.id] ?? null : rating, isReady: isBackendConfigured || ratingsReady, error: isBackendConfigured ? null : ratingsError };
   const startingService = sitter.services.reduce((lowest, service) =>
     service.price < lowest.price ? service : lowest,
   );

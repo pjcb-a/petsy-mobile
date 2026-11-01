@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import type { AddressInfo } from "node:net";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type pg from "pg";
+
+import { createApp } from "./app.js";
+import type { BackendConfig } from "./config.js";
+
+const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
+const ownerId = "c33576f1-0371-45a8-865e-829ee990174e";
+const date = "2026-11-02";
+const range = { start: "20:00", end: "08:00", overnight: true };
+const config: BackendConfig = {
+  databaseUrl: "postgresql://user:password@localhost:5432/petsy",
+  supabaseUrl: "https://example.supabase.co", supabasePublishableKey: "example",
+  port: 3001, corsOrigins: ["http://localhost:8082"],
+};
+
+test("sitter availability writes require sitter role and are readable across accounts", async () => {
+  const writes: { accountId: string; date: string; closed: boolean | null; range: typeof range | null }[] = [];
+  let booked = false;
+  const query = async (sql: string, values?: unknown[]) => {
+    if (sql.includes("for update of sitter"))
+      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId }] : [] };
+    if (sql.includes("from public.petsy_booking_occupancy"))
+      return { rows: booked ? [{ care_date: date }] : [] };
+    if (sql.includes("insert into public.petsy_sitter_availability")) {
+      if (values?.[0] !== sitterId) return { rows: [] };
+      if (sql.includes("cross join unnest")) {
+        const dates = values?.[1] as string[];
+        for (const careDate of dates) {
+          const existing = writes.find((item) => item.date === careDate);
+          if (existing) { existing.closed = false; existing.range = JSON.parse(values?.[2] as string); }
+          else writes.push({ accountId: sitterId, date: careDate, closed: false, range: JSON.parse(values?.[2] as string) });
+        }
+        return { rows: dates.map((careDate) => ({ date: careDate })) };
+      }
+      const existing = writes.find((item) => item.date === values?.[1]);
+      if (existing) existing.closed = values?.[2] as boolean | null;
+      else writes.push({ accountId: sitterId, date: values?.[1] as string, closed: values?.[2] as boolean | null, range: null });
+      return { rows: [{ date: values?.[1] }] };
+    }
+    if (sql.includes("from public.petsy_sitter_availability availability"))
+      return { rows: writes.filter((item) => item.closed !== null || item.range !== null).map((item) => ({
+        account_id: item.accountId, date: item.date, closed: item.closed, range: item.range,
+      })) };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool;
+  const auth = { auth: { getUser: async (token: string) => ({
+    data: { user: token === "sitter" ? { id: sitterId } : token === "owner" ? { id: ownerId } : null },
+    error: token === "sitter" || token === "owner" ? null : new Error("Invalid"),
+  }) } } as unknown as SupabaseClient;
+  const server = createApp({ config, pool, auth }).listen(0);
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const put = (path: string, token: string, body: unknown) => fetch(`${base}${path}`, {
+    method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  try {
+    assert.equal((await fetch(`${base}/v1/sitter-availability`)).status, 401);
+    assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: ["2026-02-30"], range })).status, 422);
+    assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: [date], range: { ...range, overnight: false } })).status, 422);
+    assert.equal((await put("/v1/me/sitter/availability", "owner", { dates: [date], range })).status, 403);
+    assert.equal(writes.length, 0);
+    assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: [date], range })).status, 200);
+    assert.equal((await put(`/v1/me/sitter/availability/${date}`, "owner", { closed: true })).status, 403);
+    assert.equal((await put(`/v1/me/sitter/availability/${date}`, "sitter", { closed: true })).status, 200);
+    const listing = await fetch(`${base}/v1/sitter-availability`, { headers: { Authorization: "Bearer owner" } });
+    assert.equal(listing.status, 200);
+    assert.deepEqual(await listing.json(), { availability: [
+      { sitterId: `sitter-${sitterId}`, date, closed: true, range },
+    ] });
+    assert.equal((await put(`/v1/me/sitter/availability/${date}`, "sitter", { closed: null })).status, 200);
+    booked = true;
+    assert.equal((await put(`/v1/me/sitter/availability/${date}`, "sitter", { closed: true })).status, 409);
+    assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: [date], range })).status, 409);
+    booked = false;
+    const reset = await fetch(`${base}/v1/sitter-availability`, { headers: { Authorization: "Bearer owner" } });
+    assert.deepEqual(await reset.json(), { availability: [
+      { sitterId: `sitter-${sitterId}`, date, closed: null, range },
+    ] });
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});

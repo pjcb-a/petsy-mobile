@@ -10,6 +10,8 @@ import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { isDateBooked } from "@/features/bookings/bookingDates";
 import { useBookings } from "@/features/bookings/BookingStore";
+import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useAvailability } from "./AvailabilityStore";
@@ -36,6 +38,7 @@ export function AvailabilityCalendar({
     error,
     isBlocked,
     isDateClosed,
+    isDateOccupied,
     getRanges,
     toggleDate,
     setDateRanges,
@@ -47,7 +50,8 @@ export function AvailabilityCalendar({
     error: bookingsError,
     retryLoad: retryBookings,
   } = useBookings();
-  const ready = isReady && bookingsReady;
+  const remoteSchedule = isBackendConfigured && sitterId !== CURRENT_SITTER_ID;
+  const ready = isReady && (remoteSchedule || bookingsReady);
   const now = new Date();
   const month = new Date(
     now.getFullYear(),
@@ -64,7 +68,7 @@ export function AvailabilityCalendar({
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
   const selectedDate = selectedDates[0] ?? null;
   const selectedBooked = selectedDate
-    ? isDateBooked(bookings, sitterId, selectedDate)
+    ? isDateOccupied(sitterId, selectedDate) || (!remoteSchedule && isDateBooked(bookings, sitterId, selectedDate))
     : false;
   const selectedClosed = selectedDate
     ? isDateClosed(sitterId, selectedDate)
@@ -88,7 +92,7 @@ export function AvailabilityCalendar({
         new Date(month.getFullYear(), month.getMonth(), day, 12),
       );
       const past = date < today;
-      const booked = isDateBooked(bookings, sitterId, date);
+      const booked = isDateOccupied(sitterId, date) || (!remoteSchedule && isDateBooked(bookings, sitterId, date));
       const blocked = isBlocked(sitterId, date);
       const status = booked ? "booked" : blocked ? "unavailable" : "open";
       markedDates[date] = {
@@ -144,7 +148,7 @@ export function AvailabilityCalendar({
     if (selectedDates.includes(date)) {
       setSelectedDates((current) => current.filter((item) => item !== date));
       if (editingDate === date) setEditingDate(null);
-    } else if (!editable || !isDateBooked(bookings, sitterId, date)) {
+    } else if (!editable || (!isDateOccupied(sitterId, date) && !isDateBooked(bookings, sitterId, date))) {
       setSelectedDates((current) => [...current, date].sort());
     }
     setActionError(null);
@@ -160,14 +164,14 @@ export function AvailabilityCalendar({
       item.setDate(item.getDate() + offset);
       return localIsoDate(item);
     }).filter(
-      (item) => item >= today && !isDateBooked(bookings, sitterId, item),
+      (item) => item >= today && !isDateOccupied(sitterId, item) && !isDateBooked(bookings, sitterId, item),
     );
     setSelectedDates((current) => [...new Set([...current, ...week])].sort());
   }
 
   return (
     <View style={styles.container}>
-      {!ready && !error && !bookingsError && (
+      {!ready && !error && (remoteSchedule || !bookingsError) && (
         <ActivityIndicator color={colors.primary} style={styles.loading} />
       )}
       {error && (
@@ -185,7 +189,7 @@ export function AvailabilityCalendar({
           </Pressable>
         </View>
       )}
-      {bookingsError && (
+      {!remoteSchedule && bookingsError && (
         <View style={styles.errorBox}>
           <Text accessibilityRole="alert" style={styles.errorText}>
             Booked dates could not be loaded.
@@ -245,10 +249,17 @@ export function AvailabilityCalendar({
             </View>
           </View>
           <Text style={styles.note}>
-            {editable
+            {remoteSchedule
+              ? "This shared schedule includes accepted bookings. Refresh it before choosing dates."
+              : editable
               ? "Tap one or more dates, or select a week. Booked dates cannot be changed."
               : "Tap a date to see its saved hours. Availability is a planning guide until a sitter confirms your request."}
           </Text>
+          {isBackendConfigured ? <Pressable
+            accessibilityRole="button"
+            onPress={() => { void retryLoad(); }}
+            style={styles.editButton}
+          ><Text style={styles.editButtonText}>Refresh calendar</Text></Pressable> : null}
           {editable && selectedDate ? (
             <View style={styles.legend}>
               <Pressable

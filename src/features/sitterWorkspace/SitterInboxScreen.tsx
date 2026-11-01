@@ -25,6 +25,7 @@ import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
 import { exceedsKnownCapacity } from "@/features/sitters/model";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -143,6 +144,7 @@ export function SitterInboxScreen() {
     bookings,
     isReady,
     error,
+    syncError,
     retryLoad,
     getCurrentBookings,
     respondToBooking,
@@ -173,6 +175,11 @@ export function SitterInboxScreen() {
     setBusyId(id);
     setActionError(null);
     try {
+      if (isBackendConfigured) {
+        await respondToBooking(id, status);
+        await retryAvailability();
+        return;
+      }
       if (status === "accepted") {
         const [availabilityLoaded, bookingsLoaded] = await Promise.all([
           retryAvailability(),
@@ -268,8 +275,8 @@ export function SitterInboxScreen() {
         }
       }
       await respondToBooking(id, status);
-    } catch {
-      setActionError("The response could not be saved. Please try again.");
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "The response could not be saved. Please try again.");
     } finally {
       setBusyId(null);
     }
@@ -289,6 +296,11 @@ export function SitterInboxScreen() {
             <Text style={styles.subtitle}>
               Review pet details before you respond.
             </Text>
+            {isBackendConfigured ? <Pressable accessibilityRole="button"
+              onPress={() => { void retryLoad(); }} style={styles.retryRow}>
+              <Text style={styles.retryText}>Refresh requests</Text>
+            </Pressable> : null}
+            {syncError ? <Text accessibilityRole="alert" style={styles.errorText}>{syncError}</Text> : null}
             <View style={styles.profileSelect}>
               <Text style={styles.profileSelectText}>
                 {sitter?.name ?? "Your sitter profile"}
@@ -346,7 +358,9 @@ export function SitterInboxScreen() {
               />
               <Text style={styles.emptyTitle}>No requests for you yet</Text>
               <Text style={styles.subtitle}>
-                Booking requests recorded on this device will appear here.
+                {isBackendConfigured
+                  ? "Requests sent to your account will appear here. Petsy checks for updates while the app is open."
+                  : "Booking requests recorded on this device will appear here."}
               </Text>
             </View>
           )

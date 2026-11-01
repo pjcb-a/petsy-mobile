@@ -13,6 +13,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
@@ -25,14 +27,15 @@ export function BookingStatusScreen({
 }: {
   bookingId: string | undefined;
 }) {
-  const { bookings, isReady, error, retryLoad, completeBooking } =
+  const { bookings, isReady, error, syncError, retryLoad, completeBooking } =
     useBookings();
   const { owner } = useProfiles();
+  const { accountId } = useRole();
   const [completing, setCompleting] = useState(false);
   const completingRef = useRef(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const booking = bookings.find((item) => item.id === bookingId);
-  const isOwner = booking ? isBookingOwner(booking, owner?.email) : false;
+  const isOwner = booking ? isBookingOwner(booking, owner?.email, accountId) : false;
 
   async function confirmCompletion() {
     if (!booking || completingRef.current) return;
@@ -99,7 +102,7 @@ export function BookingStatusScreen({
       <BookingStatusBadge status={booking.status} />
       <Text style={styles.statusExplanation}>
         {booking.status === "pending"
-          ? "Waiting for a response in the sitter workspace on this device."
+          ? isBackendConfigured ? "Waiting for the sitter to respond." : "Waiting for a response in the sitter workspace on this device."
           : booking.status === "accepted"
             ? "The request was accepted in the sitter workspace. Confirm details directly before care begins."
             : booking.status === "completed"
@@ -184,8 +187,11 @@ export function BookingStatusScreen({
         </View>
       ) : null}
       <Text style={styles.localNote}>
-        Booking changes on this device are not delivered to another device yet.
+        {isBackendConfigured
+          ? "This booking is saved to your account. Petsy checks for updates while the app is open; you can also refresh Bookings."
+          : "Booking changes on this device are not delivered to another device yet."}
       </Text>
+      {syncError ? <Text accessibilityRole="alert" style={styles.error}>{syncError}</Text> : null}
     </Screen>
   );
 }

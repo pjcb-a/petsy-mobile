@@ -11,11 +11,13 @@ import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useBusinessReviews } from "./BusinessReviewsStore";
+import { useBusinessDirectory } from "./BusinessDirectoryStore";
 import { businessReviewRestriction } from "./reviewEligibility";
 import { useBusinesses } from "./useBusinesses";
 
 export function BusinessReviewScreen({ businessId }: { businessId: string | undefined }) {
   const business = useBusinesses().find((item) => item.id === businessId);
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { reviews, isReady, error: loadError, retryLoad, submitReview } = useBusinessReviews();
   const { role, accountId } = useRole();
   const { owner } = useProfiles();
@@ -45,8 +47,10 @@ export function BusinessReviewScreen({ businessId }: { businessId: string | unde
     }
   }
 
+  if (!business && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!business && directoryError) return <Screen><Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text><PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} /></Screen>;
   if (!business) return <Screen><Text style={styles.title}>Business unavailable</Text><PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} /></Screen>;
-  if (!isReady) return <Screen>
+  if (!isReady || loadError) return <Screen>
     {loadError ? <View style={styles.section}><Text accessibilityRole="alert" style={styles.error}>{loadError}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View> : <ActivityIndicator color={colors.primary} />}
   </Screen>;
   const restriction = businessReviewRestriction(business, accountId, reviews);

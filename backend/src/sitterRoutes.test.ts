@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import type { AddressInfo } from "node:net";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type pg from "pg";
+
+import { createApp } from "./app.js";
+import type { BackendConfig } from "./config.js";
+import { validSitter } from "./sitterFixture.js";
+
+const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
+const config: BackendConfig = {
+  databaseUrl: "postgresql://user:password@localhost:5432/petsy",
+  supabaseUrl: "https://example.supabase.co", supabasePublishableKey: "example",
+  port: 3001, corsOrigins: ["http://localhost:8082"],
+};
+
+test("sitter route saves only for the verified sitter account and returns directory IDs", async () => {
+  const writes: unknown[][] = [];
+  let booked = false;
+  const query = async (sql: string, values?: unknown[]) => {
+    if (sql.includes("from public.petsy_booking_occupancy")) return { rows: booked ? [{ care_date: "2026-11-02" }] : [] };
+    if (sql.includes("insert into public.petsy_sitter_profiles")) {
+      writes.push(values ?? []);
+      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
+    }
+    if (sql.includes("from public.petsy_sitter_profiles order by"))
+      return { rows: [{ account_id: sitterId, profile: validSitter }] };
+    if (sql.includes("from public.petsy_sitter_profiles where account_id"))
+      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool;
+  const auth = { auth: { getUser: async (token: string) => ({
+    data: { user: token === "sitter" ? { id: sitterId } : token === "owner" ? { id: "c33576f1-0371-45a8-865e-829ee990174e" } : null },
+    error: token === "sitter" || token === "owner" ? null : new Error("Invalid"),
+  }) } } as unknown as SupabaseClient;
+  const server = createApp({ config, pool, auth }).listen(0);
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const anonymous = await fetch(`${base}/v1/sitters`);
+    assert.equal(anonymous.status, 401);
+    const invalid = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Incomplete" }) });
+    assert.equal(invalid.status, 422);
+    assert.equal(writes.length, 0);
+    const wrongRole = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+      body: JSON.stringify(validSitter) });
+    assert.equal(wrongRole.status, 403);
+    const saved = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify(validSitter) });
+    assert.equal(saved.status, 200);
+    assert.equal(writes[0]?.[0], "c33576f1-0371-45a8-865e-829ee990174e");
+    assert.equal(writes[1]?.[0], sitterId);
+    booked = true;
+    const scheduleChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule,
+        weeklyRanges: { ...validSitter.schedule.weeklyRanges,
+          "1": { start: "09:00", end: "17:00", overnight: false } } } }) });
+    assert.equal(scheduleChange.status, 409);
+    const textChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, description: "I care for pets at home and on walks every weekend." }) });
+    assert.equal(textChange.status, 200);
+    const own = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer sitter" } });
+    assert.deepEqual(await own.json(), { sitter: validSitter });
+    const other = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer owner" } });
+    assert.deepEqual(await other.json(), { sitter: null });
+    const directory = await fetch(`${base}/v1/sitters`, { headers: { Authorization: "Bearer owner" } });
+    assert.equal(directory.status, 200);
+    const data = await directory.json() as { sitters: { id: string }[] };
+    assert.deepEqual(data.sitters.map((item) => item.id), [`sitter-${sitterId}`]);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});

@@ -7,10 +7,14 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
+import { AuthProvider, useAuth } from "@/features/auth/AuthStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
+import { BusinessDirectoryProvider } from "@/features/businesses/BusinessDirectoryStore";
 import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { ProfileProvider } from "@/features/profiles/ProfileStore";
 import { RoleProvider } from "@/features/roles/RoleStore";
+import { SitterDirectoryProvider } from "@/features/sitters/SitterDirectoryStore";
+import { isBackendRequested } from "@/lib/backendConfig";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -32,18 +36,32 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <RoleProvider>
-        <ProfileProvider>
-          <AvailabilityProvider>
-            <BookingProvider>
-              <BusinessReviewsProvider>
-                <StatusBar style="dark" />
-                <Stack screenOptions={{ headerShown: false }} />
-              </BusinessReviewsProvider>
-            </BookingProvider>
-          </AvailabilityProvider>
-        </ProfileProvider>
-      </RoleProvider>
+      <AuthProvider>
+        <AccountWorkspace />
+      </AuthProvider>
     </SafeAreaProvider>
+  );
+}
+
+function AccountWorkspace() {
+  const { user } = useAuth();
+  const workspaceKey = isBackendRequested ? user?.id ?? "signed-out" : "local";
+  return (
+    <RoleProvider key={workspaceKey}>
+      <ProfileProvider>
+            <SitterDirectoryProvider>
+              <AvailabilityProvider>
+                <BookingProvider>
+                  <BusinessDirectoryProvider>
+                    <BusinessReviewsProvider>
+                      <StatusBar style="dark" />
+                      <Stack screenOptions={{ headerShown: false }} />
+                    </BusinessReviewsProvider>
+                  </BusinessDirectoryProvider>
+                </BookingProvider>
+              </AvailabilityProvider>
+            </SitterDirectoryProvider>
+      </ProfileProvider>
+    </RoleProvider>
   );
 }

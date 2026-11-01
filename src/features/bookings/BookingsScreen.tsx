@@ -17,6 +17,7 @@ import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { FilterChip } from "@/features/sitters/FilterChip";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
@@ -86,7 +87,7 @@ function BookingSeparator() {
 }
 
 export function BookingsScreen() {
-  const { bookings, isReady, error, retryLoad } = useBookings();
+  const { bookings, isReady, error, syncError, retryLoad } = useBookings();
   const { owner } = useProfiles();
   const { accountId } = useRole();
   const [selectedFilter, setSelectedFilter] = useState<RequestFilter>("all");
@@ -97,7 +98,7 @@ export function BookingsScreen() {
       if (
         booking.ownerAccountId
           ? booking.ownerAccountId !== accountId
-          : !isBookingOwner(booking, owner?.email)
+          : !isBookingOwner(booking, owner?.email, accountId)
       )
         continue;
       if (booking.status === "completed") completed.push(booking);
@@ -193,6 +194,11 @@ export function BookingsScreen() {
             <Text style={styles.subtitle}>
               Track each request as it moves from pending to a sitter response.
             </Text>
+            {isBackendConfigured ? <Pressable accessibilityRole="button"
+              onPress={() => { void retryLoad(); }} style={styles.refreshButton}>
+              <Text style={styles.refreshText}>Refresh bookings</Text>
+            </Pressable> : null}
+            {syncError ? <Text accessibilityRole="alert" style={styles.errorText}>{syncError}</Text> : null}
             <View style={styles.filters}>
               {requestFilters.map((filter) => (
                 <FilterChip
@@ -244,6 +250,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.xl,
   },
+  refreshButton: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  refreshText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   filters: {
     flexDirection: "row",
     flexWrap: "wrap",

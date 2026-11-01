@@ -9,11 +9,17 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { hasBookingDateConflict } from "./bookingDates";
 import type { Booking } from "./BookingStore";
 
+function followingDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return localIsoDate(new Date(year, month - 1, day + 1, 12));
+}
+
 type Props = {
   sitterId: string;
   serviceName: string;
   bookings: Booking[];
   isBlocked: (sitterId: string, date: string) => boolean;
+  isDateOccupied: (sitterId: string, date: string) => boolean;
   selectedDates: string[];
   onChange: (dates: string[]) => void;
 };
@@ -23,6 +29,7 @@ export function BookingDateCalendar({
   serviceName,
   bookings,
   isBlocked,
+  isDateOccupied,
   selectedDates,
   onChange,
 }: Props) {
@@ -38,7 +45,9 @@ export function BookingDateCalendar({
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
     const past = date < today;
-    const booked = hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
+    const booked = isDateOccupied(sitterId, date) ||
+      (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
+      hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
     const blocked = isBlocked(sitterId, date);
     const selected = selectedDates.includes(date);
     const status = booked ? "booked" : blocked ? "unavailable" : "open";
@@ -76,6 +85,8 @@ export function BookingDateCalendar({
     if (
       date < today ||
       isBlocked(sitterId, date) ||
+      isDateOccupied(sitterId, date) ||
+      (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
       hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care")
     )
       return;

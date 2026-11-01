@@ -1,0 +1,159 @@
+import type { Express } from "express";
+import type pg from "pg";
+import { z } from "zod";
+
+import { businessSchema, reviewSchema, type BusinessInput } from "./businessSchema.js";
+
+type BusinessRow = {
+  account_id: string;
+  name: string;
+  description: string;
+  address: string;
+  image_paths: string[] | null;
+  services: BusinessInput["services"];
+};
+
+type ReviewRow = {
+  id: string;
+  business_owner_id: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  score: number;
+  comment: string;
+  created_at: Date | string;
+};
+
+const businessId = (accountId: string) => `business-${accountId}`;
+const toBusiness = (row: BusinessRow) => ({
+  id: businessId(row.account_id),
+  ownerAccountId: row.account_id,
+  name: row.name,
+  description: row.description,
+  address: row.address,
+  imageUris: [] as string[],
+  imagePaths: row.image_paths ?? null,
+  services: row.services.map((service) => ({ ...service, imageUris: [] as string[],
+    imagePaths: service.imagePaths ?? null })),
+});
+const toReview = (row: ReviewRow, viewerId: string) => ({
+  id: row.id,
+  businessId: businessId(row.business_owner_id),
+  reviewerAccountId: row.reviewer_id === viewerId ? viewerId : "",
+  reviewerName: row.reviewer_name,
+  score: row.score,
+  comment: row.comment,
+  createdAt: new Date(row.created_at).toISOString(),
+});
+
+const businessColumns = "account_id, name, description, address, image_paths, services";
+
+export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
+  app.get("/v1/businesses", async (_request, response) => {
+    const result = await pool.query<BusinessRow>(
+      `select ${businessColumns} from public.petsy_businesses order by updated_at desc, account_id`,
+    );
+    response.json({ businesses: result.rows.map(toBusiness) });
+  });
+
+  app.get("/v1/me/business", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<BusinessRow>(
+      `select ${businessColumns} from public.petsy_businesses where account_id = $1`,
+      [accountId],
+    );
+    response.json({ business: result.rows[0] ? toBusiness(result.rows[0]) : null });
+  });
+
+  app.put("/v1/me/business", async (request, response) => {
+    const parsed = businessSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Complete the business profile" });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const business = parsed.data;
+    const allPaths = [
+      ...business.imagePaths,
+      ...business.services.flatMap((service) => service.imagePaths),
+    ];
+    if (allPaths.some((path) => !path.startsWith(`${accountId}/`))) {
+      response.status(422).json({ error: "Business images must belong to your account." });
+      return;
+    }
+    const result = await pool.query<BusinessRow>(
+      `insert into public.petsy_businesses (account_id, name, description, address, image_paths, services)
+       select id, $2, $3, $4, $5::jsonb, $6::jsonb from public.petsy_accounts
+       where id = $1 and active_role = 'pet-business'
+       on conflict (account_id) do update set name = excluded.name,
+         description = excluded.description, address = excluded.address,
+         image_paths = excluded.image_paths, services = excluded.services, updated_at = now()
+       returning ${businessColumns}`,
+      [accountId, business.name, business.description, business.address,
+        JSON.stringify(business.imagePaths), JSON.stringify(business.services)],
+    );
+    if (!result.rows[0]) {
+      response.status(403).json({ error: "Choose the pet-business role before saving." });
+      return;
+    }
+    response.json({ business: toBusiness(result.rows[0]) });
+  });
+
+  app.get("/v1/business-reviews", async (_request, response) => {
+    const result = await pool.query<ReviewRow>(
+      `select id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at
+       from public.petsy_business_reviews order by created_at desc, id`,
+    );
+    const viewerId = response.locals.userId as string;
+    response.json({ reviews: result.rows.map((row) => toReview(row, viewerId)) });
+  });
+
+  app.post("/v1/businesses/:id/reviews", async (request, response) => {
+    const ownerId = typeof request.params.id === "string" && request.params.id.startsWith("business-")
+      ? request.params.id.slice("business-".length) : "";
+    if (!z.uuid().safeParse(ownerId).success) {
+      response.status(404).json({ error: "Business unavailable" });
+      return;
+    }
+    const parsed = reviewSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Choose 1–5 stars and write a review of up to 500 characters." });
+      return;
+    }
+    const reviewerId = response.locals.userId as string;
+    if (ownerId === reviewerId) {
+      response.status(403).json({ error: "You cannot review your own business." });
+      return;
+    }
+    const result = await pool.query<ReviewRow>(
+      `insert into public.petsy_business_reviews
+         (business_owner_id, reviewer_id, reviewer_name, score, comment)
+       select business.account_id, owner.account_id, owner.name, $3, $4
+       from public.petsy_businesses business
+       join public.petsy_owner_profiles owner on owner.account_id = $2
+       join public.petsy_accounts account on account.id = owner.account_id
+       where business.account_id = $1 and account.active_role = 'owner'
+       on conflict (business_owner_id, reviewer_id) do nothing
+       returning id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at`,
+      [ownerId, reviewerId, parsed.data.score, parsed.data.comment],
+    );
+    if (!result.rows[0]) {
+      const state = await pool.query<{ business_exists: boolean; owner_ready: boolean; reviewed: boolean }>(
+        `select exists(select 1 from public.petsy_businesses where account_id = $1) as business_exists,
+          exists(select 1 from public.petsy_owner_profiles owner
+            join public.petsy_accounts account on account.id = owner.account_id
+            where owner.account_id = $2 and account.active_role = 'owner') as owner_ready,
+          exists(select 1 from public.petsy_business_reviews
+            where business_owner_id = $1 and reviewer_id = $2) as reviewed`,
+        [ownerId, reviewerId],
+      );
+      const status = state.rows[0];
+      response.status(!status?.business_exists ? 404 : !status.owner_ready ? 403 : 409).json({
+        error: !status?.business_exists ? "Business unavailable"
+          : !status.owner_ready ? "Complete your owner profile before reviewing."
+            : "You have already reviewed this business.",
+      });
+      return;
+    }
+    response.status(201).json({ review: toReview(result.rows[0], reviewerId) });
+  });
+}

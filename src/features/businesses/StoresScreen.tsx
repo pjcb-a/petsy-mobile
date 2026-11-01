@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
@@ -19,6 +20,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessCard } from "./BusinessCard";
+import { useBusinessDirectory } from "./BusinessDirectoryStore";
 import { useBusinessReviews } from "./BusinessReviewsStore";
 import {
   filterBusinesses,
@@ -27,6 +29,7 @@ import {
 import type { BusinessProfile } from "./model";
 import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 function renderBusiness({ item }: ListRenderItemInfo<BusinessProfile>) {
   return <BusinessCard business={item} />;
@@ -38,6 +41,7 @@ function ListSeparator() {
 
 export function StoresScreen() {
   const businesses = useBusinesses();
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { error, retryLoad } = useBusinessReviews();
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] =
@@ -70,6 +74,8 @@ export function StoresScreen() {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={results}
+        onRefresh={isBackendConfigured ? () => { void Promise.all([retryDirectory(), retryLoad()]); } : undefined}
+        refreshing={isBackendConfigured && !directoryReady}
         keyExtractor={(business) => business.id}
         keyboardShouldPersistTaps="always"
         ItemSeparatorComponent={ListSeparator}
@@ -78,10 +84,16 @@ export function StoresScreen() {
             <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
-              {businesses.length
+              {isBackendConfigured
+                ? "Browse business profiles shared by Petsy members. Pictures are available only on the owner's device for now."
+                : businesses.length
                 ? "Browse pet services and business profiles saved on this device."
                 : "Business profiles created on this device will appear here."}
             </Text>
+            {directoryError ? <View style={styles.reviewError}>
+              <Text accessibilityRole="alert" style={styles.errorText}>{directoryError}</Text>
+              <PrimaryButton label="Retry businesses" onPress={() => { void retryDirectory(); }} />
+            </View> : null}
 
             {businesses.length > 0 ? (
               <>
@@ -168,7 +180,7 @@ export function StoresScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={
+        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> :
           <View style={styles.empty}>
             <Ionicons
               name={hasSearch ? "search-outline" : "storefront-outline"}
@@ -181,7 +193,7 @@ export function StoresScreen() {
             <Text style={styles.emptyText}>
               {hasSearch
                 ? "Try another business name or service category."
-                : "Create a pet business profile to add your first listing."}
+                : isBackendConfigured ? "No business has published a profile yet." : "Create a pet business profile to add your first listing."}
             </Text>
             {hasSearch ? (
               <View style={styles.clearSearchButton}>

@@ -9,6 +9,7 @@ export type BusinessService = {
   category?: BusinessServiceCategory;
   description: string;
   imageUris: string[];
+  imagePaths?: string[] | null;
 };
 
 export type BusinessProfileInput = {
@@ -16,6 +17,7 @@ export type BusinessProfileInput = {
   description: string;
   address: string;
   imageUris: string[];
+  imagePaths?: string[] | null;
   services: BusinessService[];
 };
 
@@ -32,7 +34,7 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
       typeof business.name !== "string" || business.name.trim().length < 2 || business.name.length > 80 ||
       typeof business.description !== "string" || business.description.trim().length < 10 || business.description.length > 500 ||
       typeof business.address !== "string" || business.address.trim().length < 5 || business.address.length > 200 ||
-      !isImages(business.imageUris) || !Array.isArray(business.services) ||
+      !isImages(business.imageUris) || !isImagePaths(business.imagePaths) || !Array.isArray(business.services) ||
       business.services.length < 1 || business.services.length > 10) return false;
   const serviceIds = new Set<string>();
   for (const value of business.services) {
@@ -42,7 +44,7 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
         typeof service.name !== "string" || service.name.trim().length < 2 || service.name.length > 80 ||
         (service.category !== undefined && !isBusinessServiceCategory(service.category)) ||
         typeof service.description !== "string" || service.description.trim().length < 5 || service.description.length > 250 ||
-        !isImages(service.imageUris)) return false;
+        !isImages(service.imageUris) || !isImagePaths(service.imagePaths)) return false;
     serviceIds.add(service.id);
   }
   return true;
@@ -50,6 +52,11 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
 
 function isImages(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= 8 && value.every((uri) => typeof uri === "string" && uri.length > 0);
+}
+
+function isImagePaths(value: unknown): value is string[] | null | undefined {
+  return value === undefined || value === null ||
+    (Array.isArray(value) && value.length <= 8 && value.every((path) => typeof path === "string"));
 }
 
 export function hasCompleteBusinessProfile(value: BusinessProfile | null): boolean {

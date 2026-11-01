@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -18,10 +18,13 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { useAuth } from "@/features/auth/AuthStore";
+import { isBackendRequested } from "@/lib/backendConfig";
 
 import { useRole, type AppRole } from "./RoleStore";
 
 export function RoleChoiceScreen() {
+  const { user, isReady: authReady } = useAuth();
   const { role, accountId, isReady, error, chooseRole, retryLoad } = useRole();
   const {
     owner,
@@ -53,11 +56,13 @@ export function RoleChoiceScreen() {
               : "/setup-profile",
       );
     } catch {
-      // RoleStore displays the storage error and keeps this screen open.
+      // RoleStore displays the save error and keeps this screen open.
     } finally {
       setChoosing(null);
     }
   }
+
+  if (isBackendRequested && authReady && !user) return <Redirect href="/sign-in" />;
 
   return (
     <Screen>

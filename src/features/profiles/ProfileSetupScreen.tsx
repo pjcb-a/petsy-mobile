@@ -58,7 +58,7 @@ export function ProfileSetupScreen() {
     return (
       <Screen>
         <Text accessibilityRole="alert" style={{ color: colors.error }}>
-          This business belongs to another local account.
+          This business belongs to another account.
         </Text>
         <PrimaryButton
           label="Choose role"

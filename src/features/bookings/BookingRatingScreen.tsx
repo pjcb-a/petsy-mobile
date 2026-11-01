@@ -13,6 +13,7 @@ import {
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
@@ -31,6 +32,7 @@ export function BookingRatingScreen({
     rateBooking,
   } = useBookings();
   const { owner } = useProfiles();
+  const { accountId } = useRole();
   const [score, setScore] = useState(0);
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
@@ -93,7 +95,7 @@ export function BookingRatingScreen({
       </Screen>
     );
   }
-  if (!isBookingOwner(booking, owner?.email)) {
+  if (!isBookingOwner(booking, owner?.email, accountId)) {
     return (
       <Screen>
         <Text style={styles.title}>Rating unavailable</Text>

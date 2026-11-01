@@ -7,6 +7,7 @@ import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalend
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { useSitters } from "@/features/sitters/useSitters";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, spacing } from "@/styles/global";
 
 export function SitterCalendarScreen() {
@@ -20,7 +21,7 @@ export function SitterCalendarScreen() {
         <Text style={styles.title}>Set your open dates and times</Text>
         <Text style={styles.subtitle}>
           Editing {sitter?.name ?? "your profile"}. Your chosen dates and times
-          appear in booking requests.
+          {isBackendConfigured ? " sync to your shared schedule." : " appear in booking requests."}
         </Text>
         <Pressable
           accessibilityRole="button"

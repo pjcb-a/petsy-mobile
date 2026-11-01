@@ -8,6 +8,7 @@ import { Screen } from "@/components/ui/Screen";
 import { PetSelectField } from "@/features/profiles/PetSelectField";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { BusinessImages } from "./BusinessImages";
 import type {
@@ -141,10 +142,8 @@ export function BusinessProfileForm({
           description: service.description.trim(),
         })),
       });
-    } catch {
-      setSaveError(
-        "Your business profile could not be saved. Please try again.",
-      );
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Your business profile could not be saved. Please try again.");
       savingRef.current = false;
       setSaving(false);
       return;
@@ -173,6 +172,9 @@ export function BusinessProfileForm({
       <Text style={styles.subtitle}>
         Show pet owners what you offer and where to find you.
       </Text>
+      {isBackendConfigured ? <Text style={styles.subtitle}>
+        Your business details, services, and pictures appear to signed-in Petsy users across devices.
+      </Text> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Business details</Text>

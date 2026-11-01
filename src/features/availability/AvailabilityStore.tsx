@@ -11,7 +11,11 @@ import {
 } from "react";
 
 import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
+import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import { apiRequest } from "@/lib/api";
+import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 
 import { isValidIsoDate, todayIso } from "./dates";
 import {
@@ -35,6 +39,8 @@ const RANGE_KEY = AVAILABILITY_STORAGE_KEYS.ranges;
 type Overrides = Record<string, Record<string, boolean>>;
 type Times = Record<string, Record<string, string[]>>;
 type Ranges = Record<string, Record<string, TimeRange>>;
+type RemoteAvailability = { sitterId: string; date: string; closed: boolean | null; range: TimeRange | null };
+type RemoteOccupancy = { sitterId: string; date: string };
 const OLD_LOCAL_SITTER_ID = "mika-reyes";
 
 type AvailabilityValue = {
@@ -43,6 +49,7 @@ type AvailabilityValue = {
   error: string | null;
   isBlocked: (sitterId: string, date: string) => boolean;
   isDateClosed: (sitterId: string, date: string) => boolean;
+  isDateOccupied: (sitterId: string, date: string) => boolean;
   getBookableTimes: (
     sitterId: string,
     date: string,
@@ -159,12 +166,22 @@ function currentSitterEntries<T>(
 
 export function AvailabilityProvider({ children }: PropsWithChildren) {
   const { sitter, isReady: profilesReady } = useProfiles();
+  const { profiles: directoryProfiles } = useSitterDirectory();
+  const directorySchedules = useMemo(
+    () => new Map(directoryProfiles.map((item) => [item.id, item.profile.schedule])),
+    [directoryProfiles],
+  );
+  const { accountId } = useRole();
+  const overrideKey = deviceStorageKey(KEY, accountId);
+  const timeKey = deviceStorageKey(TIME_KEY, accountId);
+  const rangeKey = deviceStorageKey(RANGE_KEY, accountId);
   const [revision, setRevision] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const overridesRef = useRef<Overrides>({});
   const timesRef = useRef<Times>({});
   const rangesRef = useRef<Ranges>({});
+  const occupancyRef = useRef<Record<string, Set<string>>>({});
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   const retryLoad = useCallback(async () => {
@@ -173,30 +190,57 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     setIsReady(false);
     try {
       await queueRef.current;
-      const raw = await AsyncStorage.getItem(KEY);
+      if (isBackendConfigured) {
+        const [result, occupied] = await Promise.all([
+          apiRequest<{ availability: RemoteAvailability[] }>("/v1/sitter-availability"),
+          apiRequest<{ occupancy: RemoteOccupancy[] }>("/v1/sitter-occupancy"),
+        ]);
+        const nextOverrides: Overrides = {};
+        const nextRanges: Ranges = {};
+        const nextOccupancy: Record<string, Set<string>> = {};
+        const ownId = `sitter-${accountId}`;
+        for (const item of occupied.occupancy) {
+          const id = item.sitterId === ownId ? CURRENT_SITTER_ID : item.sitterId;
+          (nextOccupancy[id] ??= new Set()).add(item.date);
+        }
+        for (const item of result.availability) {
+          const id = item.sitterId === ownId ? CURRENT_SITTER_ID : item.sitterId;
+          if (item.closed !== null) (nextOverrides[id] ??= {})[item.date] = item.closed;
+          if (item.range) (nextRanges[id] ??= {})[item.date] = item.range;
+        }
+        overridesRef.current = nextOverrides;
+        rangesRef.current = nextRanges;
+        occupancyRef.current = nextOccupancy;
+        timesRef.current = {};
+        setRevision((current) => current + 1);
+        setIsReady(true);
+        return true;
+      }
+      const raw = await AsyncStorage.getItem(overrideKey);
       const parsed =
-        raw === null
+        raw === null && !isBackendRequested
           ? migrateOld(await AsyncStorage.getItem(OLD_KEY))
-          : parseOverrides(raw);
-      const timesRaw = await AsyncStorage.getItem(TIME_KEY);
-      const rangesRaw = await AsyncStorage.getItem(RANGE_KEY);
+          : parseOverrides(raw ?? "{}");
+      const timesRaw = await AsyncStorage.getItem(timeKey);
+      const rangesRaw = await AsyncStorage.getItem(rangeKey);
       const parsedTimes = parseTimes(timesRaw);
       const parsedRanges = parseRanges(rangesRaw);
-      const keepOldLocalSitter = sitter !== null;
+      const keepOldLocalSitter = !isBackendRequested && sitter !== null;
       const loaded = currentSitterEntries(parsed, keepOldLocalSitter);
       const loadedTimes = currentSitterEntries(parsedTimes, keepOldLocalSitter);
       const loadedRanges = currentSitterEntries(parsedRanges, keepOldLocalSitter);
       const updates: [string, string][] = [];
       if (raw === null || JSON.stringify(loaded) !== JSON.stringify(parsed))
-        updates.push([KEY, JSON.stringify(loaded)]);
+        updates.push([overrideKey, JSON.stringify(loaded)]);
       if (timesRaw !== null && JSON.stringify(loadedTimes) !== JSON.stringify(parsedTimes))
-        updates.push([TIME_KEY, JSON.stringify(loadedTimes)]);
+        updates.push([timeKey, JSON.stringify(loadedTimes)]);
       if (rangesRaw !== null && JSON.stringify(loadedRanges) !== JSON.stringify(parsedRanges))
-        updates.push([RANGE_KEY, JSON.stringify(loadedRanges)]);
+        updates.push([rangeKey, JSON.stringify(loadedRanges)]);
       if (updates.length) await AsyncStorage.multiSet(updates);
       overridesRef.current = loaded;
       timesRef.current = loadedTimes;
       rangesRef.current = loadedRanges;
+      occupancyRef.current = {};
       setRevision((current) => current + 1);
       setIsReady(true);
       return true;
@@ -204,7 +248,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       setError("Availability could not be loaded. Please try again.");
       return false;
     }
-  }, [profilesReady, sitter]);
+  }, [profilesReady, sitter, accountId, overrideKey, timeKey, rangeKey]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -214,24 +258,32 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   }, [retryLoad]);
 
   const baseBlocked = useCallback(
-    (sitterId: string, date: string) =>
-      sitterId === CURRENT_SITTER_ID &&
-      scheduledBlocked(sitter?.schedule, date),
-    [sitter],
+    (sitterId: string, date: string) => {
+      const schedule = sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule
+        : directorySchedules.get(sitterId);
+      return scheduledBlocked(schedule, date);
+    },
+    [sitter, directorySchedules],
   );
   const isDateClosed = useCallback(
     (sitterId: string, date: string) =>
       overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date),
     [baseBlocked],
   );
+  const isDateOccupied = useCallback(
+    (sitterId: string, date: string) => occupancyRef.current[sitterId]?.has(date) ?? false,
+    [],
+  );
   const getConfiguredTimeSlots = useCallback(
-    (sitterId: string, date: string) =>
-      timesRef.current[sitterId]?.[date] ??
-      (sitterId === CURRENT_SITTER_ID
-        ? sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))]
-        : undefined) ??
-      [],
-    [sitter],
+    (sitterId: string, date: string) => {
+      const schedule = sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule
+        : directorySchedules.get(sitterId);
+      return timesRef.current[sitterId]?.[date] ??
+        schedule?.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [];
+    },
+    [sitter, directorySchedules],
   );
   const getRanges = useCallback(
     (sitterId: string, date: string): TimeRange[] => {
@@ -239,23 +291,24 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       if (dateRange) return [dateRange];
       const legacyDateSlots = timesRef.current[sitterId]?.[date];
       if (legacyDateSlots) return rangesFromSlots(legacyDateSlots);
-      if (sitterId === CURRENT_SITTER_ID) {
-        if (!sitter) return [];
-        if (sitter?.schedule.mode === "custom") {
-          const savedDate = sitter.schedule.dateRanges?.[date];
+      const schedule = sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule
+        : directorySchedules.get(sitterId);
+      if (schedule) {
+        if (schedule.mode === "custom") {
+          const savedDate = schedule.dateRanges?.[date];
           return savedDate ? [savedDate] : [];
         }
-        if (sitter?.schedule.mode !== "weekly") return [];
-        const weekly =
-          sitter?.schedule.weeklyRanges?.[String(weekdayFor(date))];
+        if (schedule.mode !== "weekly") return [];
+        const weekly = schedule.weeklyRanges?.[String(weekdayFor(date))];
         if (weekly) return [weekly];
         return rangesFromSlots(
-          sitter?.schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
+          schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
         );
       }
       return [];
     },
-    [sitter],
+    [sitter, directorySchedules],
   );
   const isBlocked = useCallback(
     (sitterId: string, date: string) => {
@@ -332,12 +385,20 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           ...overridesRef.current,
           [sitterId]: sitterOverrides,
         };
-        await AsyncStorage.multiSet([
-          [RANGE_KEY, JSON.stringify(nextRanges)],
-          [KEY, JSON.stringify(nextOverrides)],
-        ]);
+        if (isBackendConfigured) {
+          if (sitterId !== CURRENT_SITTER_ID) throw new Error("Only your calendar can be changed.");
+          await apiRequest("/v1/me/sitter/availability", {
+            method: "PUT", body: JSON.stringify({ dates, range }),
+          });
+        } else {
+          await AsyncStorage.multiSet([
+            [rangeKey, JSON.stringify(nextRanges)],
+            [overrideKey, JSON.stringify(nextOverrides)],
+          ]);
+        }
         rangesRef.current = nextRanges;
         overridesRef.current = nextOverrides;
+        setError(null);
         setRevision((current) => current + 1);
       });
       queueRef.current = operation.then(
@@ -349,7 +410,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         throw new Error("Could not save available times");
       });
     },
-    [isReady],
+    [isReady, rangeKey, overrideKey],
   );
 
   const toggleDate = useCallback(
@@ -367,8 +428,16 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           delete sitterOverrides[date];
         else sitterOverrides[date] = newValue;
         const next = { ...overridesRef.current, [sitterId]: sitterOverrides };
-        await AsyncStorage.setItem(KEY, JSON.stringify(next));
+        if (isBackendConfigured) {
+          if (sitterId !== CURRENT_SITTER_ID) throw new Error("Only your calendar can be changed.");
+          await apiRequest(`/v1/me/sitter/availability/${date}`, {
+            method: "PUT", body: JSON.stringify({ closed: sitterOverrides[date] ?? null }),
+          });
+        } else {
+          await AsyncStorage.setItem(overrideKey, JSON.stringify(next));
+        }
         overridesRef.current = next;
+        setError(null);
         setRevision((current) => current + 1);
       });
       queueRef.current = operation.then(
@@ -380,7 +449,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         throw new Error("Could not save availability");
       });
     },
-    [isReady, baseBlocked],
+    [isReady, baseBlocked, overrideKey],
   );
 
   const value = useMemo(
@@ -390,6 +459,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       error,
       isBlocked,
       isDateClosed,
+      isDateOccupied,
       getBookableTimes,
       getRanges,
       setDateRanges,
@@ -402,6 +472,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       error,
       isBlocked,
       isDateClosed,
+      isDateOccupied,
       getBookableTimes,
       getRanges,
       setDateRanges,

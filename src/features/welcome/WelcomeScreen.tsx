@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { isBackendRequested } from "@/lib/backendConfig";
 
 export function WelcomeScreen() {
   return (
@@ -26,7 +27,7 @@ export function WelcomeScreen() {
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace("/choose-role")}
+          onPress={() => router.replace(isBackendRequested ? "/sign-in" : "/choose-role")}
           style={({ pressed }) => [
             styles.button,
             pressed && styles.buttonPressed,

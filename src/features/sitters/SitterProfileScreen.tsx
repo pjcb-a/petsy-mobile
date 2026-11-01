@@ -1,16 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link, router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
+import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { capacityLabel, experienceLabel, formatPeso } from "./model";
 import { SitterRating } from "./SitterRating";
+import { CURRENT_SITTER_ID } from "./localSitter";
+import { useSitterDirectory } from "./SitterDirectoryStore";
 import { sitterLocation, useSitters } from "./useSitters";
 
 export function SitterProfileScreen({
@@ -19,12 +24,25 @@ export function SitterProfileScreen({
   sitterId: string | undefined;
 }) {
   const sitter = useSitters().find((item) => item.id === sitterId);
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory, ratings } = useSitterDirectory();
   const {
     bookings,
     isReady: ratingsReady,
     error: ratingsError,
   } = useBookings();
-  const rating = sitter ? ratingSummary(bookings, sitter.id) : null;
+  const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
+  const remoteListing = Boolean(isBackendConfigured && sitter && sitter.id !== CURRENT_SITTER_ID);
+  const { retryLoad: retryAvailability } = useAvailability();
+
+  useEffect(() => {
+    if (remoteListing) void retryAvailability();
+  }, [remoteListing, retryAvailability]);
+
+  if (!sitter && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!sitter && directoryError) return <Screen>
+    <Text accessibilityRole="alert" style={styles.body}>{directoryError}</Text>
+    <PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} />
+  </Screen>;
 
   if (!sitter) {
     return (
@@ -62,8 +80,8 @@ export function SitterProfileScreen({
         <Text style={styles.title}>{sitter.name}</Text>
         <SitterRating
           rating={rating}
-          isReady={ratingsReady}
-          error={ratingsError}
+          isReady={isBackendConfigured || ratingsReady}
+          error={isBackendConfigured ? null : ratingsError}
           centered
         />
         <View style={styles.locationRow}>
@@ -145,12 +163,18 @@ export function SitterProfileScreen({
         </View>
       </View>
 
-      <View style={styles.section}>
+      {remoteListing ? <><View style={styles.section}>
+        <Text style={styles.sectionTitle}>Shared schedule</Text>
+        <AvailabilityCalendar sitterId={sitter.id} />
+      </View><View style={styles.cta}>
+        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`}
+          onPress={() => router.push({ pathname: "/bookings/new/[id]", params: { id: sitter.id } })} />
+      </View></> : <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Availability</Text>
         <AvailabilityCalendar sitterId={sitter.id} />
       </View>
 
-      <View style={styles.cta}>
+      {isBackendConfigured ? <Text style={styles.identityNote}>You cannot request your own listing.</Text> : <View style={styles.cta}>
         <PrimaryButton
           label={`Request ${sitter.name.split(" ")[0]}`}
           onPress={() =>
@@ -160,7 +184,8 @@ export function SitterProfileScreen({
             })
           }
         />
-      </View>
+      </View>}
+      </>}
     </Screen>
   );
 }

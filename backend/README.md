@@ -1,0 +1,72 @@
+# Petsy API
+
+This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet text and private pet photo paths, sitter listings and schedules, booking requests and ratings, business listings with image paths, and business reviews. Pet files use owner-only Supabase Storage; business and service images use a separate authenticated-readable bucket.
+
+## Configure
+
+1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.
+2. Apply [`0001_accounts_and_owner_profiles.sql`](migrations/0001_accounts_and_owner_profiles.sql), [`0002_businesses_and_reviews.sql`](migrations/0002_businesses_and_reviews.sql), [`0003_sitter_profiles.sql`](migrations/0003_sitter_profiles.sql), [`0004_sitter_availability.sql`](migrations/0004_sitter_availability.sql), [`0005_bookings.sql`](migrations/0005_bookings.sql), [`0006_private_pet_photos.sql`](migrations/0006_private_pet_photos.sql), [`0007_business_images.sql`](migrations/0007_business_images.sql), then [`0008_booking_revisions.sql`](migrations/0008_booking_revisions.sql) in the Supabase SQL editor. The API's database connection must be able to read and write the app tables; public Data API roles have no access to them. Migrations 0006–0007 create private 5 MB image buckets and Storage policies. Migration 0008 assigns monotonic revisions to existing and new bookings. Apply all migrations before running the current backend app.
+3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
+4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
+
+No real environment file is included. If all three app variables are absent, the existing local frontend remains available. If any is present, all three are required.
+
+## Run
+
+```bash
+cd backend
+npm ci
+npm run dev
+```
+
+In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required app tables, business image column, or booking revision schema are missing. It does not verify Supabase Storage buckets or policies.
+
+## Current API
+
+All `/v1` routes require `Authorization: Bearer <Supabase access token>`. The API verifies that token with Supabase Auth on each request. The authenticated user ID, never a client-supplied account ID, selects the database rows.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /health` | PostgreSQL connection and core app schema readiness |
+| `GET /v1/me` | Create/read account and active role |
+| `PUT /v1/me/role` | Save `owner`, `sitter`, or `pet-business` role |
+| `GET /v1/me/owner` | Read owner profile and pets |
+| `PUT /v1/me/owner` | Validate and save owner profile and pets in one transaction |
+| `GET /v1/me/business` | Read the signed-in account's business |
+| `PUT /v1/me/business` | Save that account's business text, services, and owner-checked image paths when its active role is pet business |
+| `GET /v1/businesses` | List businesses for authenticated accounts |
+| `GET /v1/business-reviews` | List reviews without reviewer email addresses or other reviewers' account IDs |
+| `POST /v1/businesses/:id/reviews` | Submit one review as an owner with a completed profile |
+| `GET /v1/me/sitter` | Read the signed-in account's sitter profile |
+| `PUT /v1/me/sitter` | Validate and save that account's listing and base schedule when its active role is sitter |
+| `GET /v1/sitters` | List sitter profiles for authenticated accounts |
+| `GET /v1/sitter-availability` | Read shared per-date overrides for published sitter profiles |
+| `PUT /v1/me/sitter/availability` | Set a time range and open state for one or more dates as the signed-in sitter |
+| `PUT /v1/me/sitter/availability/:date` | Set or clear an open/closed override for one date as the signed-in sitter |
+| `GET /v1/bookings` | Read bookings and a revision where the signed-in account is owner or sitter |
+| `GET /v1/bookings/revision` | Read that participant's aggregate booking revision and count, without booking details |
+| `POST /v1/bookings` | Submit an owner request using saved owner/pet details and the sitter's effective schedule |
+| `PUT /v1/bookings/:id/status` | Accept/decline as the sitter; cancel/complete as the owner |
+| `POST /v1/bookings/:id/rating` | Add one 1–5 sitter rating after owner-confirmed completion |
+| `GET /v1/sitter-occupancy` | Read accepted occupied care dates without owner details |
+| `GET /v1/sitter-ratings` | Read sitter rating averages and counts |
+
+Owner/pet text, business text/services/image paths, and business reviews sync. The API derives business ownership and reviewer identity from the verified token, checks the current role, rejects self reviews, and enforces one review per account and business in PostgreSQL. Reviews do not verify a purchase or visit.
+
+Sitter profiles, services, custom or weekly base schedules, and per-date open/closed/time-range overrides sync. Shared calendars include accepted and completed booking occupancy. Owners can send requests to other sitter accounts; sitters can refresh their inbox and accept or decline. The API derives owner name, contact, address, and pets from the verified account's saved profile, rather than trusting those request fields. It checks service, time, pet count, schedule, and occupied dates when creating and accepting. Accepted and completed bookings occupy the full care dates and any overnight spillover date; cancellation releases them. One booking can occupy each sitter care day; this conservative rule applies even when the sitter's pet capacity is higher. A PostgreSQL primary key on sitter and occupied date protects against concurrent acceptance. Changing a booked date or a booking-relevant sitter listing field is blocked while a future booking occupies it. Server transactions use one database client for each lifecycle change, following the [node-postgres transaction guidance](https://node-postgres.com/features/transactions).
+
+The owner can cancel a pending or accepted request, confirm accepted care as completed, and leave one optional-comment rating. Booking writes assign a new revision to the changed row. The API sums revisions across the signed-in account's bookings and returns that aggregate with a count; the full list computes the same value. Using only the highest row revision can miss a transaction that commits after another transaction with a higher assigned sequence value. While the app is active it checks the account-scoped aggregate every 30 seconds and on foreground return; it fetches the full booking list, occupancy, and sitter ratings only when the aggregate or count changes. Manual refresh remains available. A failed check shows a nonblocking warning and retries on the next active check. These ratings confirm only an owner-marked completion; there is no independent proof of service. There is no chat, payment, notification, background delivery, or push delivery.
+
+Pet photos are private to the owning account. The app uploads selected JPEG, PNG, WebP, or HEIC files directly to `petsy-pet-photos/<account UUID>/` using the authenticated Supabase session. The owner API accepts only that account's storage paths and a null `imageUri`; it never accepts device file URIs or signed URLs. The app signs paths for display for 24 hours. Booking details omit both URI and path, so sitters do not receive photos. Replacing or removing a photo queues the old object for deletion and retries cleanup on later profile loads.
+
+Business and service pictures upload to `petsy-business-images/<account UUID>/` when their owner explicitly saves the listing. The business API accepts only that account's paths with empty `imageUris`; its authenticated directory returns paths, and the app signs them for 24-hour display. The bucket is private to unauthenticated visitors; any signed-in account can read its objects, while only the owner can add or delete objects in their folder. Replaced and removed images are queued for cleanup and retried on profile load. Existing device-local pictures remain visible on their original device until the listing owner saves them. A failed cleanup queue write or interrupted client can leave an unreferenced object. Existing local profiles, overrides, bookings, and reviews are not automatically uploaded because earlier installations may contain stale data.
+
+## Checks
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+The tests use a fake Auth verifier and database client, so they do not require real credentials. They exercise every API route, actor checks, account-scoped booking revisions, booking status transitions, rating uniqueness, date occupancy, and validation. They do not execute SQL or Storage policies against a real Supabase project. After you supply the environment variables and apply all eight migrations, verify `GET /health`, sign-up/sign-in, role persistence, owner and pet save/reload, pet photo upload and cross-device display, denial of another account's pet photo access, business and service image upload/visibility/replacement/deletion across two accounts, business reviews, sitter listing/calendar visibility, an owner-to-sitter request and response across two accounts and devices, booking revision polling, cancellation, completion, and rating. A live database fetch, Storage access check, and concurrent acceptance against PostgreSQL cannot be verified from the repository without your connection values and applied migrations.

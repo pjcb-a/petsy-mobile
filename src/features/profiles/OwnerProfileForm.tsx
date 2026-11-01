@@ -13,6 +13,7 @@ import {
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { isValidEmail } from "./email";
 import { isPetAgeRange, PET_AGE_RANGES, petAgeRange } from "./petAge";
@@ -176,7 +177,11 @@ export function OwnerProfileForm({
   ) {
     setPets((current) => {
       const next = [...current];
-      next[petIndex] = { ...(next[petIndex] ?? emptyPet()), [field]: value };
+      next[petIndex] = {
+        ...(next[petIndex] ?? emptyPet()),
+        [field]: value,
+        ...(field === "imageUri" ? { photoPath: null } : {}),
+      };
       return next;
     });
     clearError(field);
@@ -283,6 +288,7 @@ export function OwnerProfileForm({
           details: item.details.trim(),
           careNeeds: item.careNeeds.trim(),
           imageUri: item.imageUri,
+          photoPath: item.photoPath ?? null,
         })),
       });
       router.replace(
@@ -641,8 +647,9 @@ export function OwnerProfileForm({
         (mode === "owner" && step === 0) ||
         step === petCount) && (
         <Text style={styles.localNote}>
-          Your profile is saved on this device. It does not sync to another
-          device yet.
+          {isBackendConfigured
+            ? "Your owner and pet details, including photos, are saved to your account. Pet photos are private to you."
+            : "Your profile is saved on this device. It does not sync to another device yet."}
         </Text>
       )}
       <PrimaryButton
