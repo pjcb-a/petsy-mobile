@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { sitterSchema } from "./sitterSchema.js";
-import { validSitter } from "./sitterFixture.js";
+import { sitterSchema } from "./schema.js";
+import { validSitter } from "../../testing/sitter-fixture.js";
 
 test("sitter profile requires complete times, valid ranges, and consistent services", () => {
   assert.equal(sitterSchema.safeParse(validSitter).success, true);

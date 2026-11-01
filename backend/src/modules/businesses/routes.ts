@@ -2,7 +2,7 @@ import type { Express } from "express";
 import type pg from "pg";
 import { z } from "zod";
 
-import { businessSchema, reviewSchema, type BusinessInput } from "./businessSchema.js";
+import { businessSchema, reviewSchema, type BusinessInput } from "./schema.js";
 
 type BusinessRow = {
   account_id: string;

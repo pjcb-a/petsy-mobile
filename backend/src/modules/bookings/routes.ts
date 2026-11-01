@@ -2,12 +2,12 @@ import type { Express } from "express";
 import type pg from "pg";
 import { z } from "zod";
 
-import { inTransaction } from "./db.js";
+import { inTransaction } from "../../infrastructure/db.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
   validateBookingAgainstSitter, type BookingDetails, type DateOverride,
-} from "./bookingRules.js";
-import type { SitterInput } from "./sitterSchema.js";
+} from "./rules.js";
+import type { SitterInput } from "../sitters/schema.js";
 
 type BookingRow = {
   id: string; owner_id: string; sitter_id: string;

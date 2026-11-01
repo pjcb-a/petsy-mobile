@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
-import { readConfig } from "./config.js";
-import { createPool } from "./db.js";
+import { readConfig } from "./infrastructure/config.js";
+import { createPool } from "./infrastructure/db.js";
 
 const config = readConfig();
 const pool = createPool(config.databaseUrl);

@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
-import type { BackendConfig } from "./config.js";
+import type { BackendConfig } from "./infrastructure/config.js";
 
 const accountId = "b22576f1-0371-45a8-865e-829ee990174e";
 const config: BackendConfig = {

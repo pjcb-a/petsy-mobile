@@ -2,6 +2,28 @@
 
 This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet text and private pet photo paths, sitter listings and schedules, booking requests and ratings, business listings with image paths, and business reviews. Pet files use owner-only Supabase Storage; business and service images use a separate authenticated-readable bucket.
 
+## Source layout
+
+```text
+src/
+  index.ts                 Server startup and shutdown
+  app.ts                   Express setup and route registration
+  app.test.ts              Whole-app behavior checks
+  infrastructure/          Environment config, PostgreSQL, authentication, health
+  modules/
+    accounts/              Account and active-role endpoints
+    owners/                Owner and pet profile endpoints and validation
+    sitters/               Sitter profiles, schedules, availability, validation
+    bookings/              Booking endpoints and authoritative booking rules
+    businesses/            Business and review endpoints and validation
+  testing/                 Fixtures shared by module tests
+migrations/                Ordered PostgreSQL and Storage changes
+```
+
+Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` where needed, and adjacent `*.test.ts` files. Add new feature behavior to its module and register new routes in `app.ts`. Keep migrations numbered and apply them in order.
+
+`tsconfig.json` checks all source and test files. `tsconfig.build.json` excludes tests and fixtures from production compilation.
+
 ## Configure
 
 1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.

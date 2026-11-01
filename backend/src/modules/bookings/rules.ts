@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { careDateSchema, timeRangeSchema } from "./availabilitySchema.js";
-import type { SitterInput } from "./sitterSchema.js";
+import { careDateSchema, timeRangeSchema } from "../sitters/availability-schema.js";
+import type { SitterInput } from "../sitters/schema.js";
 
 const todayInManila = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Manila" });
 

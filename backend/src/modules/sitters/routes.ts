@@ -1,9 +1,9 @@
 import type { Express } from "express";
 import type pg from "pg";
 
-import { careDateSchema, saveDateRangesSchema, setDateClosedSchema } from "./availabilitySchema.js";
-import { inTransaction } from "./db.js";
-import { sitterSchema, type SitterInput } from "./sitterSchema.js";
+import { careDateSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
+import { inTransaction } from "../../infrastructure/db.js";
+import { sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
 type AvailabilityRow = {

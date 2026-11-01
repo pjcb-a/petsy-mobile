@@ -6,9 +6,9 @@ import type { AddressInfo } from "node:net";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
-import { createApp } from "./app.js";
-import type { BackendConfig } from "./config.js";
-import { validSitter } from "./sitterFixture.js";
+import { createApp } from "../../app.js";
+import type { BackendConfig } from "../../infrastructure/config.js";
+import { validSitter } from "../../testing/sitter-fixture.js";
 
 const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
 const owner1 = "c33576f1-0371-45a8-865e-829ee990174e";

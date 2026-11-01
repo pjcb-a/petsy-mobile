@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { businessSchema, reviewSchema } from "./businessSchema.js";
+import { businessSchema, reviewSchema } from "./schema.js";
 
 const valid = {
   name: "Paws and Co.", description: "Pet grooming and supplies.",

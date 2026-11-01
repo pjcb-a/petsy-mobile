@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ownerSchema } from "./ownerSchema.js";
+import { ownerSchema } from "./schema.js";
 
 const owner = {
   name: "Nina Villanueva",

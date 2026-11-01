@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bookingRequestSchema, effectiveRanges, followingDate, occupiedDates, validateBookingAgainstSitter } from "./bookingRules.js";
-import { validSitter } from "./sitterFixture.js";
-import type { SitterInput } from "./sitterSchema.js";
+import { bookingRequestSchema, effectiveRanges, followingDate, occupiedDates, validateBookingAgainstSitter } from "./rules.js";
+import { validSitter } from "../../testing/sitter-fixture.js";
+import type { SitterInput } from "../sitters/schema.js";
 
 function nextWeekday(day: number) {
   const date = new Date();
