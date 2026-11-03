@@ -120,7 +120,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.subtitle}>
               {isBackendConfigured
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
-                : "Browse available sitter profiles and their care services."}
+                : "Explore sample sitter profiles and their care services."}
             </Text>
             {directoryError ? <View style={styles.emptyCard}>
               <Text accessibilityRole="alert" style={styles.emptyText}>{directoryError}</Text>

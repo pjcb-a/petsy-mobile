@@ -8,6 +8,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 
 import type { BusinessProfile } from "./model";
 import { resolveBusinessImages } from "./businessImageStorage";
+import { demoBusinesses } from "./demoBusinesses";
 
 type DirectoryValue = {
   businesses: BusinessProfile[];
@@ -47,7 +48,7 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
   }, [retryLoad, business]);
 
   const businesses = useMemo(() => {
-    if (!isBackendConfigured) return business ? [business] : [];
+    if (!isBackendConfigured) return business ? [business, ...demoBusinesses] : demoBusinesses;
     return remote.map((item) => item.id === business?.id ? business : item);
   }, [remote, business]);
   const value = useMemo(() => ({ businesses, isReady, error, retryLoad }), [businesses, isReady, error, retryLoad]);

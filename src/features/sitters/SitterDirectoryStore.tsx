@@ -7,6 +7,7 @@ import { apiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { CURRENT_SITTER_ID } from "./localSitter";
+import { demoSitters } from "./demoSitters";
 import type { Sitter } from "./model";
 
 type SavedSitter = { id: string; profile: SitterProfile };
@@ -80,7 +81,7 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
 
   const sitters = useMemo(() => {
     const own = sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
-    if (!isBackendConfigured) return own ? [own] : [];
+    if (!isBackendConfigured) return own ? [own, ...demoSitters] : demoSitters;
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const listings = remote.map((item) => item.id === ownServerId && own
       ? own : toListing(item.profile, item.id));

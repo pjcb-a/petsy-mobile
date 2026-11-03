@@ -13,6 +13,7 @@ import {
 import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
+import { demoSitterRanges } from "@/features/sitters/demoSitters";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 import { apiRequest } from "@/lib/api";
 import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
@@ -262,6 +263,8 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       const schedule = sitterId === CURRENT_SITTER_ID
         ? sitter?.schedule
         : directorySchedules.get(sitterId);
+      if (!schedule && sitterId.startsWith("demo-"))
+        return demoSitterRanges(sitterId, date).length === 0;
       return scheduledBlocked(schedule, date);
     },
     [sitter, directorySchedules],
@@ -306,7 +309,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
         );
       }
-      return [];
+      return demoSitterRanges(sitterId, date);
     },
     [sitter, directorySchedules],
   );

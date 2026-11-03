@@ -87,7 +87,7 @@ export function StoresScreen() {
               {isBackendConfigured
                 ? "Browse business profiles shared by Petsy members. Pictures are available only on the owner's device for now."
                 : businesses.length
-                ? "Browse pet services and business profiles saved on this device."
+                ? "Explore sample pet businesses and profiles created on this device."
                 : "Business profiles created on this device will appear here."}
             </Text>
             {directoryError ? <View style={styles.reviewError}>
