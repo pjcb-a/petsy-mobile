@@ -11,6 +11,7 @@ import { useRole } from "@/features/roles/RoleStore";
 import { capacityLabel, formatPeso } from "@/features/sitters/model";
 import { sitterLocation, useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 export function SitterHomeScreen() {
   const { activeSitterId } = useRole();
@@ -152,7 +153,9 @@ export function SitterHomeScreen() {
           onPress={() => router.push("/sitters/calendar")}
         />
         <Text style={styles.localNote}>
-          Listing changes and requests are currently stored on this device.
+          {isBackendConfigured
+            ? "Your listing, calendar, and requests sync with your account. Petsy checks for new requests while the app is open."
+            : "Listing changes and requests are currently stored on this device."}
         </Text>
       </ScrollView>
       <AppTabBar active="dashboard" mode="sitter" />

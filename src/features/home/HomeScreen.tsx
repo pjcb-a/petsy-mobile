@@ -18,6 +18,7 @@ import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -82,7 +83,7 @@ export function HomeScreen() {
   const sitters = useSitters();
   const businesses = useBusinesses();
   const ownerBookingCount = bookings.filter((booking) =>
-    isBookingOwner(booking, owner?.email),
+    isBookingOwner(booking, owner?.email, accountId),
   ).length;
 
   async function joinAs(nextRole: "sitter" | "pet-business") {
@@ -143,7 +144,7 @@ export function HomeScreen() {
               <Text style={styles.heroEyebrow}>PET CARE</Text>
               <Text style={styles.heroTitle}>
                 {sitters.length > 0
-                  ? "Find care that fits your pet."
+                  ? isBackendConfigured ? "Explore sitter profiles near you." : "Find care that fits your pet."
                   : "Sitter listings will appear here."}
               </Text>
             </View>
@@ -160,7 +161,7 @@ export function HomeScreen() {
         {sitters.length > 0 ? (
           <>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Choose a care need</Text>
+              <Text style={styles.sectionTitle}>{isBackendConfigured ? "Explore care services" : "Choose a care need"}</Text>
             </View>
             <View style={styles.careList}>
               {careOptions.map((option) => (

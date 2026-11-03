@@ -1,0 +1,59 @@
+import type { Express } from "express";
+import type pg from "pg";
+
+import { inTransaction } from "../../infrastructure/db.js";
+import { ownerSchema, type OwnerInput } from "./schema.js";
+
+export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
+  app.get("/v1/me/owner", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<{ name: string; email: string; address: string; pets: OwnerInput["pets"] }>(
+      `select owner.name, owner.email, owner.address,
+         coalesce((select jsonb_agg(pet.profile order by pet.position)
+                   from public.petsy_pets pet where pet.owner_id = owner.account_id), '[]'::jsonb) as pets
+       from public.petsy_owner_profiles owner where owner.account_id = $1`,
+      [accountId],
+    );
+    const owner = result.rows[0];
+    if (!owner) {
+      response.json({ owner: null });
+      return;
+    }
+    response.json({ owner: { ...owner, petCount: owner.pets.length } });
+  });
+
+  app.put("/v1/me/owner", async (request, response) => {
+    const parsed = ownerSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Complete the owner and pet profiles", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const owner = parsed.data;
+    if (owner.pets.some((pet) => pet.photoPath && !pet.photoPath.startsWith(`${accountId}/`))) {
+      response.status(422).json({ error: "A pet photo must belong to your account." });
+      return;
+    }
+    await inTransaction(pool, async (client) => {
+      await client.query(
+        "insert into public.petsy_accounts (id) values ($1) on conflict (id) do nothing",
+        [accountId],
+      );
+      await client.query(
+        `insert into public.petsy_owner_profiles (account_id, name, email, address)
+         values ($1, $2, $3, $4)
+         on conflict (account_id) do update set name = excluded.name, email = excluded.email,
+           address = excluded.address, updated_at = now()`,
+        [accountId, owner.name, owner.email, owner.address],
+      );
+      await client.query("delete from public.petsy_pets where owner_id = $1", [accountId]);
+      for (const [position, pet] of owner.pets.entries()) {
+        await client.query(
+          "insert into public.petsy_pets (owner_id, position, profile) values ($1, $2, $3::jsonb)",
+          [accountId, position, JSON.stringify(pet)],
+        );
+      }
+    });
+    response.json({ owner });
+  });
+}

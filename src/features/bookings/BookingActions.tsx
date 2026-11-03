@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { useBookings, type Booking } from "./BookingStore";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 export function BookingActions({ booking }: { booking: Booking }) {
   const { cancelBooking, deleteDraft } = useBookings();
@@ -67,7 +68,9 @@ export function BookingActions({ booking }: { booking: Booking }) {
             <Text style={styles.description}>
               {isDraft
                 ? "This permanently removes the saved draft from this device. It cannot be undone."
-                : booking.status === "accepted"
+                : isBackendConfigured
+                  ? "The sitter will see this cancellation in their account. The booking record will remain visible."
+                  : booking.status === "accepted"
                   ? "The request will be marked cancelled and its dates will no longer be booked. The record will remain visible to you and the sitter on this device."
                   : "The request will be marked cancelled. The sitter will no longer be able to accept it, and the record will remain visible on this device."}
             </Text>

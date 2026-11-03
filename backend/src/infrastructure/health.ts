@@ -1,0 +1,33 @@
+import type { Express } from "express";
+import type pg from "pg";
+
+export function registerHealthRoute(app: Express, pool: pg.Pool) {
+  app.get("/health", async (_request, response) => {
+    try {
+      const result = await pool.query<{ ready: boolean }>(
+        `select
+           coalesce((select bool_and(to_regclass(name) is not null)
+             from unnest(array[
+               'public.petsy_accounts', 'public.petsy_owner_profiles', 'public.petsy_pets',
+               'public.petsy_businesses', 'public.petsy_business_reviews',
+               'public.petsy_sitter_profiles', 'public.petsy_sitter_availability',
+               'public.petsy_bookings', 'public.petsy_booking_occupancy',
+               'public.petsy_booking_revision_seq'
+             ]) as required(name)), false)
+           and exists (select 1 from pg_attribute
+             where attrelid = to_regclass('public.petsy_bookings')
+               and attname = 'revision' and not attisdropped)
+           and exists (select 1 from pg_attribute
+             where attrelid = to_regclass('public.petsy_businesses')
+               and attname = 'image_paths' and not attisdropped) as ready`,
+      );
+      if (!result.rows[0]?.ready) {
+        response.status(503).json({ error: "Database schema incomplete" });
+        return;
+      }
+      response.json({ status: "ok" });
+    } catch {
+      response.status(503).json({ error: "Database unavailable" });
+    }
+  });
+}

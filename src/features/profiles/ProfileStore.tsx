@@ -8,7 +8,10 @@ import {
   type BusinessProfile,
   type BusinessProfileInput,
 } from "@/features/businesses/model";
+import { removeBusinessImages, resolveBusinessImages, uploadBusinessImage } from "@/features/businesses/businessImageStorage";
 import { useRole } from "@/features/roles/RoleStore";
+import { apiRequest } from "@/lib/api";
+import { isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 import type { CareService } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
@@ -18,6 +21,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -34,6 +38,7 @@ import {
   type PetGender,
   type PetType,
 } from "./petOptions";
+import { removePetPhotos, signedPetPhotoUrl, uploadPetPhoto } from "./petPhotoStorage";
 
 export const PROFILE_STORAGE_KEY = "@petsy/profiles/v1";
 
@@ -57,6 +62,7 @@ export type PetProfile = {
   details: string;
   careNeeds: string;
   imageUri: string | null;
+  photoPath?: string | null;
 };
 export type OwnerProfile = {
   name: string;
@@ -99,6 +105,118 @@ type ProfileValue = Profiles & {
 
 const empty: Profiles = { owner: null, sitter: null, business: null };
 const ProfileContext = createContext<ProfileValue | null>(null);
+const ownerPhotoKey = (accountId: string) => `@petsy/owner-pet-photos/v1/${accountId}`;
+const petPhotoCleanupKey = (accountId: string) => `@petsy/pet-photo-cleanup/v1/${accountId}`;
+const businessPhotoKey = (accountId: string) => `@petsy/business-photos/v1/${accountId}`;
+const businessImageCleanupKey = (accountId: string) => `@petsy/business-image-cleanup/v1/${accountId}`;
+
+function businessImagePaths(business: BusinessProfile | null): string[] {
+  if (!business) return [];
+  return [
+    ...(business.imagePaths ?? []),
+    ...business.services.flatMap((service) => service.imagePaths ?? []),
+  ];
+}
+
+async function queueBusinessImageCleanup(accountId: string, paths: string[]) {
+  if (!paths.length) return;
+  const key = businessImageCleanupKey(accountId);
+  const raw = await AsyncStorage.getItem(key);
+  const queued: unknown = raw ? JSON.parse(raw) : [];
+  const existing = Array.isArray(queued) ? queued.filter((path): path is string =>
+    typeof path === "string" && path.startsWith(`${accountId}/`)) : [];
+  await AsyncStorage.setItem(key, JSON.stringify([...new Set([...existing, ...paths])]));
+}
+
+async function flushBusinessImageCleanup(accountId: string) {
+  const key = businessImageCleanupKey(accountId);
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return;
+  const queued: unknown = JSON.parse(raw);
+  if (!Array.isArray(queued)) return;
+  const paths = queued.filter((path): path is string =>
+    typeof path === "string" && path.startsWith(`${accountId}/`));
+  if (await removeBusinessImages(paths)) await AsyncStorage.removeItem(key);
+}
+
+async function resolvePetPhotoUrls(owner: OwnerProfile | null): Promise<OwnerProfile | null> {
+  if (!owner) return null;
+  return {
+    ...owner,
+    pets: await Promise.all(owner.pets.map(async (pet) => ({
+      ...pet,
+      imageUri: pet.photoPath ? await signedPetPhotoUrl(pet.photoPath) : null,
+    }))),
+  };
+}
+
+async function queuePetPhotoCleanup(accountId: string, paths: string[]) {
+  if (!paths.length) return;
+  const key = petPhotoCleanupKey(accountId);
+  const raw = await AsyncStorage.getItem(key);
+  const queued: unknown = raw ? JSON.parse(raw) : [];
+  const existing = Array.isArray(queued) ? queued.filter((path): path is string =>
+    typeof path === "string" && path.startsWith(`${accountId}/`)) : [];
+  await AsyncStorage.setItem(key, JSON.stringify([...new Set([...existing, ...paths])]));
+}
+
+async function flushPetPhotoCleanup(accountId: string) {
+  const key = petPhotoCleanupKey(accountId);
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return;
+  const queued: unknown = JSON.parse(raw);
+  if (!Array.isArray(queued)) return;
+  const paths = queued.filter((path): path is string =>
+    typeof path === "string" && path.startsWith(`${accountId}/`));
+  if (await removePetPhotos(paths)) await AsyncStorage.removeItem(key);
+}
+
+function restoreLocalPetPhotos(owner: OwnerProfile | null, raw: string | null): OwnerProfile | null {
+  if (!owner || !raw) return owner;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return owner;
+    return {
+      ...owner,
+      pets: owner.pets.map((pet, index) => {
+        const saved = parsed[index];
+        return pet.photoPath === undefined && saved && typeof saved === "object" &&
+          saved.name === pet.name &&
+          (saved.imageUri === null || typeof saved.imageUri === "string")
+          ? { ...pet, imageUri: saved.imageUri }
+          : pet;
+      }),
+    };
+  } catch {
+    return owner;
+  }
+}
+
+function restoreLocalBusinessPhotos(business: BusinessProfile | null, raw: string | null): BusinessProfile | null {
+  if (!business || !raw) return business;
+  try {
+    const photos: unknown = JSON.parse(raw);
+    if (!photos || typeof photos !== "object") return business;
+    const saved = photos as { imageUris?: unknown; services?: unknown };
+    const images = Array.isArray(saved.imageUris) && saved.imageUris.every((uri) => typeof uri === "string")
+      ? saved.imageUris : [];
+    const services = Array.isArray(saved.services) ? saved.services : [];
+    return {
+      ...business,
+      imageUris: business.imagePaths == null ? images : business.imageUris,
+      services: business.services.map((service) => {
+        const match = services.find((item) => item && typeof item === "object" && item.id === service.id);
+        return {
+          ...service,
+          imageUris: service.imagePaths == null && match && Array.isArray(match.imageUris) && match.imageUris.every((uri: unknown) => typeof uri === "string")
+            ? match.imageUris : service.imageUris,
+        };
+      }),
+    };
+  } catch {
+    return business;
+  }
+}
 
 function isSchedule(value: unknown): value is Schedule {
   if (!value || typeof value !== "object") return false;
@@ -162,6 +280,7 @@ function isPetProfile(value: unknown): value is PetProfile {
     typeof pet.details === "string" &&
     typeof pet.careNeeds === "string" &&
     (pet.imageUri === null || typeof pet.imageUri === "string")
+    && (pet.photoPath === undefined || pet.photoPath === null || typeof pet.photoPath === "string")
   );
 }
 
@@ -377,6 +496,7 @@ function parseProfiles(raw: string | null): Profiles {
                 details: pet.details as string,
                 careNeeds: pet.careNeeds as string,
                 imageUri: pet.imageUri as string | null,
+                photoPath: typeof pet.photoPath === "string" ? pet.photoPath : null,
               }))
             : Array.from({ length: owner.petCount as number }, (_, index) => ({
                 name: "",
@@ -462,24 +582,68 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   const { role, accountId } = useRole();
   const [profiles, setProfiles] = useState<Profiles>(empty);
   const [isReady, setIsReady] = useState(false);
+  const [loadedAccountId, setLoadedAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const loadVersion = useRef(0);
+  const currentAccountId = useRef(accountId);
+
+  useEffect(() => {
+    currentAccountId.current = accountId;
+  }, [accountId]);
 
   const retryLoad = useCallback(async () => {
+    const version = ++loadVersion.current;
     setIsReady(false);
     setError(null);
     try {
+      if (isBackendRequested) {
+        if (!isBackendConfigured) {
+          setProfiles(empty);
+          setLoadedAccountId(null);
+          setIsReady(true);
+          return true;
+        }
+        if (!accountId) {
+          setProfiles(empty);
+          setLoadedAccountId(null);
+          setIsReady(true);
+          return true;
+        }
+        const [remote, remoteBusiness, remoteSitter, photosRaw, businessPhotosRaw] = await Promise.all([
+          apiRequest<{ owner: OwnerProfile | null }>("/v1/me/owner"),
+          apiRequest<{ business: BusinessProfile | null }>("/v1/me/business"),
+          apiRequest<{ sitter: SitterProfile | null }>("/v1/me/sitter"),
+          AsyncStorage.getItem(ownerPhotoKey(accountId)),
+          AsyncStorage.getItem(businessPhotoKey(accountId)),
+        ]);
+        const [ownerWithPhotos, businessWithImages] = await Promise.all([
+          resolvePetPhotoUrls(remote.owner),
+          resolveBusinessImages(remoteBusiness.business),
+        ]);
+        if (version === loadVersion.current && currentAccountId.current === accountId) {
+          setProfiles({ owner: restoreLocalPetPhotos(ownerWithPhotos, photosRaw), sitter: remoteSitter.sitter, business: restoreLocalBusinessPhotos(businessWithImages, businessPhotosRaw) });
+          setLoadedAccountId(accountId);
+          setIsReady(true);
+          void flushPetPhotoCleanup(accountId).catch(() => undefined);
+          void flushBusinessImageCleanup(accountId).catch(() => undefined);
+        }
+        return true;
+      }
       const loaded = parseProfiles(await AsyncStorage.getItem(PROFILE_STORAGE_KEY));
       const cleaned = removeLegacyPrefills(loaded);
       if (cleaned !== loaded)
         await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(cleaned));
-      setProfiles(cleaned);
-      setIsReady(true);
+      if (version === loadVersion.current) {
+        setProfiles(cleaned);
+        setIsReady(true);
+      }
       return true;
     } catch {
-      setError("Your profiles could not be loaded. Please try again.");
+      if (version === loadVersion.current && currentAccountId.current === accountId)
+        setError("Your profiles could not be loaded. Please try again.");
       return false;
     }
-  }, []);
+  }, [accountId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -493,34 +657,105 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       if (!isReady) throw new Error("Profiles are still loading.");
       setError(null);
       try {
-        await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+        await AsyncStorage.setItem(
+          isBackendRequested && accountId ? `${PROFILE_STORAGE_KEY}/${accountId}` : PROFILE_STORAGE_KEY,
+          JSON.stringify(next),
+        );
         setProfiles(next);
       } catch {
         setError("Your profile could not be saved. Please try again.");
         throw new Error("Could not save profile");
       }
     },
-    [isReady],
+    [isReady, accountId],
   );
 
   const saveOwner = useCallback(
-    (owner: OwnerProfile) => save({ ...profiles, owner }),
-    [profiles, save],
+    async (owner: OwnerProfile) => {
+      if (isBackendRequested) {
+        if (!isBackendConfigured) throw new Error("Backend is not configured.");
+        if (!accountId || !isReady) throw new Error("Your account is still loading.");
+        const uploaded: string[] = [];
+        let committed = false;
+        try {
+          const pets: PetProfile[] = [];
+          for (const pet of owner.pets) {
+            let photoPath: string | null = null;
+            if (pet.imageUri && pet.photoPath && /^https?:\/\//.test(pet.imageUri)) {
+              photoPath = pet.photoPath;
+            } else if (pet.imageUri) {
+              photoPath = await uploadPetPhoto(accountId, pet.imageUri);
+              uploaded.push(photoPath);
+            }
+            pets.push({ ...pet, imageUri: null, photoPath });
+          }
+          const saved = await apiRequest<{ owner: OwnerProfile }>("/v1/me/owner", {
+            method: "PUT",
+            body: JSON.stringify({ ...owner, pets }),
+          });
+          committed = true;
+          let resolved: OwnerProfile;
+          try {
+            resolved = (await resolvePetPhotoUrls(saved.owner)) ?? saved.owner;
+          } catch {
+            resolved = { ...saved.owner, pets: saved.owner.pets.map((pet, index) => ({
+              ...pet, imageUri: owner.pets[index]?.imageUri ?? null,
+            })) };
+          }
+          if (currentAccountId.current === accountId)
+            setProfiles((current) => ({ ...current, owner: resolved }));
+          const oldPaths = new Set(profiles.owner?.pets.map((pet) => pet.photoPath).filter((path): path is string => !!path) ?? []);
+          const retained = new Set(saved.owner.pets.map((pet) => pet.photoPath).filter((path): path is string => !!path));
+          const removed = [...oldPaths].filter((path) => !retained.has(path));
+          try {
+            await queuePetPhotoCleanup(accountId, removed);
+            await flushPetPhotoCleanup(accountId);
+            await AsyncStorage.removeItem(ownerPhotoKey(accountId));
+          } catch {
+            // Profile data is already committed; the next load retries queued cleanup.
+          }
+          setError(null);
+        } catch (cause) {
+          if (!committed && uploaded.length) {
+            try {
+              await queuePetPhotoCleanup(accountId, uploaded);
+              await flushPetPhotoCleanup(accountId);
+            } catch {
+              // A failed cleanup can leave an unreferenced private object.
+            }
+          }
+          setError("Your owner profile could not be saved. Please try again.");
+          throw cause;
+        }
+        return;
+      }
+      await save({ ...profiles, owner });
+    },
+    [accountId, isReady, profiles, save],
   );
-  const saveSitter = useCallback(
-    (sitter: SitterProfile) => save({ ...profiles, sitter }),
-    [profiles, save],
-  );
+  const saveSitter = useCallback(async (sitter: SitterProfile) => {
+    if (isBackendRequested) {
+      if (!isBackendConfigured || !isReady || !accountId) throw new Error("Your account is still loading.");
+      if (role !== "sitter" || !hasCompleteSitterProfile(sitter))
+        throw new Error("Complete your sitter profile before saving.");
+      const saved = await apiRequest<{ sitter: SitterProfile }>("/v1/me/sitter", {
+        method: "PUT",
+        body: JSON.stringify(sitter),
+      });
+      if (currentAccountId.current === accountId)
+        setProfiles((current) => ({ ...current, sitter: saved.sitter }));
+      return;
+    }
+    await save({ ...profiles, sitter });
+  }, [profiles, save, isReady, accountId, role]);
   const saveBusiness = useCallback(
-    (input: BusinessProfileInput) => {
+    async (input: BusinessProfileInput) => {
       if (
         role !== "pet-business" ||
         !accountId ||
         (profiles.business && profiles.business.ownerAccountId !== accountId)
       ) {
-        return Promise.reject(
-          new Error("Only this business's owner can edit it."),
-        );
+        throw new Error("Only this business's owner can edit it.");
       }
       const business: BusinessProfile = {
         ...input,
@@ -528,22 +763,97 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         ownerAccountId: accountId,
       };
       if (!isBusinessProfile(business))
-        return Promise.reject(new Error("Complete the business profile."));
-      return save({ ...profiles, business });
+        throw new Error("Complete the business profile.");
+      if (isBackendRequested) {
+        if (!isBackendConfigured || !isReady) throw new Error("Your account is still loading.");
+        const previous = profiles.business;
+        const pathByUri = new Map<string, string>();
+        const remember = (uris: string[], paths: string[] | null | undefined) => {
+          uris.forEach((uri, index) => {
+            if (paths?.[index]) pathByUri.set(uri, paths[index]);
+          });
+        };
+        if (previous) {
+          remember(previous.imageUris, previous.imagePaths);
+          previous.services.forEach((service) => remember(service.imageUris, service.imagePaths));
+        }
+        const uploaded: string[] = [];
+        let committed = false;
+        try {
+          const preparePaths = async (uris: string[]) => {
+            const paths: string[] = [];
+            for (const uri of uris) {
+              let path = pathByUri.get(uri);
+              if (!path) {
+                path = await uploadBusinessImage(accountId, uri);
+                uploaded.push(path);
+              }
+              paths.push(path);
+            }
+            return paths;
+          };
+          const imagePaths = await preparePaths(input.imageUris);
+          const services = [];
+          for (const service of input.services) {
+            services.push({ ...service, imageUris: [], imagePaths: await preparePaths(service.imageUris) });
+          }
+          const saved = await apiRequest<{ business: BusinessProfile }>("/v1/me/business", {
+            method: "PUT",
+            body: JSON.stringify({ ...input, imageUris: [], imagePaths, services }),
+          });
+          committed = true;
+          let resolved: BusinessProfile;
+          try {
+            resolved = (await resolveBusinessImages(saved.business)) ?? saved.business;
+          } catch {
+            resolved = {
+              ...saved.business,
+              imageUris: input.imageUris,
+              services: saved.business.services.map((service) => ({
+                ...service,
+                imageUris: input.services.find((item) => item.id === service.id)?.imageUris ?? [],
+              })),
+            };
+          }
+          if (currentAccountId.current === accountId)
+            setProfiles((current) => ({ ...current, business: resolved }));
+          const retained = new Set(businessImagePaths(saved.business));
+          const removed = businessImagePaths(previous).filter((path) => !retained.has(path));
+          try {
+            await queueBusinessImageCleanup(accountId, removed);
+            await flushBusinessImageCleanup(accountId);
+            await AsyncStorage.removeItem(businessPhotoKey(accountId));
+          } catch {
+            // The committed listing remains usable; later loads retry queued cleanup.
+          }
+        } catch (cause) {
+          if (!committed && uploaded.length) {
+            try {
+              await queueBusinessImageCleanup(accountId, uploaded);
+              await flushBusinessImageCleanup(accountId);
+            } catch {
+              // A failed cleanup can leave an unreferenced private object.
+            }
+          }
+          throw cause;
+        }
+        return;
+      }
+      await save({ ...profiles, business });
     },
-    [role, accountId, profiles, save],
+    [role, accountId, profiles, isReady, save],
   );
   const value = useMemo(
     () => ({
-      ...profiles,
-      isReady,
+      ...(isBackendRequested && loadedAccountId !== accountId ? empty : profiles),
+      isReady: isReady && (!isBackendConfigured || loadedAccountId === accountId),
       error,
       saveOwner,
       saveSitter,
       saveBusiness,
       retryLoad,
     }),
-    [profiles, isReady, error, saveOwner, saveSitter, saveBusiness, retryLoad],
+    [profiles, isReady, loadedAccountId, accountId, error, saveOwner, saveSitter, saveBusiness, retryLoad],
   );
   return (
     <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>

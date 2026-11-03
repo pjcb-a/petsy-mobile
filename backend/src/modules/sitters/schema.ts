@@ -1,0 +1,78 @@
+import { z } from "zod";
+
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) === value;
+});
+const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+const range = z.object({
+  start: clock,
+  end: clock,
+  overnight: z.boolean(),
+}).refine((value) => value.overnight
+  ? minutes(value.end) <= minutes(value.start)
+  : minutes(value.end) > minutes(value.start));
+
+const schedule = z.object({
+  mode: z.enum(["custom", "weekly"]),
+  dates: z.array(isoDate).max(366),
+  weekdays: z.array(z.number().int().min(0).max(6)).max(7),
+  weeklyTimeSlots: z.record(z.string(), z.array(clock).max(48)).optional(),
+  weeklyRanges: z.record(z.string(), range).optional(),
+  dateRanges: z.record(z.string(), range).optional(),
+}).superRefine((value, context) => {
+  if (new Set(value.dates).size !== value.dates.length ||
+      new Set(value.weekdays).size !== value.weekdays.length)
+    context.addIssue({ code: "custom", message: "Schedule selections must be unique." });
+  if (Object.keys(value.weeklyRanges ?? {}).some((day) => !/^[0-6]$/.test(day)) ||
+      Object.keys(value.weeklyTimeSlots ?? {}).some((day) => !/^[0-6]$/.test(day)) ||
+      Object.keys(value.dateRanges ?? {}).some((date) => !isoDate.safeParse(date).success))
+    context.addIssue({ code: "custom", message: "Invalid schedule key." });
+  if (value.mode === "custom" &&
+      (value.dates.length === 0 || value.dates.some((date) => !value.dateRanges?.[date])))
+    context.addIssue({ code: "custom", message: "Every selected date needs a time range." });
+  if (value.mode === "weekly" &&
+      (value.weekdays.length === 0 || value.weekdays.some((day) =>
+        !value.weeklyRanges?.[String(day)] && !value.weeklyTimeSlots?.[String(day)]?.length)))
+    context.addIssue({ code: "custom", message: "Every selected weekday needs available times." });
+});
+
+const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;
+const service = z.object({
+  name: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  description: z.string().trim().min(5).max(120),
+  price: z.number().int().min(1).max(100000),
+  unit: z.enum(["visit", "walk", "night"]),
+}).refine((value) => value.unit === units[value.name]);
+
+const listing = z.object({
+  petTypes: z.array(z.enum(["Dogs", "Cats", "Other animals"])).min(1).max(3),
+  experienceYears: z.number().int().min(0).max(50),
+  experienceYearsPlus: z.boolean().optional(),
+  careApproach: z.string().max(500),
+  maxPets: z.number().int().min(1).max(20),
+  maxPetsPlus: z.boolean().optional(),
+  longStayNights: z.number().int().min(0).max(60),
+  introAvailable: z.boolean(),
+  services: z.array(service).min(1).max(3),
+}).superRefine((value, context) => {
+  if (new Set(value.petTypes).size !== value.petTypes.length ||
+      new Set(value.services.map((item) => item.name)).size !== value.services.length)
+    context.addIssue({ code: "custom", message: "Listing choices must be unique." });
+  if (value.experienceYearsPlus && value.experienceYears !== 5 ||
+      value.maxPetsPlus && value.maxPets !== 5)
+    context.addIssue({ code: "custom", message: "Invalid plus-range selection." });
+  if (value.services.some((item) => item.name === "Overnight care") !== (value.longStayNights > 0))
+    context.addIssue({ code: "custom", message: "Overnight care needs a stay limit." });
+});
+
+export const sitterSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  address: z.string().trim().min(5).max(200),
+  description: z.string().trim().min(20).max(1000),
+  schedule,
+  listing,
+});
+
+export type SitterInput = z.infer<typeof sitterSchema>;

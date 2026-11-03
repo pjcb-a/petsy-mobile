@@ -15,6 +15,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import {
   isValidIsoDate,
+  localIsoDate,
   readableDate,
   todayIso,
 } from "@/features/availability/dates";
@@ -53,6 +54,12 @@ import {
 } from "@/styles/global";
 
 import { BookingDateCalendar } from "./BookingDateCalendar";
+import { isBackendConfigured } from "@/lib/backendConfig";
+
+function followingDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return localIsoDate(new Date(year, month - 1, day + 1, 12));
+}
 
 type Field =
   | "ownerName"
@@ -174,6 +181,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     isReady: availabilityReady,
     error: availabilityError,
     isBlocked,
+    isDateOccupied,
     getBookableTimes,
     getRanges,
     retryLoad: retryAvailability,
@@ -202,6 +210,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }, [retryAvailability, retryLoad]);
   const crossesDate = (time: string) =>
     serviceName === "Overnight care" || minuteOf(time) + 60 > 1440;
+  const hasConflict = (records: typeof bookings, sitterId: string, date: string, crosses: boolean) =>
+    isDateOccupied(sitterId, date) ||
+    (crosses && isDateOccupied(sitterId, followingDate(date))) ||
+    hasBookingDateConflict(records, sitterId, date, crosses);
   const availableTimes = availabilityReady
     ? commonAvailableTimes(
         selectedDates,
@@ -212,7 +224,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       ).filter((time) =>
         selectedDates.every(
           (date) =>
-            !hasBookingDateConflict(
+            !hasConflict(
               bookings,
               sitter.id,
               date,
@@ -266,7 +278,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     ).filter((time) =>
       selectedDates.every(
         (date) =>
-          !hasBookingDateConflict(
+          !hasConflict(
             freshBookings,
             sitter.id,
             date,
@@ -328,7 +340,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       (sitterId, date) =>
         isBlocked(sitterId, date) ||
         !getBookableTimes(sitterId, date, serviceName).length ||
-        hasBookingDateConflict(
+        hasConflict(
           freshBookings,
           sitterId,
           date,
@@ -346,8 +358,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     let bookingId: string;
     try {
       bookingId = (await createBooking(input)).id;
-    } catch {
-      setSaveError("Your request could not be recorded. Please try again.");
+    } catch (error) {
+      setSaveError(isBackendConfigured && error instanceof Error
+        ? error.message : "Your request could not be recorded. Please try again.");
       savingRef.current = false;
       setIsSaving(false);
       return;
@@ -547,11 +560,12 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             sitterId={sitter.id}
             serviceName={serviceName}
             bookings={bookings}
+            isDateOccupied={isDateOccupied}
             isBlocked={(sitterId, date) =>
               isBlocked(sitterId, date) ||
               !getBookableTimes(sitterId, date, serviceName).some(
                 (time) =>
-                  !hasBookingDateConflict(
+                  !hasConflict(
                     bookings,
                     sitterId,
                     date,
@@ -572,7 +586,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               ).filter((time) =>
                 dates.every(
                   (date) =>
-                    !hasBookingDateConflict(
+                    !hasConflict(
                       bookings,
                       sitter.id,
                       date,
@@ -738,8 +752,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             color={colors.primary}
           />
           <Text style={styles.localNoteText}>
-            When you request a booking, it will be saved on this device and
-            appear in its sitter workspace. It will not reach another device.
+            {isBackendConfigured
+              ? "Your request will be delivered to the sitter account. Petsy checks for responses while the app is open."
+              : "When you request a booking, it will be saved on this device and appear in its sitter workspace. It will not reach another device."}
           </Text>
         </View>
         {storageError && (

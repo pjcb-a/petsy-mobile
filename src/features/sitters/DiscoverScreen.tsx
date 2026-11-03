@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -13,12 +14,15 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
 import { FilterSheet } from "./FilterSheet";
 import { SitterCard } from "./SitterCard";
 import type { Sitter } from "./model";
+import { useSitterDirectory } from "./SitterDirectoryStore";
 import { useSitters } from "./useSitters";
 
 function renderSitter({ item }: ListRenderItemInfo<Sitter>) {
@@ -37,6 +41,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   const [extendedStayOnly, setExtendedStayOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const allSitters = useSitters();
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useSitterDirectory();
 
   const sitters = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -67,10 +72,12 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={sitters}
+        onRefresh={isBackendConfigured ? () => { void retryDirectory(); } : undefined}
+        refreshing={isBackendConfigured && !directoryReady}
         ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
-        ListEmptyComponent={
+        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> : directoryError && allSitters.length === 0 ? null :
           <View style={styles.emptyCard}>
             <Ionicons color={colors.primary} name="search-outline" size={28} />
             <Text style={styles.emptyTitle}>
@@ -78,7 +85,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             </Text>
             <Text style={styles.emptyText}>
               {allSitters.length === 0
-                ? "Sitter profiles created on this device will appear here."
+                ? isBackendConfigured ? "No sitter has published a listing yet." : "Sitter profiles created on this device will appear here."
                 : "Try another area, pet type, or care need."}
             </Text>
             {allSitters.length === 0 ? (
@@ -111,8 +118,14 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
-              Browse available sitter profiles and their care services.
+              {isBackendConfigured
+                ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
+                : "Browse available sitter profiles and their care services."}
             </Text>
+            {directoryError ? <View style={styles.emptyCard}>
+              <Text accessibilityRole="alert" style={styles.emptyText}>{directoryError}</Text>
+              <PrimaryButton label="Retry sitters" onPress={() => { void retryDirectory(); }} />
+            </View> : null}
 
             {allSitters.length > 0 ? (
               <>

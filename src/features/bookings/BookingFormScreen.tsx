@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
 import { useBookings } from "@/features/bookings/BookingStore";
@@ -8,6 +8,9 @@ import { ratingSummary } from "@/features/bookings/ratings";
 import { SitterRating } from "@/features/sitters/SitterRating";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, fontSize, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
+import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
+import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 
 import { BookingForm } from "./BookingForm";
 
@@ -22,7 +25,13 @@ export function BookingFormScreen({
     isReady: ratingsReady,
     error: ratingsError,
   } = useBookings();
+  const { ratings, isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useSitterDirectory();
 
+  if (!sitter && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!sitter && directoryError) return <Screen>
+    <Text accessibilityRole="alert" style={styles.subtitle}>{directoryError}</Text>
+    <Pressable accessibilityRole="button" onPress={() => { void retryDirectory(); }}><Text style={styles.link}>Try again</Text></Pressable>
+  </Screen>;
   if (!sitter) {
     return (
       <Screen>
@@ -36,6 +45,12 @@ export function BookingFormScreen({
       </Screen>
     );
   }
+
+  if (isBackendConfigured && sitter.id === CURRENT_SITTER_ID) return <Screen>
+    <Text style={styles.title}>This is your listing</Text>
+    <Text style={styles.subtitle}>You cannot request care from your own sitter listing.</Text>
+    <Link href="/sitters" style={styles.link}>Find sitters</Link>
+  </Screen>;
 
   return (
     <Screen>
@@ -68,9 +83,9 @@ export function BookingFormScreen({
           <Text style={styles.sitterLabel}>Planning with</Text>
           <Text style={styles.sitterName}>{sitter.name}</Text>
           <SitterRating
-            rating={ratingSummary(bookings, sitter.id)}
-            isReady={ratingsReady}
-            error={ratingsError}
+            rating={isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id)}
+            isReady={isBackendConfigured ? directoryReady : ratingsReady}
+            error={isBackendConfigured ? null : ratingsError}
           />
         </View>
         <Ionicons name="paw-outline" size={22} color={colors.primary} />

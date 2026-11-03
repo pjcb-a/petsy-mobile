@@ -11,6 +11,7 @@ import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
+import { useBusinessDirectory } from "./BusinessDirectoryStore";
 import { useBusinessReviews } from "./BusinessReviewsStore";
 import { businessRatingSummary } from "./ratings";
 import { businessReviewRestriction } from "./reviewEligibility";
@@ -19,9 +20,15 @@ import { useBusinesses } from "./useBusinesses";
 
 export function BusinessDetailsScreen({ businessId }: { businessId: string | undefined }) {
   const business = useBusinesses().find((item) => item.id === businessId);
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
   const { accountId } = useRole();
   const { owner } = useProfiles();
+  if (!business && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!business && directoryError) return <Screen>
+    <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text>
+    <PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} />
+  </Screen>;
   if (!business) return <Screen>
     <Text style={styles.title}>Business unavailable</Text>
     <PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} />

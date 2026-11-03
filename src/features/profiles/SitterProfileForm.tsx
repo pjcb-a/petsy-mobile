@@ -23,6 +23,7 @@ import {
 import type { CareService } from "@/features/sitters/model";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { PetSelectField, type PetOption } from "./PetSelectField";
 import {
@@ -170,12 +171,12 @@ function ReadySitterProfileForm({
         mode: source.schedule.mode === "none" ? "weekly" : source.schedule.mode,
         dateRanges: {
           ...source.schedule.dateRanges,
-          ...Object.fromEntries(
+          ...(!isBackendConfigured ? Object.fromEntries(
             source.schedule.dates.flatMap((date) => {
               const range = getSavedRange(date);
               return range ? [[date, range]] : [];
             }),
-          ),
+          ) : {}),
         },
       }
     : { ...emptySchedule, mode: "weekly", weeklyRanges: {} };
@@ -394,7 +395,7 @@ function ReadySitterProfileForm({
         schedule,
         listing,
       });
-      if (schedule.mode === "custom") {
+      if (schedule.mode === "custom" && !isBackendConfigured) {
         const groups = new Map<string, { range: TimeRange; dates: string[] }>();
         for (const date of schedule.dates) {
           const range = schedule.dateRanges?.[date];
@@ -439,6 +440,9 @@ function ReadySitterProfileForm({
         These details appear in your card and help owners decide whether you are
         a good fit.
       </Text>
+      {isBackendConfigured ? <Text style={styles.subtitle}>
+        Your listing, calendar, and booking requests sync with your account.
+      </Text> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>About you</Text>

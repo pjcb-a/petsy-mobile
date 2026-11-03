@@ -6,14 +6,14 @@ Use this map to locate code, then inspect the current implementation before edit
 
 - `package.json` selects Expo SDK 57, React Native 0.86, React 19, and `expo-router/entry`. `package-lock.json` is the package lock. `tsconfig.json` enables strict TypeScript and maps `@/*` to `src/*`.
 - `app.json` enables typed routes and the React Compiler, configures the splash screen, image picker, date picker, branding, and static web output. Native directories are generated and ignored; configure native behavior through Expo config and plugins.
-- `src/app/_layout.tsx` loads fonts and splash state, then nests `SafeAreaProvider → RoleProvider → ProfileProvider → AvailabilityProvider → BookingProvider → BusinessReviewsProvider → Stack`. The provider order reflects the hooks they use.
+- `src/app/_layout.tsx` loads fonts and splash state, then nests `SafeAreaProvider → AuthProvider → RoleProvider → ProfileProvider → SitterDirectoryProvider → AvailabilityProvider → BookingProvider → BusinessDirectoryProvider → BusinessReviewsProvider → Stack`. The provider order reflects the hooks they use. The account workspace remounts when the authenticated user changes, clearing the previous account's in-memory records.
 - `src/app/` contains Expo Router route wrappers. `src/features/roles/RoleGate.tsx` redirects to role selection, profile setup, or the active workspace as needed. `src/components/navigation/AppTabBar.tsx` renders role-specific navigation.
 
 ## Route map
 
 | Area | Routes | Screen code |
 | --- | --- | --- |
-| Entry and setup | `/`, `/choose-role`, `/setup-profile` | `welcome/`, `roles/`, `profiles/` |
+| Entry and setup | `/`, `/sign-in`, `/choose-role`, `/setup-profile` | `welcome/`, `auth/`, `roles/`, `profiles/` |
 | Owner | `/home`, `/pets`, `/settings` | `home/`, `profiles/`, `settings/` |
 | Sitter discovery | `/sitters`, `/sitters/[id]` | `sitters/` |
 | Bookings | `/bookings`, `/bookings/new/[id]`, `/bookings/receipt/[id]`, `/bookings/status/[id]`, `/bookings/rate/[id]` | `bookings/` |
@@ -25,20 +25,23 @@ Use this map to locate code, then inspect the current implementation before edit
 
 ## Feature ownership
 
-- `src/features/roles/RoleStore.tsx`: active role and one device-local account ID.
-- `src/features/profiles/ProfileStore.tsx`: owner, sitter, and business profiles, completeness checks, parsing, and migrations. `src/features/profiles/` also owns pet forms and image selection.
-- `src/features/availability/AvailabilityStore.tsx`: sitter schedule, per-date overrides, time slots and ranges. `dates.ts` and `timeSlots.ts` hold date/time primitives.
-- `src/features/bookings/BookingStore.tsx`: booking records and lifecycle mutations. `BookingForm.tsx`, `bookingDates.ts`, and the sitter inbox coordinate availability validation.
-- `src/features/businesses/`: business model, form, directory, filtering, review eligibility, and review store. `useBusinesses.ts` exposes the saved local business when present.
-- `src/features/sitters/`: sitter model, filters, discovery, and profile presentation. `useSitters.ts` exposes the completed local sitter listing; `localSitter.ts` defines its stable ID.
+- `src/features/auth/AuthStore.tsx` and `src/lib/`: Supabase session, backend configuration, and authenticated API requests when all three `EXPO_PUBLIC_` variables are supplied.
+- `src/features/roles/RoleStore.tsx`: active role and account ID. Backend mode reads/saves them through Express; local mode retains one device-local ID.
+- `src/features/profiles/ProfileStore.tsx`: owner, sitter, and business profiles, completeness checks, parsing, and migrations. Backend mode reads/saves owner/pet, sitter listing/base schedule, and business details/image paths through Express. `petPhotoStorage.ts` uploads pet files to private owner-only Supabase Storage; `businessImageStorage.ts` uploads business/service images to an authenticated-readable bucket. `src/lib/storageImages.ts` shares file upload, signed URL, and deletion logic.
+- `src/features/availability/AvailabilityStore.tsx`: effective sitter schedule, per-date overrides, time slots and ranges. Backend mode reads and writes overrides through the API; local mode keeps account-scoped device storage. `dates.ts` and `timeSlots.ts` hold date/time primitives.
+- `src/features/bookings/BookingStore.tsx`: booking records and lifecycle mutations. Backend mode reads and writes through Express and checks a participant-scoped revision every 30 seconds while active and on foreground return. A changed revision reloads bookings, occupancy, and sitter ratings. Local mode retains account-scoped device storage. `BookingForm.tsx`, `bookingDates.ts`, and the sitter inbox provide client guidance, while the API validates booking commitments.
+- `src/features/businesses/`: business model, form, directory, filtering, review eligibility, and review store. `BusinessDirectoryStore.tsx` loads backend listings in configured mode; `useBusinesses.ts` reads the directory for cards and details.
+- `src/features/sitters/`: sitter model, filters, discovery, and profile presentation. `SitterDirectoryStore.tsx` loads backend listings and rating summaries in configured mode; `useSitters.ts` reads the directory. `localSitter.ts` defines the current account's UI ID; API records use `sitter-<account UUID>`. Other accounts' listings can receive booking requests.
 - `src/features/settings/resetLocalData.ts`: clears local app records with rollback on failure. `scripts/verify-local-reset.cjs` checks reset isolation and retry.
 - `src/components/` and `src/styles/global.ts`: shared controls, brand, colors, spacing, typography, radii, and layout values. Use these before adding one-off values.
 
 ## Persistence and platform edges
 
-All app records are stored with `@react-native-async-storage/async-storage`. Each provider validates saved JSON and exposes load/error/retry state. Booking and review writes are serialized through an in-memory queue. `src/features/settings/resetLocalData.ts` clears saved app data while preserving the local account ID and attempts rollback on failure.
+Without backend configuration, all app records use `@react-native-async-storage/async-storage`. With backend configuration, Supabase Auth persists its session through `expo-sqlite`; Express/PostgreSQL owns role choice, owner/pet text and photo paths, sitter profiles, base schedules and date/time overrides, bookings and sitter ratings, business text/services/image paths, and business reviews. Pet files use private owner-only Supabase Storage; business images are readable by authenticated accounts with owner-folder write policies. Legacy local images remain readable until an explicit save. Local booking writes are serialized through an in-memory queue. `src/features/settings/resetLocalData.ts` applies only to the local frontend mode.
 
-`src/features/profiles/pickProfileImage.ts` handles image persistence differently on native and web; inspect both paths before changing photo flows. `src/features/availability/TimeWheelPicker.native.tsx` and `.web.tsx` contain platform-specific controls. The current app has no API client or backend.
+`src/features/profiles/pickProfileImage.ts` handles image persistence differently on native and web; inspect both paths before changing photo flows. Backend mode uploads selected photos with `src/lib/storageImages.ts`, signs paths for 24-hour display, and passes only paths plus null/empty URIs through the APIs. The booking API strips pet photo paths. Replacement/deletion cleanup is queued in account-scoped storage and retried on profile load. `src/features/availability/TimeWheelPicker.native.tsx` and `.web.tsx` contain platform-specific controls.
+
+`backend/` is a separate TypeScript package with Express routes, Supabase Auth token verification, a PostgreSQL pool, and SQL migrations. `backend/src/app.ts` configures Express and registers routes. `backend/src/infrastructure/` holds environment config, database access, authentication, and health checks. `backend/src/modules/accounts/` handles account roles; `owners/` handles owner and pet profiles; `sitters/` handles sitter listings and date overrides; `bookings/` handles bookings, occupancy, ratings, and revisions; and `businesses/` handles business listings and reviews. Each module keeps routes, schemas, rules where needed, and tests together. `backend/src/modules/bookings/rules.ts` holds authoritative time, schedule, capacity, and overnight rules. `0005_bookings.sql` adds a unique `(sitter_id, care_date)` occupancy constraint; `0006_private_pet_photos.sql` and `0007_business_images.sql` set the Storage buckets and policies; `0008_booking_revisions.sql` adds monotonic revisions. Apply migrations in order after environment values are supplied; no real credentials belong in the repository.
 
 ## Existing documentation
 

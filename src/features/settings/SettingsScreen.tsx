@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
@@ -24,17 +25,21 @@ import {
 } from "@/features/profiles/ProfileStore";
 import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 import { resetLocalData } from "./resetLocalData";
 
 export function SettingsScreen() {
+  const { signOut } = useAuth();
   const { role, accountId, isReady, error, chooseRole, finishReset } = useRole();
   const [switching, setSwitching] = useState<AppRole | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetComplete, setResetComplete] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const resetInFlight = useRef(false);
   const { retryLoad: retryBookings, waitForIdle: waitForBookings } =
     useBookings();
@@ -97,6 +102,20 @@ export function SettingsScreen() {
     } finally {
       resetInFlight.current = false;
       setResetting(false);
+    }
+  }
+
+  async function leaveAccount() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      await signOut();
+      router.replace("/sign-in");
+    } catch {
+      setSignOutError("Could not sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -256,9 +275,25 @@ export function SettingsScreen() {
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow
           icon="phone-portrait-outline"
-          title="Stored on this device"
-          detail="Profiles, reviews, ratings, requests, and availability are saved on this device."
+          title={isBackendConfigured ? "Account and device data" : "Stored on this device"}
+          detail={isBackendConfigured
+            ? "Owner and pet details, private pet photos, sitter listings and calendars, bookings, sitter ratings, business listings and pictures, and business reviews sync with your account."
+            : "Profiles, reviews, ratings, requests, and availability are saved on this device."}
         />
+        {isBackendConfigured ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: signingOut }}
+            disabled={signingOut}
+            onPress={() => { void leaveAccount(); }}
+            style={[styles.infoRow3, signingOut && styles.disabled]}
+          >
+            <Ionicons name="log-out-outline" color={colors.error} size={23} />
+            <View style={styles.rowCopy}>
+              <Text style={styles.rowTitleLogoutAccount}>{signingOut ? "Signing out…" : "Sign out"}</Text>
+            </View>
+          </Pressable>
+        ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !accountId || resetting }}
@@ -278,9 +313,11 @@ export function SettingsScreen() {
             <Text style={styles.rowDetail}>Return to the welcome screen</Text>
           </View>
         </Pressable>
+        )}
+        {signOutError ? <Text accessibilityRole="alert" style={styles.error}>{signOutError}</Text> : null}
       </ScrollView>
       <AppTabBar active="settings" mode={role} />
-      <Modal
+      {!isBackendConfigured ? <Modal
         animationType="fade"
         onRequestClose={() => {
           if (!resetting) setConfirmingReset(false);
@@ -325,7 +362,7 @@ export function SettingsScreen() {
             </View>
           </View>
         </View>
-      </Modal>
+      </Modal> : null}
     </SafeAreaView>
   );
 }

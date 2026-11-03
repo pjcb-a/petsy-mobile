@@ -1,0 +1,180 @@
+import type { Express } from "express";
+import type pg from "pg";
+
+import { careDateSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
+import { inTransaction } from "../../infrastructure/db.js";
+import { sitterSchema, type SitterInput } from "./schema.js";
+
+type SitterRow = { account_id: string; profile: SitterInput };
+type AvailabilityRow = {
+  account_id: string;
+  date: string;
+  closed: boolean | null;
+  range: { start: string; end: string; overnight: boolean } | null;
+};
+const sitterId = (accountId: string) => `sitter-${accountId}`;
+const toSitter = (row: SitterRow) => ({ id: sitterId(row.account_id), profile: row.profile });
+const bookingRelevant = (profile: SitterInput) => JSON.stringify({
+  schedule: profile.schedule,
+  services: profile.listing.services,
+  maxPets: profile.listing.maxPets,
+  maxPetsPlus: profile.listing.maxPetsPlus,
+  longStayNights: profile.listing.longStayNights,
+});
+
+export function registerSitterRoutes(app: Express, pool: pg.Pool) {
+  app.get("/v1/me/sitter", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<SitterRow>(
+      "select account_id, profile from public.petsy_sitter_profiles where account_id = $1",
+      [accountId],
+    );
+    response.json({ sitter: result.rows[0]?.profile ?? null });
+  });
+
+  app.put("/v1/me/sitter", async (request, response) => {
+    const parsed = sitterSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Complete the sitter profile and availability pattern." });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const result = await inTransaction(pool, async (client) => {
+      const existing = await client.query<SitterRow>(
+        "select account_id, profile from public.petsy_sitter_profiles where account_id = $1 for update",
+        [accountId],
+      );
+      if (existing.rows[0] && bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
+        const occupied = await client.query(
+          `select care_date from public.petsy_booking_occupancy
+           where sitter_id = $1 and care_date >= $2::date limit 1`,
+          [accountId, new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Manila" })],
+        );
+        if (occupied.rows.length) return { status: 409, sitter: null };
+      }
+      const saved = await client.query<SitterRow>(
+      `insert into public.petsy_sitter_profiles (account_id, profile)
+       select id, $2::jsonb from public.petsy_accounts
+       where id = $1 and active_role = 'sitter'
+       on conflict (account_id) do update set profile = excluded.profile, updated_at = now()
+       returning account_id, profile`,
+      [accountId, JSON.stringify(parsed.data)],
+      );
+      return { status: saved.rows[0] ? 200 : 403, sitter: saved.rows[0]?.profile ?? null };
+    });
+    if (result.status !== 200) {
+      response.status(result.status).json({ error: result.status === 409
+        ? "Future accepted bookings must be completed or cancelled before changing services or availability."
+        : "Choose the sitter role before saving." });
+      return;
+    }
+    response.json({ sitter: result.sitter });
+  });
+
+  app.get("/v1/sitters", async (_request, response) => {
+    const result = await pool.query<SitterRow>(
+      "select account_id, profile from public.petsy_sitter_profiles order by updated_at desc, account_id",
+    );
+    response.json({ sitters: result.rows.map(toSitter) });
+  });
+
+  app.get("/v1/sitter-availability", async (_request, response) => {
+    const result = await pool.query<AvailabilityRow>(
+      `select availability.account_id, availability.care_date::text as date,
+         availability.closed, availability.time_range as range
+       from public.petsy_sitter_availability availability
+       join public.petsy_sitter_profiles sitter on sitter.account_id = availability.account_id
+       where availability.care_date >= (now() at time zone 'Asia/Manila')::date
+         and (availability.closed is not null or availability.time_range is not null)
+       order by availability.account_id, availability.care_date`,
+    );
+    response.json({ availability: result.rows.map((row) => ({
+      sitterId: sitterId(row.account_id), date: row.date, closed: row.closed, range: row.range,
+    })) });
+  });
+
+  app.put("/v1/me/sitter/availability", async (request, response) => {
+    const parsed = saveDateRangesSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Choose valid dates and a valid time range." });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const result = await inTransaction(pool, async (client) => {
+      const allowed = await client.query(
+        `select sitter.account_id from public.petsy_sitter_profiles sitter
+         join public.petsy_accounts account on account.id = sitter.account_id
+         where sitter.account_id = $1 and account.active_role = 'sitter'
+         for update of sitter`, [accountId],
+      );
+      if (!allowed.rows.length) return { status: 403, dates: [] as string[] };
+      const occupied = await client.query(
+        `select care_date from public.petsy_booking_occupancy
+         where sitter_id = $1 and care_date = any($2::date[]) limit 1`,
+        [accountId, parsed.data.dates],
+      );
+      if (occupied.rows.length) return { status: 409, dates: [] as string[] };
+      const saved = await client.query<{ date: string }>(
+      `insert into public.petsy_sitter_availability (account_id, care_date, closed, time_range)
+       select sitter.account_id, chosen.care_date, false, $3::jsonb
+       from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+       cross join unnest($2::date[]) as chosen(care_date)
+       where sitter.account_id = $1 and account.active_role = 'sitter'
+       on conflict (account_id, care_date) do update
+         set closed = false, time_range = excluded.time_range, updated_at = now()
+       returning care_date::text as date`,
+      [accountId, parsed.data.dates, JSON.stringify(parsed.data.range)],
+      );
+      return { status: 200, dates: saved.rows.map((row) => row.date) };
+    });
+    if (result.status !== 200) {
+      response.status(result.status).json({ error: result.status === 409
+        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+      return;
+    }
+    response.json({ dates: result.dates, range: parsed.data.range });
+  });
+
+  app.put("/v1/me/sitter/availability/:date", async (request, response) => {
+    const date = request.params.date;
+    const parsed = setDateClosedSchema.safeParse(request.body);
+    if (typeof date !== "string" || !careDateSchema.safeParse(date).success || !parsed.success) {
+      response.status(422).json({ error: "Choose a valid date and availability state." });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const status = await inTransaction(pool, async (client) => {
+      const allowed = await client.query(
+        `select sitter.account_id from public.petsy_sitter_profiles sitter
+         join public.petsy_accounts account on account.id = sitter.account_id
+         where sitter.account_id = $1 and account.active_role = 'sitter'
+         for update of sitter`, [accountId],
+      );
+      if (!allowed.rows.length) return 403;
+      const occupied = await client.query(
+        `select care_date from public.petsy_booking_occupancy
+         where sitter_id = $1 and care_date = $2::date limit 1`, [accountId, date],
+      );
+      if (occupied.rows.length) return 409;
+      const saved = await client.query<{ date: string }>(
+      `insert into public.petsy_sitter_availability (account_id, care_date, closed)
+       select sitter.account_id, $2::date, $3::boolean
+       from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+       where sitter.account_id = $1 and account.active_role = 'sitter'
+       on conflict (account_id, care_date) do update
+         set closed = excluded.closed, updated_at = now()
+       returning care_date::text as date`,
+      [accountId, date, parsed.data.closed],
+      );
+      return saved.rows[0] ? 200 : 403;
+    });
+    if (status !== 200) {
+      response.status(status).json({ error: status === 409
+        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+      return;
+    }
+    response.json({ date, closed: parsed.data.closed });
+  });
+}

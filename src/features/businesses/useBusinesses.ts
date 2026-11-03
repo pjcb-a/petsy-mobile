@@ -1,8 +1,5 @@
-import { useMemo } from "react";
-
-import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useBusinessDirectory } from "./BusinessDirectoryStore";
 
 export function useBusinesses() {
-  const { business } = useProfiles();
-  return useMemo(() => business ? [business] : [], [business]);
+  return useBusinessDirectory().businesses;
 }

@@ -16,6 +16,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { useBookings } from "./BookingStore";
+import { isBackendConfigured } from "@/lib/backendConfig";
 
 export function BookingReceiptScreen({
   bookingId,
@@ -62,7 +63,7 @@ export function BookingReceiptScreen({
         <Ionicons name="checkmark" size={40} color={colors.primary} />
       </View>
       <Text style={styles.eyebrow}>BOOKING REQUEST</Text>
-      <Text style={styles.title}>Request recorded</Text>
+      <Text style={styles.title}>{isBackendConfigured ? "Request sent" : "Request recorded"}</Text>
       <Text style={styles.body}>
         Your request for {booking.sitterName} is now in your booking list.
       </Text>
@@ -87,8 +88,9 @@ export function BookingReceiptScreen({
           color={colors.primary}
         />
         <Text style={styles.noticeText}>
-          Where important input notice would be placed for additional context to
-          the users.
+          {isBackendConfigured
+            ? "The sitter can review your request in their account. Petsy checks for responses while the app is open."
+            : "This request is saved on this device. It will appear in the sitter workspace here."}
         </Text>
       </View>
       <View style={styles.actions}>

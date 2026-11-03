@@ -1,4 +1,5 @@
 import { datesInRange, isValidIsoDate } from "@/features/availability/dates";
+import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { isValidTimeSlot } from "@/features/availability/timeSlots";
 import {
   hasCompleteSitterProfile,
@@ -11,7 +12,11 @@ import { isPetAgeRange } from "@/features/profiles/petAge";
 import { isPetGender, isPetType } from "@/features/profiles/petOptions";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
+import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import { apiRequest } from "@/lib/api";
+import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AppState, Platform } from "react-native";
 import type { PropsWithChildren } from "react";
 import {
   createContext,
@@ -26,6 +31,14 @@ import {
 export const BOOKING_STORAGE_KEY = "@petsy/booking-requests/v1";
 const STORAGE_KEY = BOOKING_STORAGE_KEY;
 export const LEGACY_BOOKING_DRAFT_STORAGE_KEY = "@petsy/care-request-drafts/v1";
+const BOOKING_POLL_MS = 30_000;
+
+type BookingRevision = { revision: string; count: number };
+function revisionKey({ revision, count }: BookingRevision) {
+  if (!/^\d+$/.test(revision) || !Number.isSafeInteger(count) || count < 0)
+    throw new Error("Invalid booking revision response.");
+  return `${revision}:${count}`;
+}
 
 export type BookingStatus =
   | "draft"
@@ -74,11 +87,13 @@ export type Booking = BookingInput & {
   rating?: { score: number; comment: string; createdAt: string };
 };
 
-// The saved profile email is the owner identifier in this local-only data model.
+// Local legacy records use the saved email. Server records use the verified account ID.
 export function isBookingOwner(
-  booking: Pick<Booking, "ownerContact">,
+  booking: Pick<Booking, "ownerContact" | "ownerAccountId">,
   email: string | undefined,
+  accountId?: string | null,
 ): boolean {
+  if (booking.ownerAccountId && accountId) return booking.ownerAccountId === accountId;
   const bookingEmail = booking.ownerContact.trim().toLowerCase();
   return (
     isValidEmail(bookingEmail) && bookingEmail === email?.trim().toLowerCase()
@@ -89,6 +104,7 @@ type BookingStoreValue = {
   bookings: Booking[];
   isReady: boolean;
   error: string | null;
+  syncError: string | null;
   createBooking: (input: BookingInput) => Promise<Booking>;
   respondToBooking: (
     id: string,
@@ -305,26 +321,49 @@ function normalizeStoredBookings(
   });
 }
 
+function fromServer(booking: Booking, accountId: string | null): Booking {
+  return booking.sitterId === `sitter-${accountId}`
+    ? { ...booking, sitterId: CURRENT_SITTER_ID }
+    : booking;
+}
+
 export function BookingProvider({ children }: PropsWithChildren) {
   const { owner, sitter } = useProfiles();
+  const { retryLoad: retryAvailability } = useAvailability();
+  const { retryLoad: retrySitters } = useSitterDirectory();
   const { accountId } = useRole();
+  const storageKey = deviceStorageKey(STORAGE_KEY, accountId);
   const ownerEmail = owner?.email;
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const bookingsRef = useRef<Booking[]>([]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const lastSavedJsonRef = useRef<string | null>(null);
   const readyRef = useRef(false);
+  const revisionRef = useRef<string | null>(null);
+  const pollingRef = useRef(false);
 
   const retryLoad = useCallback(
     async () => {
       setError(null);
+      setSyncError(null);
       if (!readyRef.current) setIsReady(false);
       const operation = queueRef.current.then(async () => {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (isBackendConfigured) {
+          const result = await apiRequest<{ bookings: Booking[] } & BookingRevision>("/v1/bookings");
+          const loaded = result.bookings.map((booking) => fromServer(booking, accountId));
+          bookingsRef.current = loaded;
+          revisionRef.current = revisionKey(result);
+          setBookings(loaded);
+          readyRef.current = true;
+          setIsReady(true);
+          return true;
+        }
+        const stored = await AsyncStorage.getItem(storageKey);
         const loaded = normalizeStoredBookings(
-          stored === null
+          stored === null && !isBackendRequested
             ? migrateDrafts(
                 await AsyncStorage.getItem(LEGACY_BOOKING_DRAFT_STORAGE_KEY),
               )
@@ -333,7 +372,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
         );
         const serialized = JSON.stringify(loaded);
         if (stored !== serialized)
-          await AsyncStorage.setItem(STORAGE_KEY, serialized);
+          await AsyncStorage.setItem(storageKey, serialized);
         if (serialized !== lastSavedJsonRef.current) {
           bookingsRef.current = loaded;
           lastSavedJsonRef.current = serialized;
@@ -350,11 +389,13 @@ export function BookingProvider({ children }: PropsWithChildren) {
       try {
         return await operation;
       } catch {
-        setError("Bookings could not be loaded. Please try again.");
+        if (isBackendConfigured && readyRef.current)
+          setSyncError("Bookings could not be refreshed. We will retry while the app is open.");
+        else setError("Bookings could not be loaded. Please try again.");
         return false;
       }
     },
-    [sitter],
+    [sitter, storageKey, accountId],
   );
 
   useEffect(() => {
@@ -363,6 +404,44 @@ export function BookingProvider({ children }: PropsWithChildren) {
     }, 0);
     return () => clearTimeout(timer);
   }, [retryLoad]);
+
+  const checkForChanges = useCallback(async () => {
+    if (!isBackendConfigured || !accountId || pollingRef.current) return;
+    pollingRef.current = true;
+    try {
+      if (!readyRef.current || revisionRef.current === null) {
+        await retryLoad();
+        return;
+      }
+      const revision = await apiRequest<BookingRevision>("/v1/bookings/revision");
+      if (revisionKey(revision) !== revisionRef.current) {
+        const loaded = await retryLoad();
+        if (loaded) await Promise.allSettled([retryAvailability(), retrySitters()]);
+      } else setSyncError(null);
+    } catch {
+      setSyncError("Could not check for booking updates. We will retry while the app is open.");
+    } finally {
+      pollingRef.current = false;
+    }
+  }, [accountId, retryLoad, retryAvailability, retrySitters]);
+
+  useEffect(() => {
+    if (!isBackendConfigured || !accountId) return;
+    const isActive = () => Platform.OS === "web"
+      ? document.visibilityState === "visible"
+      : AppState.currentState === "active";
+    const checkIfActive = () => { if (isActive()) void checkForChanges(); };
+    const interval = setInterval(checkIfActive, BOOKING_POLL_MS);
+    const appState = Platform.OS === "web" ? null : AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkForChanges();
+    });
+    if (Platform.OS === "web") document.addEventListener("visibilitychange", checkIfActive);
+    return () => {
+      clearInterval(interval);
+      appState?.remove();
+      if (Platform.OS === "web") document.removeEventListener("visibilitychange", checkIfActive);
+    };
+  }, [accountId, checkForChanges]);
 
   const commit = useCallback(
     (operation: () => Promise<void>): Promise<void> => {
@@ -380,6 +459,19 @@ export function BookingProvider({ children }: PropsWithChildren) {
 
   const createBooking = useCallback(
     async (input: BookingInput): Promise<Booking> => {
+      if (isBackendConfigured) {
+        let saved: Booking | null = null;
+        await commit(async () => {
+          const result = await apiRequest<{ booking: Booking }>("/v1/bookings", {
+            method: "POST", body: JSON.stringify(input),
+          });
+          saved = fromServer(result.booking, accountId);
+          const next = [saved, ...bookingsRef.current];
+          bookingsRef.current = next;
+          setBookings(next);
+        });
+        return saved!;
+      }
       const booking: Booking = {
         ...input,
         id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
@@ -390,19 +482,29 @@ export function BookingProvider({ children }: PropsWithChildren) {
       await commit(async () => {
         const next = [booking, ...bookingsRef.current];
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       });
       return booking;
     },
-    [commit, accountId],
+    [commit, accountId, storageKey],
   );
 
   const respondToBooking = useCallback(
     (id: string, status: "accepted" | "declined") =>
       commit(async () => {
+        if (isBackendConfigured) {
+          const result = await apiRequest<{ booking: Booking }>(`/v1/bookings/${id}/status`, {
+            method: "PUT", body: JSON.stringify({ status }),
+          });
+          const updated = fromServer(result.booking, accountId);
+          const next = bookingsRef.current.map((item) => item.id === id ? updated : item);
+          bookingsRef.current = next;
+          setBookings(next);
+          return;
+        }
         const current = bookingsRef.current.find((item) => item.id === id);
         if (!current || current.status !== "pending")
           throw new Error("Booking is no longer pending.");
@@ -410,17 +512,27 @@ export function BookingProvider({ children }: PropsWithChildren) {
           item.id === id ? { ...item, status } : item,
         );
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, storageKey, accountId],
   );
 
   const cancelBooking = useCallback(
     (id: string) =>
       commit(async () => {
+        if (isBackendConfigured) {
+          const result = await apiRequest<{ booking: Booking }>(`/v1/bookings/${id}/status`, {
+            method: "PUT", body: JSON.stringify({ status: "cancelled" }),
+          });
+          const updated = fromServer(result.booking, accountId);
+          const next = bookingsRef.current.map((item) => item.id === id ? updated : item);
+          bookingsRef.current = next;
+          setBookings(next);
+          return;
+        }
         const current = bookingsRef.current.find((item) => item.id === id);
         if (
           !current ||
@@ -431,17 +543,27 @@ export function BookingProvider({ children }: PropsWithChildren) {
           item.id === id ? { ...item, status: "cancelled" as const } : item,
         );
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, storageKey, accountId],
   );
 
   const completeBooking = useCallback(
     (id: string) =>
       commit(async () => {
+        if (isBackendConfigured) {
+          const result = await apiRequest<{ booking: Booking }>(`/v1/bookings/${id}/status`, {
+            method: "PUT", body: JSON.stringify({ status: "completed" }),
+          });
+          const updated = fromServer(result.booking, accountId);
+          const next = bookingsRef.current.map((item) => item.id === id ? updated : item);
+          bookingsRef.current = next;
+          setBookings(next);
+          return;
+        }
         const current = bookingsRef.current.find((item) => item.id === id);
         if (!current || current.status !== "accepted")
           throw new Error("Only accepted bookings can be completed.");
@@ -454,17 +576,27 @@ export function BookingProvider({ children }: PropsWithChildren) {
             : item,
         );
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit, ownerEmail],
+    [commit, ownerEmail, storageKey, accountId],
   );
 
   const rateBooking = useCallback(
     (id: string, score: number, comment: string) =>
       commit(async () => {
+        if (isBackendConfigured) {
+          const result = await apiRequest<{ booking: Booking }>(`/v1/bookings/${id}/rating`, {
+            method: "POST", body: JSON.stringify({ score, comment }),
+          });
+          const updated = fromServer(result.booking, accountId);
+          const next = bookingsRef.current.map((item) => item.id === id ? updated : item);
+          bookingsRef.current = next;
+          setBookings(next);
+          return;
+        }
         const current = bookingsRef.current.find((item) => item.id === id);
         if (!current || current.status !== "completed" || current.rating)
           throw new Error("This booking is not ready for a rating.");
@@ -486,12 +618,12 @@ export function BookingProvider({ children }: PropsWithChildren) {
           item.id === id ? { ...item, rating } : item,
         );
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit, ownerEmail],
+    [commit, ownerEmail, storageKey, accountId],
   );
 
   const deleteDraft = useCallback(
@@ -502,12 +634,12 @@ export function BookingProvider({ children }: PropsWithChildren) {
           throw new Error("Only saved drafts can be removed.");
         const next = bookingsRef.current.filter((item) => item.id !== id);
         const serialized = JSON.stringify(next);
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
         lastSavedJsonRef.current = serialized;
         bookingsRef.current = next;
         setBookings(next);
       }),
-    [commit],
+    [commit, storageKey],
   );
 
   const getCurrentBookings = useCallback(() => bookingsRef.current, []);
@@ -517,6 +649,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       bookings,
       isReady,
       error,
+      syncError,
       createBooking,
       respondToBooking,
       cancelBooking,
@@ -531,6 +664,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       bookings,
       isReady,
       error,
+      syncError,
       createBooking,
       respondToBooking,
       cancelBooking,

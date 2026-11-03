@@ -16,6 +16,8 @@ import {
 } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { useRole } from "@/features/roles/RoleStore";
+import { apiRequest } from "@/lib/api";
+import { deviceStorageKey, isBackendConfigured } from "@/lib/backendConfig";
 
 import { businessReviewRestriction } from "./reviewEligibility";
 import { useBusinesses } from "./useBusinesses";
@@ -28,7 +30,7 @@ export type BusinessReview = {
   businessId: string;
   reviewerAccountId: string;
   reviewerName: string;
-  reviewerEmail: string;
+  reviewerEmail?: string;
   score: number;
   comment: string;
   createdAt: string;
@@ -92,6 +94,7 @@ function parseReviews(raw: string | null): BusinessReview[] {
 
 export function BusinessReviewsProvider({ children }: PropsWithChildren) {
   const { role, accountId } = useRole();
+  const storageKey = deviceStorageKey(STORAGE_KEY, accountId);
   const { owner } = useProfiles();
   const businesses = useBusinesses();
   const [reviews, setReviews] = useState<BusinessReview[]>([]);
@@ -106,12 +109,20 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
     if (!readyRef.current) setIsReady(false);
     setError(null);
     try {
+      if (isBackendConfigured) {
+        if (!accountId) return false;
+        const result = await apiRequest<{ reviews: BusinessReview[] }>("/v1/business-reviews");
+        setReviews(result.reviews);
+        readyRef.current = true;
+        setIsReady(true);
+        return true;
+      }
       await queueRef.current;
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const stored = await AsyncStorage.getItem(storageKey);
       const loaded = parseReviews(stored);
       const serialized = JSON.stringify(loaded);
       if (stored !== null && stored !== serialized)
-        await AsyncStorage.setItem(STORAGE_KEY, serialized);
+        await AsyncStorage.setItem(storageKey, serialized);
       if (serialized !== lastReviewsJsonRef.current) {
         reviewsRef.current = loaded;
         lastReviewsJsonRef.current = serialized;
@@ -124,7 +135,7 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
       setError("Business reviews could not be loaded. Please try again.");
       return false;
     }
-  }, []);
+  }, [storageKey, accountId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -137,6 +148,19 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
     (businessId: string, score: number, comment: string) => {
       if (!isReady)
         return Promise.reject(new Error("Reviews are still loading."));
+      if (isBackendConfigured) {
+        if (role !== "owner" || !accountId || !hasCompleteOwnerProfile(owner))
+          return Promise.reject(new Error("Complete your pet owner profile before reviewing."));
+        const business = businesses.find((item) => item.id === businessId);
+        if (!business) return Promise.reject(new Error("Business unavailable."));
+        const restriction = businessReviewRestriction(business, accountId, reviews);
+        if (restriction) return Promise.reject(new Error(restriction === "own-business"
+          ? "You cannot review your own business." : "You already reviewed this business."));
+        return apiRequest<{ review: BusinessReview }>(`/v1/businesses/${encodeURIComponent(businessId)}/reviews`, {
+          method: "POST",
+          body: JSON.stringify({ score, comment }),
+        }).then(({ review }) => { setReviews((current) => [review, ...current]); });
+      }
       const operation = queueRef.current.then(async () => {
         const business = businesses.find((item) => item.id === businessId);
         if (
@@ -179,7 +203,7 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
           createdAt: new Date().toISOString(),
         };
         const next = [review, ...reviewsRef.current];
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        await AsyncStorage.setItem(storageKey, JSON.stringify(next));
         lastReviewsJsonRef.current = JSON.stringify(next);
         reviewsRef.current = next;
         setReviews(next);
@@ -190,7 +214,7 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
       );
       return operation;
     },
-    [isReady, businesses, role, accountId, owner],
+    [isReady, businesses, role, accountId, owner, storageKey, reviews],
   );
 
   const value = useMemo(

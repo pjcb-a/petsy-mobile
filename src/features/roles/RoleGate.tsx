@@ -15,6 +15,8 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { colors } from "@/styles/global";
+import { useAuth } from "@/features/auth/AuthStore";
+import { isBackendRequested } from "@/lib/backendConfig";
 
 import { useRole, type AppRole } from "./RoleStore";
 
@@ -23,6 +25,7 @@ export function RoleGate({
   children,
 }: PropsWithChildren<{ forRole: AppRole }>) {
   const { role, accountId, isReady } = useRole();
+  const { user, isReady: authReady } = useAuth();
   const {
     owner,
     sitter,
@@ -31,13 +34,14 @@ export function RoleGate({
     error: profileError,
     retryLoad,
   } = useProfiles();
-  if (!isReady || (!profilesReady && !profileError)) {
+  if (!authReady || !isReady || (!profilesReady && !profileError)) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
+  if (isBackendRequested && !user) return <Redirect href="/sign-in" />;
   if (role !== forRole) {
     return (
       <Redirect
