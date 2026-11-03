@@ -91,7 +91,9 @@ export function RoleProvider({ children }: PropsWithChildren) {
       if (version === loadVersion.current) {
         setRole(null);
         setAccountId(null);
-        setError("Your last role could not be loaded. Choose how to continue.");
+        setError(isBackendRequested
+          ? "Your account could not be loaded. Please try again."
+          : "Your last role could not be loaded. Choose how to continue.");
       }
     } finally {
       if (version === loadVersion.current) {

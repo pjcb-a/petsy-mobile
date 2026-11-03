@@ -22,18 +22,22 @@ test("API requires a verified token and writes owner data in one transaction", a
   let connects = 0;
   let schemaReady = true;
   let databaseAvailable = true;
+  let savedRole: string | null = null;
   const client = {
     query: async (sql: string) => { queries.push(sql); return { rows: [] }; },
     release: () => undefined,
   };
   const pool = {
-    query: async (sql: string) => {
+    query: async (sql: string, values?: unknown[]) => {
       queries.push(sql);
       if (sql.includes("to_regclass")) {
         if (!databaseAvailable) throw new Error("database offline");
         return { rows: [{ ready: schemaReady }] };
       }
-      if (sql.includes("select active_role")) return { rows: [{ active_role: "owner" }] };
+      if (sql.includes("select active_role"))
+        return { rows: savedRole === null ? [] : [{ active_role: savedRole }] };
+      if (sql.includes("insert into public.petsy_accounts"))
+        savedRole = values?.[1] as string;
       return { rows: [] };
     },
     connect: async () => { connects++; return client; },
@@ -71,9 +75,10 @@ test("API requires a verified token and writes owner data in one transaction", a
     assert.equal(invalid.status, 401);
     assert.equal(queries.length, healthQueries);
 
-    const me = await fetch(`${base}/v1/me`, { headers: { Authorization: "Bearer valid" } });
-    assert.equal(me.status, 200);
-    assert.deepEqual(await me.json(), { accountId, role: "owner" });
+    const newAccount = await fetch(`${base}/v1/me`, { headers: { Authorization: "Bearer valid" } });
+    assert.equal(newAccount.status, 200);
+    assert.deepEqual(await newAccount.json(), { accountId, role: null });
+    assert.equal(queries.filter((sql) => sql.includes("insert into public.petsy_accounts")).length, 0);
     const invalidRole = await fetch(`${base}/v1/me/role`, { method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ role: "admin" }) });
@@ -83,6 +88,8 @@ test("API requires a verified token and writes owner data in one transaction", a
       body: JSON.stringify({ role: "owner" }) });
     assert.equal(role.status, 200);
     assert.deepEqual(await role.json(), { accountId, role: "owner" });
+    const me = await fetch(`${base}/v1/me`, { headers: { Authorization: "Bearer valid" } });
+    assert.deepEqual(await me.json(), { accountId, role: "owner" });
     const emptyOwner = await fetch(`${base}/v1/me/owner`, { headers: { Authorization: "Bearer valid" } });
     assert.deepEqual(await emptyOwner.json(), { owner: null });
 

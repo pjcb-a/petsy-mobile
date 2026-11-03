@@ -4,17 +4,9 @@ import { z } from "zod";
 
 const roleSchema = z.object({ role: z.enum(["owner", "sitter", "pet-business"]) });
 
-async function ensureAccount(pool: pg.Pool, accountId: string) {
-  await pool.query(
-    "insert into public.petsy_accounts (id) values ($1) on conflict (id) do nothing",
-    [accountId],
-  );
-}
-
 export function registerAccountRoutes(app: Express, pool: pg.Pool) {
   app.get("/v1/me", async (_request, response) => {
     const accountId = response.locals.userId as string;
-    await ensureAccount(pool, accountId);
     const result = await pool.query<{ active_role: string | null }>(
       "select active_role from public.petsy_accounts where id = $1",
       [accountId],

@@ -1,10 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import cors from "cors";
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type Express, type Request, type Response } from "express";
 import type pg from "pg";
 
 import { createAuthenticate } from "./infrastructure/auth.js";
-import type { BackendConfig } from "./infrastructure/config.js";
+import { readConfig, type BackendConfig } from "./infrastructure/config.js";
+import { createPool } from "./infrastructure/db.js";
 import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
@@ -54,4 +55,14 @@ export function createApp({ config, pool, auth }: Dependencies) {
   };
   app.use(onError);
   return app;
+}
+
+let deployedApp: Express | null = null;
+
+export default function handler(request: Request, response: Response) {
+  if (!deployedApp) {
+    const config = readConfig();
+    deployedApp = createApp({ config, pool: createPool(config.databaseUrl) });
+  }
+  deployedApp(request, response);
 }
