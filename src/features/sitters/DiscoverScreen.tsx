@@ -204,7 +204,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         renderItem={renderSitter}
       />
-      <AppTabBar active="sitters" mode={visitor ? "visitor" : "owner"} />
+      <AppTabBar active="sitters" mode="visitor" />
       <FilterSheet
         visible={filtersOpen}
         petType={petType}

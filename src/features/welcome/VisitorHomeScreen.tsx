@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Redirect, router } from "expo-router";
+import { router } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,26 +7,22 @@ import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
-import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitters } from "@/features/sitters/useSitters";
-import { isBackendRequested } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 export function VisitorHomeScreen() {
-  const { user } = useAuth();
   const { role, isReady } = useRole();
   const sitters = useSitters();
   const businesses = useBusinesses();
+  const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : "/choose-role";
   if (!isReady) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;
-  if (role) return <Redirect href={role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home"} />;
-  if (isBackendRequested && user) return <Redirect href="/choose-role" />;
 
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push("/sign-in")} style={styles.signIn}><Text style={styles.signInText}>Sign in</Text></Pressable></View>
-      <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>Take a look around.</Text><Text style={styles.heroSubtitle}>Browse sample pet sitters and businesses. Create an account when you’re ready to request care.</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sign-up")} style={styles.heroAction}><Text style={styles.heroActionText}>Create an account</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
+      <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push(role ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : "Sign in"}</Text></Pressable></View>
+      <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your role workspace is one tap away." : "Browse sample pet sitters and businesses. Create an account when you’re ready to request care."}</Text><Pressable accessibilityRole="button" onPress={() => router.push(role ? "/sitters" : "/sign-up")} style={styles.heroAction}><Text style={styles.heroActionText}>{role ? "Find pet sitters" : "Create an account"}</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet sitters</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {sitters[0] ? <SitterCard sitter={sitters[0]} /> : <Text style={styles.subtitle}>No sitter previews available.</Text>}
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet businesses</Text><Pressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>

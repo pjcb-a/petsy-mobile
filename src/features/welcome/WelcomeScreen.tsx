@@ -20,7 +20,6 @@ export function WelcomeScreen() {
   const { role } = useRole();
   const scroll = useRef<ScrollView>(null);
   const [howOffset, setHowOffset] = useState(0);
-  const appRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : "/browse";
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -45,7 +44,7 @@ export function WelcomeScreen() {
               <Text style={[styles.heroTitle, desktop && styles.heroTitleDesktop]}>Good care starts with a good fit.</Text>
               <Text style={styles.heroDescription}>Find pet sitters and local pet businesses in one friendly place. Explore first, then create an account when you’re ready to request care.</Text>
               <View style={styles.heroActions}>
-                <Pressable accessibilityRole="button" onPress={() => router.push(appRoute)} style={styles.primaryAction}><Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore as a visitor"}</Text><Ionicons name="arrow-forward" size={19} color={colors.textOnPrimary} /></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.primaryAction}><Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore as a visitor"}</Text><Ionicons name="arrow-forward" size={19} color={colors.textOnPrimary} /></Pressable>
                 <Pressable accessibilityRole="button" onPress={() => router.push("/sign-up")} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>Create an account</Text></Pressable>
               </View>
               <Text style={styles.heroNote}>Browse sitter and business previews without signing in.</Text>

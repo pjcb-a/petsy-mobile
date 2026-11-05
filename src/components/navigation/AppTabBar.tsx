@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { AppRole } from "@/features/roles/RoleStore";
+import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 type TabName =
@@ -116,10 +116,15 @@ export function AppTabBar({
   active: TabName;
   mode: AppRole | "visitor";
 }) {
+  const { role } = useRole();
   const [hovered, setHovered] = useState<TabName | null>(null);
+  const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home";
+  const discoveryTabs = role
+    ? [...visitorTabs.slice(0, 3), { name: "settings", label: "My space", href: workspaceRoute, icon: "grid-outline", activeIcon: "grid" } as const]
+    : visitorTabs;
   const tabs =
     mode === "visitor"
-      ? visitorTabs
+      ? discoveryTabs
       : mode === "owner"
       ? ownerTabs
       : mode === "sitter"

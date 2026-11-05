@@ -216,7 +216,7 @@ export function StoresScreen() {
         }
         renderItem={renderBusiness}
       />
-      <AppTabBar active="stores" mode={visitor ? "visitor" : "owner"} />
+      <AppTabBar active="stores" mode="visitor" />
     </SafeAreaView>
   );
 }

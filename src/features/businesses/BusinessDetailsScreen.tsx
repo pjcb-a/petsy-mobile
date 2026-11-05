@@ -77,6 +77,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
               <Text style={styles.body}>{review.comment}</Text>
             </View>)}
             {role === null ? <PrimaryButton label="Sign in to review" onPress={() => router.push("/sign-in")} />
+              : role !== "owner" ? <PrimaryButton label="Choose pet owner role to review" onPress={() => router.push("/choose-role")} />
               : reviewRestriction === "own-business" ? <Text style={styles.note}>You cannot review your own business.</Text>
               : reviewRestriction === "already-reviewed" ? <Text style={styles.note}>You have already reviewed this business.</Text>
                 : !isValidEmail(owner?.email ?? "") ? <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Add your email in Settings to review</Text></Pressable>

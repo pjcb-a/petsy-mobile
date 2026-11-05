@@ -36,8 +36,8 @@ export function SitterProfileScreen({
     error: ratingsError,
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
-  const remoteListing = Boolean(isBackendConfigured && !visitor && sitter && sitter.id !== CURRENT_SITTER_ID);
-  const canRequest = Boolean(sitter) && (visitor || remoteListing || !isBackendConfigured);
+  const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
+  const canRequest = Boolean(sitter) && (role !== "owner" || remoteListing || !isBackendConfigured);
   const [authOpen, setAuthOpen] = useState(false);
   const [showScrollCue, setShowScrollCue] = useState(true);
   const [cueOffset] = useState(() => new Animated.Value(0));
@@ -196,6 +196,11 @@ export function SitterProfileScreen({
         <View style={styles.previewNote}><Text style={styles.body}>This is a sample profile. Sign in to see current sitters and their calendars.</Text></View>
       </View><View style={styles.cta}>
         <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => setAuthOpen(true)} />
+      </View></> : role !== "owner" ? <><View style={styles.section}>
+        <Text style={styles.sectionTitle}>Availability</Text>
+        <View style={styles.previewNote}><Text style={styles.body}>Choose the pet owner role to view availability and request care.</Text></View>
+      </View><View style={styles.cta}>
+        <PrimaryButton label="Choose pet owner role" onPress={() => router.push("/choose-role")} />
       </View></> : remoteListing ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         <AvailabilityCalendar sitterId={sitter.id} />
