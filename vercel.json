@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/sitters/:id", "destination": "/sitters/[id]" },
+    { "source": "/stores/:id/review", "destination": "/stores/[id]/review" },
+    { "source": "/stores/:id", "destination": "/stores/[id]" },
+    { "source": "/requests/:id", "destination": "/requests/[id]" },
+    { "source": "/bookings/new/:id", "destination": "/bookings/new/[id]" },
+    { "source": "/bookings/status/:id", "destination": "/bookings/status/[id]" },
+    { "source": "/bookings/rate/:id", "destination": "/bookings/rate/[id]" },
+    { "source": "/bookings/receipt/:id", "destination": "/bookings/receipt/[id]" }
+  ]
+}
