@@ -79,6 +79,14 @@ export function SchedulePicker({
     });
   }
 
+  function selectMonth() {
+    const days = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate();
+    const dates = Array.from({ length: days }, (_, index) =>
+      localIsoDate(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), index + 1, 12)),
+    ).filter((date) => date >= today && date <= maxDate);
+    onChange({ ...value, dates: [...new Set([...value.dates, ...dates])].sort() });
+  }
+
   return (
     <View style={styles.wrapper}>
       <Text style={styles.help}>
@@ -175,6 +183,13 @@ export function SchedulePicker({
             {value.dates.length} {value.dates.length === 1 ? "date" : "dates"}{" "}
             selected. Move between months to add more.
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={selectMonth}
+            style={styles.weekAction}
+          >
+            <Text style={styles.weekActionText}>Select this month</Text>
+          </Pressable>
           {audience === "sitter" && focusedDate ? (
             <Pressable
               accessibilityRole="button"

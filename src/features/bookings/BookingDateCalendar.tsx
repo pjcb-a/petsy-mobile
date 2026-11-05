@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
@@ -37,10 +37,24 @@ export function BookingDateCalendar({
     const now = new Date();
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
+  const [focusedDate, setFocusedDate] = useState<string | null>(null);
   const today = todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
+
+  const canSelect = useCallback((date: string): boolean =>
+    date >= today &&
+      !isBlocked(sitterId, date) &&
+      !isDateOccupied(sitterId, date) &&
+      !(serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) &&
+      !hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"),
+  [today, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
+
+  useEffect(() => {
+    const valid = selectedDates.filter(canSelect);
+    if (valid.length !== selectedDates.length) onChange(valid);
+  }, [selectedDates, canSelect, onChange]);
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
@@ -49,7 +63,7 @@ export function BookingDateCalendar({
       (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
       hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
     const blocked = isBlocked(sitterId, date);
-    const selected = selectedDates.includes(date);
+    const selected = selectedDates.includes(date) && !past && !booked && !blocked;
     const status = booked ? "booked" : blocked ? "unavailable" : "open";
 
     markedDates[date] = {
@@ -72,7 +86,7 @@ export function BookingDateCalendar({
           : blocked
             ? colors.warning
             : colors.text,
-      disableTouchEvent: !selected && (past || booked || blocked),
+      disableTouchEvent: past || booked || blocked,
       accessibilityLabel: `${readableDate(date)}: ${selected ? "selected" : status}`,
     };
   }
@@ -82,35 +96,61 @@ export function BookingDateCalendar({
       onChange(selectedDates.filter((selected) => selected !== date));
       return;
     }
-    if (
-      date < today ||
-      isBlocked(sitterId, date) ||
-      isDateOccupied(sitterId, date) ||
-      (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
-      hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care")
-    )
-      return;
+    if (!canSelect(date)) return;
+    setFocusedDate(date);
     onChange([...selectedDates, date].sort());
+  }
+
+  function addDates(dates: string[]) {
+    onChange([...new Set([...selectedDates, ...dates].filter(canSelect))].sort());
+  }
+
+  function chooseWeek() {
+    if (!focusedDate) return;
+    const [focusYear, focusMonth, focusDay] = focusedDate.split("-").map(Number);
+    const first = new Date(focusYear, focusMonth - 1, focusDay, 12);
+    first.setDate(first.getDate() - first.getDay());
+    addDates(Array.from({ length: 7 }, (_, offset) => {
+      const date = new Date(first);
+      date.setDate(date.getDate() + offset);
+      return localIsoDate(date);
+    }));
+  }
+
+  function chooseMonth() {
+    addDates(Array.from({ length: daysInMonth }, (_, day) =>
+      localIsoDate(new Date(year, month - 1, day + 1, 12))));
   }
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.help}>Tap each day you need care. Tap a selected day again to remove it.</Text>
+      <Text style={styles.help}>Tap any open dates you need, or add an open week or month. Tap a selected day again to remove it.</Text>
       <Calendar
         initialDate={visibleMonth}
         minDate={today}
         markedDates={markedDates}
         onDayPress={(day) => chooseDate(day.dateString)}
-        onMonthChange={(date) =>
+        onMonthChange={(date) => {
+          setFocusedDate(null);
           setVisibleMonth(
             localIsoDate(new Date(date.year, date.month - 1, 1, 12)),
-          )
-        }
+          );
+        }}
         disableArrowLeft={visibleMonth.slice(0, 7) <= today.slice(0, 7)}
         disableAllTouchEventsForDisabledDays
         hideExtraDays
         theme={calendarTheme}
       />
+      <View style={styles.actions}>
+        <Pressable accessibilityRole="button" onPress={chooseMonth} style={styles.action}>
+          <Text style={styles.actionText}>Add open days this month</Text>
+        </Pressable>
+        {focusedDate ? (
+          <Pressable accessibilityRole="button" onPress={chooseWeek} style={styles.action}>
+            <Text style={styles.actionText}>Add week of {readableDate(focusedDate)}</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.openDot} />
@@ -164,6 +204,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  action: {
+    minHeight: 44,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+  },
+  actionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   openDot: {

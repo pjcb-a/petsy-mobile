@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link, router } from "expo-router";
-import { useEffect } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
@@ -32,11 +33,24 @@ export function SitterProfileScreen({
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && sitter && sitter.id !== CURRENT_SITTER_ID);
+  const canRequest = Boolean(sitter) && (remoteListing || !isBackendConfigured);
+  const [showScrollCue, setShowScrollCue] = useState(true);
+  const [cueOffset] = useState(() => new Animated.Value(0));
   const { retryLoad: retryAvailability } = useAvailability();
 
   useEffect(() => {
     if (remoteListing) void retryAvailability();
   }, [remoteListing, retryAvailability]);
+
+  useEffect(() => {
+    if (!canRequest || !showScrollCue) return;
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(cueOffset, { toValue: 6, duration: 700, useNativeDriver: Platform.OS !== "web", isInteraction: false }),
+      Animated.timing(cueOffset, { toValue: 0, duration: 700, useNativeDriver: Platform.OS !== "web", isInteraction: false }),
+    ]));
+    animation.start();
+    return () => animation.stop();
+  }, [cueOffset, canRequest, showScrollCue]);
 
   if (!sitter && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
   if (!sitter && directoryError) return <Screen>
@@ -59,7 +73,16 @@ export function SitterProfileScreen({
   }
 
   return (
-    <Screen>
+    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={({ nativeEvent }) => {
+          const remaining = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y;
+          setShowScrollCue(remaining > 120);
+        }}
+        scrollEventThrottle={80}
+      >
       <Link href="/sitters" asChild>
         <Pressable accessibilityRole="button" style={styles.backButton}>
           <Ionicons color={colors.text} name="arrow-back" size={19} />
@@ -186,11 +209,27 @@ export function SitterProfileScreen({
         />
       </View>}
       </>}
-    </Screen>
+      </ScrollView>
+      {canRequest && showScrollCue ? (
+        <Animated.View pointerEvents="none" style={[styles.scrollCue, { transform: [{ translateY: cueOffset }] }]}>
+          <Text style={styles.scrollCueText}>Scroll down to request care</Text>
+          <Ionicons name="chevron-down" color={colors.primary} size={20} />
+        </Animated.View>
+      ) : null}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
+  scrollCue: {
+    position: "absolute", bottom: spacing.lg, alignSelf: "center",
+    alignItems: "center", minWidth: 190, paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm, borderRadius: radius.pill,
+    borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface,
+  },
+  scrollCueText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   backButton: {
     alignSelf: "flex-start",
     minHeight: 44,

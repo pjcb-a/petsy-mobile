@@ -115,7 +115,7 @@ export function AvailabilityCalendar({
               : blocked
                 ? colors.warning
                 : colors.primary,
-        disableTouchEvent: past,
+        disableTouchEvent: !editable || past || booked,
         accessibilityLabel: `${month.toLocaleDateString("en-PH", { month: "long" })} ${day}, ${month.getFullYear()}: ${status}`,
       };
     }
@@ -144,11 +144,12 @@ export function AvailabilityCalendar({
   }
 
   function chooseDate(date: string) {
+    if (!editable || date < today || isDateOccupied(sitterId, date) || isDateBooked(bookings, sitterId, date)) return;
     setFocusedDate(date);
     if (selectedDates.includes(date)) {
       setSelectedDates((current) => current.filter((item) => item !== date));
       if (editingDate === date) setEditingDate(null);
-    } else if (!editable || (!isDateOccupied(sitterId, date) && !isDateBooked(bookings, sitterId, date))) {
+    } else {
       setSelectedDates((current) => [...current, date].sort());
     }
     setActionError(null);
@@ -167,6 +168,13 @@ export function AvailabilityCalendar({
       (item) => item >= today && !isDateOccupied(sitterId, item) && !isDateBooked(bookings, sitterId, item),
     );
     setSelectedDates((current) => [...new Set([...current, ...week])].sort());
+  }
+
+  function chooseMonth() {
+    const dates = Array.from({ length: daysInMonth }, (_, index) =>
+      localIsoDate(new Date(month.getFullYear(), month.getMonth(), index + 1, 12)),
+    ).filter((date) => date >= today && !isDateOccupied(sitterId, date) && !isDateBooked(bookings, sitterId, date));
+    setSelectedDates((current) => [...new Set([...current, ...dates])].sort());
   }
 
   return (
@@ -215,9 +223,7 @@ export function AvailabilityCalendar({
             initialDate={localIsoDate(month)}
             minDate={today}
             markedDates={markedDates}
-            onDayPress={(day) => {
-              if (day.dateString >= today) chooseDate(day.dateString);
-            }}
+            onDayPress={editable ? (day) => chooseDate(day.dateString) : undefined}
             onMonthChange={(date) => {
               setMonthOffset(
                 (date.year - now.getFullYear()) * 12 +
@@ -249,27 +255,28 @@ export function AvailabilityCalendar({
             </View>
           </View>
           <Text style={styles.note}>
-            {remoteSchedule
-              ? "This shared schedule includes accepted bookings. Refresh it before choosing dates."
-              : editable
-              ? "Tap one or more dates, or select a week. Booked dates cannot be changed."
-              : "Tap a date to see its saved hours. Availability is a planning guide until a sitter confirms your request."}
+            {editable
+              ? "Tap dates to edit, or select a week or month. Booked dates cannot be changed."
+              : "This calendar is a preview. Use the request button below to choose care dates."}
           </Text>
           {isBackendConfigured ? <Pressable
             accessibilityRole="button"
             onPress={() => { void retryLoad(); }}
             style={styles.editButton}
           ><Text style={styles.editButtonText}>Refresh calendar</Text></Pressable> : null}
-          {editable && selectedDate ? (
+          {editable ? (
             <View style={styles.legend}>
-              <Pressable
+              <Pressable accessibilityRole="button" onPress={chooseMonth} style={styles.editButton}>
+                <Text style={styles.editButtonText}>Select this month</Text>
+              </Pressable>
+              {selectedDate ? <Pressable
                 accessibilityRole="button"
                 onPress={chooseWeek}
                 style={styles.editButton}
               >
                 <Text style={styles.editButtonText}>Select this week</Text>
-              </Pressable>
-              <Pressable
+              </Pressable> : null}
+              {selectedDates.length > 0 ? <Pressable
                 accessibilityRole="button"
                 onPress={() => {
                   setSelectedDates([]);
@@ -279,10 +286,10 @@ export function AvailabilityCalendar({
                 style={styles.editButton}
               >
                 <Text style={styles.editButtonText}>Clear selection</Text>
-              </Pressable>
+              </Pressable> : null}
             </View>
           ) : null}
-          {selectedDates.length > 0 ? (
+          {editable && selectedDates.length > 0 ? (
             <View style={styles.timeEditor}>
               <Text style={styles.editorTitle}>
                 {selectedDates.length} selected{" "}
