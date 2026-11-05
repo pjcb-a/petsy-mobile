@@ -232,9 +232,10 @@ export function SitterProfileScreen({
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}><Text style={styles.modalTitle}>Continue to request care</Text><Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={() => setAuthOpen(false)} style={styles.modalClose}><Ionicons name="close" size={23} color={colors.text} /></Pressable></View>
-              <Text style={styles.body}>Sign in or create an account, then choose your role. You’ll see current sitter listings after joining.</Text>
-              {isBackendRequested ? <AuthForm onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { returnTo: "/sitters" } }); }} />
-                : <PrimaryButton label="Continue in demo" onPress={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { returnTo: "/sitters" } }); }} />}
+              <Text style={styles.body}>{isBackendRequested
+                ? "Sign in or create an account, then choose your role. You’ll see current sitter listings after joining."
+                : "Choose a sign-in or join path, then choose your role. This preview uses a demo account."}</Text>
+              <AuthForm onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { returnTo: "/sitters" } }); }} />
             </View>
           </ScrollView>
         </View>

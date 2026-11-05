@@ -16,8 +16,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const next = returnTo === "/sitters" ? returnTo : undefined;
   const roleRoute = { pathname: "/choose-role" as const, params: next ? { returnTo: next } : {} };
 
-  if (!isBackendRequested) return <Redirect href="/choose-role" />;
-  if (!isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
+  if (isBackendRequested && !isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
   if (user) return <Redirect href={roleRoute} />;
 
   return <Screen>
