@@ -127,15 +127,12 @@ function validate(
   if (!sitter.services.some((service) => service.name === input.serviceName))
     errors.serviceName = "Choose a care service.";
   if (input.petCount < 1 || input.petCount !== input.pets.length)
-    errors.petCount = "Add your registered pets in Settings before booking.";
+    errors.petCount = "Select at least one registered pet for this request.";
   else if (exceedsKnownCapacity(sitter, input.petCount)) {
     errors.petCount = `This sitter can care for up to ${sitter.maxPets} ${sitter.maxPets === 1 ? "pet" : "pets"} at a time.`;
   }
-  if (
-    input.pets.length === 0 ||
-    input.pets.some((pet) => !hasCompletePetProfile(pet))
-  )
-    errors.petDetails = "Complete your registered pet profiles in Settings.";
+  if (input.pets.some((pet) => !hasCompletePetProfile(pet)))
+    errors.petDetails = "Complete the selected pet profiles in Settings.";
   if (input.dates.length === 0) errors.dates = "Choose at least one care date.";
   else if (
     input.dates.some((date) => !isValidIsoDate(date) || date < todayIso())
@@ -190,7 +187,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const ownerAddress = owner?.address.trim() ?? "";
   const ownerEmail = owner?.email.trim() ?? "";
   const registeredPets = owner?.pets ?? [];
-  const petCount = registeredPets.length;
+  const [selectedPetIndices, setSelectedPetIndices] = useState<number[]>([]);
+  const activePetIndices = selectedPetIndices.filter((index) => index >= 0 && index < registeredPets.length);
+  const selectedPets = registeredPets.filter((_, index) => activePetIndices.includes(index));
+  const petCount = selectedPets.length;
   const [serviceName, setServiceName] = useState(
     sitter.services[0]?.name ?? "",
   );
@@ -292,7 +292,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             (range) => range.overnight && range.start === timePreference,
           )
         : undefined;
-    const pets: BookingPet[] = registeredPets.map(
+    const pets: BookingPet[] = selectedPets.map(
       ({
         name,
         petType,
@@ -324,6 +324,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       serviceName,
       petCount,
       pets,
+      selectedPetIndices: activePetIndices,
       petDetails: pets
         .map((pet) => `${pet.name}${pet.breed ? ` (${pet.breed})` : ""}`)
         .join(" · "),
@@ -466,23 +467,11 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           <ErrorText message={errors.serviceName} />
         </View>
         <View style={styles.field}>
-          <Text style={styles.label}>Number of pets</Text>
-          <View style={styles.readOnlyValue}>
-            <Text style={styles.readOnlyText}>
-              {petCount} {petCount === 1 ? "registered pet" : "registered pets"}
-            </Text>
-          </View>
+          <Text style={styles.label}>Which pets need care?</Text>
           <Text style={styles.helper}>
-            {sitter.maxPetsPlus ? "" : "Up to "}
-            {capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
-            {sitter.maxPetsPlus
-              ? " Confirm the exact capacity with the sitter."
-              : ""}
+            Tap each pet to include them. {petCount} of {registeredPets.length} selected.
+            {" "}{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
           </Text>
-          <ErrorText message={errors.petCount} />
-        </View>
-        <View style={styles.field}>
-          <Text style={styles.label}>Your registered pets</Text>
           {registeredPets.length === 0 ? (
             <Text style={styles.helper}>
               No pets are registered. Add a pet in Settings before requesting
@@ -492,8 +481,22 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             registeredPets.map((pet, index) => {
               const ageRange = petAgeRange(pet);
               const notes = combinedPetNotes(pet);
+              const selected = activePetIndices.includes(index);
               return (
-                <View key={`${pet.name}-${index}`} style={styles.petCard}>
+                <Pressable
+                  key={`${pet.name}-${index}`}
+                  accessibilityLabel={`${pet.name || `Pet ${index + 1}`}, ${selected ? "selected" : "not selected"} for this request`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setSelectedPetIndices((current) => selected
+                      ? current.filter((item) => item !== index)
+                      : [...current, index].sort((a, b) => a - b));
+                    clearError("petCount");
+                    clearError("petDetails");
+                  }}
+                  style={[styles.petCard, selected && styles.petCardSelected]}
+                >
                   <View style={styles.petHeader}>
                     {pet.imageUri ? (
                       <Image
@@ -511,39 +514,31 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                     <Text style={styles.petName}>
                       {pet.name || `Pet ${index + 1}`}
                     </Text>
+                    <Ionicons
+                      name={selected ? "checkmark-circle" : "ellipse-outline"}
+                      size={24}
+                      color={selected ? colors.primary : colors.textMuted}
+                      style={styles.petCheck}
+                    />
                   </View>
-                  <Text style={styles.petDetail}>
-                    Pet type: {pet.petType || "Not set"}
-                  </Text>
-                  <Text style={styles.petDetail}>
-                    Gender: {pet.gender || "Not set"}
-                  </Text>
-                  {pet.breed ? (
-                    <Text style={styles.petDetail}>Breed: {pet.breed}</Text>
-                  ) : null}
-                  <Text style={styles.petDetail}>
-                    {ageRange ? `Age range: ${ageRange}` : "Age not specified"}
-                  </Text>
-                  {pet.birthday ? (
-                    <Text style={styles.petDetail}>
-                      Date of birth: {readableDate(pet.birthday)}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.petDetail}>
-                    Temperament: {pet.temperament || "Not set"}
-                  </Text>
-                  {notes ? (
-                    <Text style={styles.petDetail}>
-                      Additional details and care instructions: {notes}
-                    </Text>
-                  ) : null}
-                </View>
+                  {selected ? (
+                    <>
+                      <Text style={styles.petDetail}>Species: {pet.petType || "Not set"} · Gender: {pet.gender || "Not set"}</Text>
+                      {pet.breed ? <Text style={styles.petDetail}>Breed: {pet.breed}</Text> : null}
+                      <Text style={styles.petDetail}>{ageRange ? `Age range: ${ageRange}` : "Age not specified"}</Text>
+                      {pet.birthday ? <Text style={styles.petDetail}>Date of birth: {readableDate(pet.birthday)}</Text> : null}
+                      <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
+                      {notes ? <Text style={styles.petDetail}>Care instructions: {notes}</Text> : null}
+                    </>
+                  ) : (
+                    <Text style={styles.petDetail}>{pet.petType || "Species not set"}{pet.breed ? ` · ${pet.breed}` : ""}</Text>
+                  )}
+                </Pressable>
               );
             })
           )}
-          <Text style={styles.helper}>
-            Review these details here. Update pet profiles in Settings.
-          </Text>
+          <Text style={styles.helper}>Update pet profiles in Settings.</Text>
+          <ErrorText message={errors.petCount} />
           <ErrorText message={errors.petDetails} />
         </View>
       </View>
@@ -878,6 +873,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     padding: spacing.md,
   },
+  petCardSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   petHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -885,6 +881,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   petImage: { width: 40, height: 40, borderRadius: radius.sm },
+  petCheck: { marginLeft: "auto" },
   petName: {
     color: colors.text,
     fontFamily: fontFamily.bold,

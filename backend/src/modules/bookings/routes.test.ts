@@ -55,8 +55,12 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       const id = values[0] as string;
       return { rows: roles.get(id) === "owner" ? [{
         name: id === owner1 ? "Nina Owner" : "Lina Owner", email: `${id}@example.com`,
-        address: "Naga City, Camarines Sur", pets: [{ name: "Milo", breed: "Mixed breed", imageUri: null,
-          photoPath: `${id}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg` }],
+        address: "Naga City, Camarines Sur", pets: [
+          { name: "Milo", breed: "Mixed breed", imageUri: null,
+            photoPath: `${id}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg` },
+          ...(id === owner1 ? [{ name: "Luna", breed: "Siamese", imageUri: null,
+            photoPath: `${id}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg` }] : []),
+        ],
       }] : [] };
     }
     if (sql.includes("from public.petsy_sitter_profiles where account_id = $1 for update"))
@@ -146,11 +150,18 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: "0", count: 0 });
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, dates: ["2020-01-01"] })).status, 422);
     assert.equal((await call("/v1/bookings", "sitter", "POST", input)).status, 403);
-    const first = await call("/v1/bookings", "owner1", "POST", input);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [] })).status, 422);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [1, 1] })).status, 422);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [2] })).status, 422);
+    const first = await call("/v1/bookings", "owner1", "POST", {
+      ...input, selectedPetIndices: [1], petCount: 99, pets: [{ name: "Forged" }],
+    });
     assert.equal(first.status, 201);
-    const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; pets: { imageUri?: string; photoPath?: string }[] } }).booking;
+    const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number; pets: { name: string; imageUri?: string; photoPath?: string }[] } }).booking;
     assert.equal(firstBooking.ownerName, "Nina Owner");
     assert.equal(firstBooking.ownerContact, `${owner1}@example.com`);
+    assert.equal(firstBooking.petCount, 1);
+    assert.deepEqual(firstBooking.pets.map((pet) => pet.name), ["Luna"]);
     assert.equal(firstBooking.pets[0].imageUri, undefined);
     assert.equal(firstBooking.pets[0].photoPath, undefined);
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: "1", count: 1 });

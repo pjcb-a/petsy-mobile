@@ -145,7 +145,14 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
         const profile = sitter.rows[0].profile;
         const dates = [...input.dates].sort();
         const overrides = await dateOverrides(client, sitterId, dates);
-        const pets = owner.rows[0].pets.map(({ imageUri: _imageUri, photoPath: _photoPath, ...pet }) => pet);
+        const ownerPets = owner.rows[0].pets;
+        const selectedPetIndices = input.selectedPetIndices ?? ownerPets.map((_, index) => index);
+        if (selectedPetIndices.some((index) => index >= ownerPets.length))
+          throw new BookingError(422, "Choose pets from your saved profile.");
+        const pets = selectedPetIndices.map((index) => {
+          const { imageUri: _imageUri, photoPath: _photoPath, ...pet } = ownerPets[index];
+          return pet;
+        });
         const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length);
         if (typeof checked === "string") throw new BookingError(409, checked);
         if (await occupied(client, sitterId, checked.occupied))

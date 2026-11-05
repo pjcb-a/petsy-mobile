@@ -69,6 +69,7 @@ export type BookingInput = {
   serviceName: string;
   petCount: number;
   pets: BookingPet[];
+  selectedPetIndices?: number[];
   petDetails: string;
   dates: string[];
   timePreference: string;

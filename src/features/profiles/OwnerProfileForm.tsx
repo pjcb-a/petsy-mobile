@@ -20,9 +20,6 @@ import { isPetAgeRange, PET_AGE_RANGES, petAgeRange } from "./petAge";
 import { combinedPetNotes } from "./petNotes";
 import {
   breedOptionsFor,
-  isPetGender,
-  isPetType,
-  PET_TYPES,
   temperamentOptionsFor,
   type PetType,
 } from "./petOptions";
@@ -42,6 +39,12 @@ const emptyPet = (): PetProfile => ({
   careNeeds: "",
   imageUri: null,
 });
+
+const SPECIES_CHOICES = [
+  { label: "Cat", value: "Cat" },
+  { label: "Dog", value: "Dog" },
+  { label: "Others", value: "Other" },
+] as const;
 
 type Errors = Record<string, string | undefined>;
 
@@ -213,17 +216,17 @@ export function OwnerProfileForm({
       const temperament = allowedTemperaments.includes(previous.temperament)
         ? previous.temperament
         : "";
-      // Older profiles have no pet type. Keep any displaced free-text values in notes.
-      const archived = !previous.petType
-        ? [
-            previous.breed && !breed
-              ? `Previously saved breed: ${previous.breed}`
-              : "",
-            previous.temperament && !temperament
-              ? `Previously saved temperament: ${previous.temperament}`
-              : "",
-          ].filter(Boolean)
-        : [];
+      const archived = [
+        previous.petType && !["Cat", "Dog", "Other"].includes(previous.petType)
+          ? `Previously saved species: ${previous.petType}`
+          : "",
+        previous.breed && !breed
+          ? `Previously saved breed: ${previous.breed}`
+          : "",
+        previous.temperament && !temperament
+          ? `Previously saved temperament: ${previous.temperament}`
+          : "",
+      ].filter(Boolean);
       next[petIndex] = {
         ...previous,
         petType: nextType,
@@ -488,29 +491,47 @@ export function OwnerProfileForm({
             placeholder="Your pet's name"
             error={errors.name}
           />
-          <PetSelectField
-            label="Gender"
-            value={pet.gender ?? ""}
-            options={[
-              { label: "Boy", value: "Boy", icon: "male" },
-              { label: "Girl", value: "Girl", icon: "female" },
-            ]}
-            onChange={(value) => {
-              if (isPetGender(value)) updatePet("gender", value);
-            }}
-            placeholder="Choose boy or girl"
-            error={errors.gender}
-          />
-          <PetSelectField
-            label="Pet type"
-            value={pet.petType ?? ""}
-            options={PET_TYPES.map((type) => ({ label: type, value: type }))}
-            onChange={(value) => {
-              if (isPetType(value)) changePetType(value);
-            }}
-            placeholder="Choose pet type"
-            error={errors.petType}
-          />
+          <View style={styles.field}>
+            <Text style={styles.label}>Gender</Text>
+            <View style={styles.choices}>
+              {(["Boy", "Girl"] as const).map((gender) => (
+                <Pressable
+                  key={gender}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: pet.gender === gender }}
+                  onPress={() => updatePet("gender", gender)}
+                  style={[styles.choice, pet.gender === gender && styles.choiceSelected]}
+                >
+                  <Ionicons name={gender === "Boy" ? "male" : "female"} size={18} color={pet.gender === gender ? colors.primary : colors.textMuted} />
+                  <Text style={[styles.choiceText, pet.gender === gender && styles.choiceTextSelected]}>{gender}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {errors.gender ? <Text accessibilityRole="alert" style={styles.error}>{errors.gender}</Text> : null}
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Species</Text>
+            <View style={styles.choices}>
+              {SPECIES_CHOICES.map(({ label, value }) => {
+                const selected = pet.petType === value || (value === "Other" && !!pet.petType && pet.petType !== "Cat" && pet.petType !== "Dog");
+                return (
+                  <Pressable
+                    key={value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => changePetType(value)}
+                    style={[styles.choice, selected && styles.choiceSelected]}
+                  >
+                    <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {pet.petType && !["Cat", "Dog", "Other"].includes(pet.petType) ? (
+              <Text style={styles.agePreview}>Saved species: {pet.petType}. Choose Others to use the general category.</Text>
+            ) : null}
+            {errors.petType ? <Text accessibilityRole="alert" style={styles.error}>{errors.petType}</Text> : null}
+          </View>
           <View style={styles.field}>
             <PetSelectField
               label="Age range"
@@ -736,6 +757,23 @@ const styles = StyleSheet.create({
   },
   field: { gap: spacing.sm },
   label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  choice: {
+    minHeight: 48,
+    minWidth: 88,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.input,
+    backgroundColor: colors.background,
+  },
+  choiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  choiceText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  choiceTextSelected: { color: colors.primary },
   optional: { color: colors.textMuted, fontFamily: fontFamily.regular },
   agePreview: {
     color: colors.textMuted,
