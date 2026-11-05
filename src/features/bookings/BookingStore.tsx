@@ -353,6 +353,14 @@ export function BookingProvider({ children }: PropsWithChildren) {
       if (!readyRef.current) setIsReady(false);
       const operation = queueRef.current.then(async () => {
         if (isBackendConfigured) {
+          if (!accountId) {
+            bookingsRef.current = [];
+            revisionRef.current = null;
+            setBookings([]);
+            readyRef.current = true;
+            setIsReady(true);
+            return true;
+          }
           const result = await apiRequest<{ bookings: Booking[] } & BookingRevision>("/v1/bookings");
           const loaded = result.bookings.map((booking) => fromServer(booking, accountId));
           bookingsRef.current = loaded;

@@ -81,6 +81,7 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
 
   const sitters = useMemo(() => {
     const own = sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
+    if (!accountId) return demoSitters;
     if (!isBackendConfigured) return own ? [own, ...demoSitters] : demoSitters;
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const listings = remote.map((item) => item.id === ownServerId && own
@@ -88,7 +89,7 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
     if (own && !remote.some((item) => item.id === ownServerId)) listings.unshift(own);
     return listings;
   }, [remote, sitter, accountId]);
-  const value = useMemo(() => ({ sitters, profiles: remote, ratings, isReady, error, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad]);
+  const value = useMemo(() => ({ sitters, profiles: accountId ? remote : [], ratings: accountId ? ratings : {}, isReady: !accountId || isReady, error: accountId ? error : null, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad, accountId]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

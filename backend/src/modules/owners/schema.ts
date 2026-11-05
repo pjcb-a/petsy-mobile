@@ -34,8 +34,8 @@ export const ownerSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.email().max(254),
   address: z.string().trim().min(5).max(200),
-  petCount: z.number().int().min(1).max(20),
-  pets: z.array(petSchema).min(1).max(20),
+  petCount: z.number().int().min(0).max(20),
+  pets: z.array(petSchema).max(20),
 }).refine((owner) => owner.petCount === owner.pets.length, {
   message: "Pet count must match the pet profiles.",
   path: ["petCount"],

@@ -110,7 +110,12 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       if (isBackendConfigured) {
-        if (!accountId) return false;
+        if (!accountId) {
+          setReviews([]);
+          readyRef.current = true;
+          setIsReady(true);
+          return true;
+        }
         const result = await apiRequest<{ reviews: BusinessReview[] }>("/v1/business-reviews");
         setReviews(result.reviews);
         readyRef.current = true;

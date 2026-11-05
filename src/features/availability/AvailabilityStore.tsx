@@ -192,6 +192,14 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     try {
       await queueRef.current;
       if (isBackendConfigured) {
+        if (!accountId) {
+          overridesRef.current = {};
+          timesRef.current = {};
+          rangesRef.current = {};
+          occupancyRef.current = {};
+          setIsReady(true);
+          return true;
+        }
         const [result, occupied] = await Promise.all([
           apiRequest<{ availability: RemoteAvailability[] }>("/v1/sitter-availability"),
           apiRequest<{ occupancy: RemoteOccupancy[] }>("/v1/sitter-occupancy"),

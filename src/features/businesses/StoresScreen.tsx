@@ -30,6 +30,7 @@ import type { BusinessProfile } from "./model";
 import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useRole } from "@/features/roles/RoleStore";
 
 function renderBusiness({ item }: ListRenderItemInfo<BusinessProfile>) {
   return <BusinessCard business={item} />;
@@ -40,6 +41,8 @@ function ListSeparator() {
 }
 
 export function StoresScreen() {
+  const { role } = useRole();
+  const visitor = role === null;
   const businesses = useBusinesses();
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { error, retryLoad } = useBusinessReviews();
@@ -74,8 +77,8 @@ export function StoresScreen() {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={results}
-        onRefresh={isBackendConfigured ? () => { void Promise.all([retryDirectory(), retryLoad()]); } : undefined}
-        refreshing={isBackendConfigured && !directoryReady}
+        onRefresh={isBackendConfigured && !visitor ? () => { void Promise.all([retryDirectory(), retryLoad()]); } : undefined}
+        refreshing={isBackendConfigured && !visitor && !directoryReady}
         keyExtractor={(business) => business.id}
         keyboardShouldPersistTaps="always"
         ItemSeparatorComponent={ListSeparator}
@@ -84,7 +87,9 @@ export function StoresScreen() {
             <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
-              {isBackendConfigured
+              {visitor
+                ? "Explore sample pet businesses. Sign in to see current member listings."
+                : isBackendConfigured
                 ? "Browse business profiles shared by Petsy members. Pictures are available only on the owner's device for now."
                 : businesses.length
                 ? "Explore sample pet businesses and profiles created on this device."
@@ -211,7 +216,7 @@ export function StoresScreen() {
         }
         renderItem={renderBusiness}
       />
-      <AppTabBar active="stores" mode="owner" />
+      <AppTabBar active="stores" mode={visitor ? "visitor" : "owner"} />
     </SafeAreaView>
   );
 }

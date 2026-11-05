@@ -12,9 +12,10 @@ import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
 
 export function ProfileSetupScreen() {
-  const { section, pet: petParam } = useLocalSearchParams<{
+  const { section, pet: petParam, returnTo } = useLocalSearchParams<{
     section?: string;
     pet?: string;
+    returnTo?: string;
   }>();
   const { role, accountId, isReady: roleReady } = useRole();
   const {
@@ -87,6 +88,7 @@ export function ProfileSetupScreen() {
       save={saveOwner}
       mode={mode}
       selectedPetIndex={petIndex}
+      returnTo={returnTo === "/sitters" ? returnTo : undefined}
     />
   ) : role === "sitter" ? (
     <SitterProfileForm

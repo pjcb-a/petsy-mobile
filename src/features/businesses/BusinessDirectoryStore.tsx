@@ -48,10 +48,11 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
   }, [retryLoad, business]);
 
   const businesses = useMemo(() => {
+    if (!accountId) return demoBusinesses;
     if (!isBackendConfigured) return business ? [business, ...demoBusinesses] : demoBusinesses;
     return remote.map((item) => item.id === business?.id ? business : item);
-  }, [remote, business]);
-  const value = useMemo(() => ({ businesses, isReady, error, retryLoad }), [businesses, isReady, error, retryLoad]);
+  }, [remote, business, accountId]);
+  const value = useMemo(() => ({ businesses, isReady: !accountId || isReady, error: accountId ? error : null, retryLoad }), [businesses, isReady, error, retryLoad, accountId]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

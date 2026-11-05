@@ -1,14 +1,14 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { RoleGate } from "@/features/roles/RoleGate";
+import { BrowseGate } from "@/features/roles/BrowseGate";
 import { SitterProfileScreen } from "@/features/sitters/SitterProfileScreen";
 
 export default function SitterRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   return (
-    <RoleGate forRole="owner">
+    <BrowseGate>
       <SitterProfileScreen sitterId={id} />
-    </RoleGate>
+    </BrowseGate>
   );
 }

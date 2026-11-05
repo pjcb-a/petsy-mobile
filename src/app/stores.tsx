@@ -1,10 +1,10 @@
 import { StoresScreen } from "@/features/businesses/StoresScreen";
-import { RoleGate } from "@/features/roles/RoleGate";
+import { BrowseGate } from "@/features/roles/BrowseGate";
 
 export default function StoresRoute() {
   return (
-    <RoleGate forRole="owner">
+    <BrowseGate>
       <StoresScreen />
-    </RoleGate>
+    </BrowseGate>
   );
 }

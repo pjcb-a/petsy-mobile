@@ -134,6 +134,24 @@ export function HomeScreen() {
 
         <Text style={styles.welcome}>What does your pet need today?</Text>
 
+        {owner && owner.pets.length === 0 ? (
+          <View style={styles.addPetCard}>
+            <View style={styles.addPetIcon}><Ionicons name="paw-outline" size={25} color={colors.primary} /></View>
+            <View style={styles.addPetCopy}>
+              <Text style={styles.addPetTitle}>Add your first pet</Text>
+              <Text style={styles.subtitle}>Create a pet profile when you’re ready to request care.</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/setup-profile", params: { section: "add-pet" } })}
+              style={styles.addPetAction}
+            >
+              <Text style={styles.addPetActionText}>Add pet</Text>
+              <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
+            </Pressable>
+          </View>
+        ) : null}
+
         <Pressable
           accessibilityRole="button"
           onPress={() => router.navigate("/sitters")}
@@ -343,6 +361,23 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
     marginTop: spacing.xxl,
   },
+  addPetCard: {
+    marginTop: spacing.xl,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  addPetIcon: { width: 44, height: 44, borderRadius: radius.input, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  addPetCopy: { flex: 1, minWidth: 170, gap: spacing.xs },
+  addPetTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  addPetAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.lg },
+  addPetActionText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 13 },
   subtitle: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,

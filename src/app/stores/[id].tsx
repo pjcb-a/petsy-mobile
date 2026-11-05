@@ -1,13 +1,13 @@
 import { useLocalSearchParams } from "expo-router";
 
 import { BusinessDetailsScreen } from "@/features/businesses/BusinessDetailsScreen";
-import { RoleGate } from "@/features/roles/RoleGate";
+import { BrowseGate } from "@/features/roles/BrowseGate";
 
 export default function BusinessDetailsRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <RoleGate forRole="owner">
+    <BrowseGate>
       <BusinessDetailsScreen businessId={id} />
-    </RoleGate>
+    </BrowseGate>
   );
 }

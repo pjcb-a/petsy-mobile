@@ -22,7 +22,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
   const business = useBusinesses().find((item) => item.id === businessId);
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
-  const { accountId } = useRole();
+  const { role, accountId } = useRole();
   const { owner } = useProfiles();
   if (!business && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
   if (!business && directoryError) return <Screen>
@@ -76,7 +76,8 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
               <View style={styles.reviewHeader}><Text style={styles.reviewer}>{review.reviewerName}</Text><Text style={styles.stars}>{"★".repeat(review.score)}{"☆".repeat(5 - review.score)} · {review.score}/5</Text></View>
               <Text style={styles.body}>{review.comment}</Text>
             </View>)}
-            {reviewRestriction === "own-business" ? <Text style={styles.note}>You cannot review your own business.</Text>
+            {role === null ? <PrimaryButton label="Sign in to review" onPress={() => router.push("/sign-in")} />
+              : reviewRestriction === "own-business" ? <Text style={styles.note}>You cannot review your own business.</Text>
               : reviewRestriction === "already-reviewed" ? <Text style={styles.note}>You have already reviewed this business.</Text>
                 : !isValidEmail(owner?.email ?? "") ? <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Add your email in Settings to review</Text></Pressable>
                   : <PrimaryButton label="Rate and review" onPress={() => router.push({ pathname: "/stores/[id]/review", params: { id: business.id } })} />}

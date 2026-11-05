@@ -24,6 +24,7 @@ const owner = {
 
 test("owner and pet data follows the current setup fields", () => {
   assert.equal(ownerSchema.safeParse(owner).success, true);
+  assert.equal(ownerSchema.safeParse({ ...owner, petCount: 0, pets: [] }).success, true);
   assert.equal(ownerSchema.safeParse({ ...owner, petCount: 2 }).success, false);
   assert.equal(ownerSchema.safeParse({ ...owner, email: "invalid" }).success, false);
   assert.equal(ownerSchema.safeParse({ ...owner, pets: [{ ...owner.pets[0], imageUri: "file://local-photo" }] }).success, false);

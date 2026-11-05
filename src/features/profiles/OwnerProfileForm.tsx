@@ -132,24 +132,26 @@ export function OwnerProfileForm({
   save,
   mode = "setup",
   selectedPetIndex = 0,
+  returnTo,
 }: {
   initial: OwnerProfile | null;
   save: (value: OwnerProfile) => Promise<void>;
   mode?: "setup" | "owner" | "pet" | "add-pet";
   selectedPetIndex?: number;
+  returnTo?: "/sitters";
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
-  const [petCount, setPetCount] = useState(
+  const [petCount] = useState(
     mode === "add-pet"
       ? (initial?.petCount ?? 0) + 1
-      : (initial?.petCount ?? 1),
+      : (initial?.petCount ?? 0),
   );
   const [pets, setPets] = useState<PetProfile[]>(
     mode === "add-pet"
       ? [...(initial?.pets ?? []), emptyPet()]
-      : (initial?.pets ?? [emptyPet()]),
+      : (initial?.pets ?? []),
   );
   const [step, setStep] = useState(
     mode === "pet"
@@ -294,9 +296,7 @@ export function OwnerProfileForm({
           photoPath: item.photoPath ?? null,
         })),
       });
-      router.replace(
-        mode === "setup" ? "/home" : mode === "owner" ? "/settings" : "/pets",
-      );
+      router.replace(mode === "setup" ? returnTo ?? "/home" : mode === "owner" ? "/settings" : "/pets");
     } catch {
       setSaveError("Your profile could not be saved. Please try again.");
     } finally {
@@ -309,7 +309,7 @@ export function OwnerProfileForm({
       const nextErrors = validateOwner(name, email, address);
       setErrors(nextErrors);
       if (hasErrors(nextErrors)) return;
-      if (mode === "owner") {
+      if (mode === "owner" || (mode === "setup" && petCount === 0)) {
         await finish(pets);
         return;
       }
@@ -381,7 +381,9 @@ export function OwnerProfileForm({
         {step === 0
           ? mode === "owner"
             ? "Update your name, email, and address."
-            : "Start with your details. Then we'll make a profile for each pet."
+            : petCount > 0
+              ? "Review your details, then finish the pet profiles already started."
+              : "Add your details now. You can create pet profiles from your home screen later."
           : mode === "pet"
             ? "Update this pet's details and care needs."
             : mode === "add-pet"
@@ -438,49 +440,6 @@ export function OwnerProfileForm({
             placeholder="Barangay, Naga City, Camarines Sur"
             error={errors.address}
           />
-          {mode === "setup" && (
-            <View style={styles.field}>
-              <Text style={styles.label}>Number of pets</Text>
-              <View style={styles.counter}>
-                <Pressable
-                  accessibilityLabel="Remove one pet"
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: petCount <= 1 }}
-                  disabled={petCount <= 1}
-                  onPress={() => setPetCount((count) => count - 1)}
-                  style={styles.counterButton}
-                >
-                  <Ionicons
-                    name="remove"
-                    size={21}
-                    color={petCount <= 1 ? colors.borderStrong : colors.primary}
-                  />
-                </Pressable>
-                <Text
-                  accessibilityLabel={`${petCount} ${petCount === 1 ? "pet" : "pets"}`}
-                  style={styles.count}
-                >
-                  {petCount}
-                </Text>
-                <Pressable
-                  accessibilityLabel="Add one pet"
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: petCount >= 20 }}
-                  disabled={petCount >= 20}
-                  onPress={() => setPetCount((count) => count + 1)}
-                  style={styles.counterButton}
-                >
-                  <Ionicons
-                    name="add"
-                    size={21}
-                    color={
-                      petCount >= 20 ? colors.borderStrong : colors.primary
-                    }
-                  />
-                </Pressable>
-              </View>
-            </View>
-          )}
         </View>
       ) : pet ? (
         <View style={styles.card}>
@@ -669,8 +628,12 @@ export function OwnerProfileForm({
         step === petCount) && (
         <Text style={styles.localNote}>
           {isBackendConfigured
-            ? "Your owner and pet details, including photos, are saved to your account. Pet photos are private to you."
-            : "Your profile is saved on this device. It does not sync to another device yet."}
+            ? petCount === 0
+              ? "Your profile is saved to your account. You can add pet profiles from Home later."
+              : "Your owner and pet details, including photos, are saved to your account. Pet photos are private to you."
+            : petCount === 0
+              ? "Your profile is saved on this device. You can add pets from Home later."
+              : "Your profile is saved on this device. It does not sync to another device yet."}
         </Text>
       )}
       <PrimaryButton
@@ -682,7 +645,7 @@ export function OwnerProfileForm({
               : mode === "pet" || mode === "owner"
                 ? "Save changes"
                 : step === 0
-                  ? "Continue"
+                  ? petCount > 0 ? "Continue" : "Open my home"
                   : step < petCount
                     ? "Next pet"
                     : "Save and continue"

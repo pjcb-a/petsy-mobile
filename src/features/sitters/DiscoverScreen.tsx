@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
@@ -34,6 +35,8 @@ function ListSeparator() {
 }
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
+  const { role } = useRole();
+  const visitor = role === null;
   const [query, setQuery] = useState("");
   const [petType, setPetType] = useState<string | null>(null);
   const [careType, setCareType] = useState<string | null>(initialCare ?? null);
@@ -72,8 +75,8 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={sitters}
-        onRefresh={isBackendConfigured ? () => { void retryDirectory(); } : undefined}
-        refreshing={isBackendConfigured && !directoryReady}
+        onRefresh={isBackendConfigured && !visitor ? () => { void retryDirectory(); } : undefined}
+        refreshing={isBackendConfigured && !visitor && !directoryReady}
         ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
@@ -118,7 +121,9 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
-              {isBackendConfigured
+              {visitor
+                ? "Explore sample sitter profiles. Sign in to see current listings and send a request."
+                : isBackendConfigured
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
                 : "Explore sample sitter profiles and their care services."}
             </Text>
@@ -199,7 +204,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         renderItem={renderSitter}
       />
-      <AppTabBar active="sitters" mode="owner" />
+      <AppTabBar active="sitters" mode={visitor ? "visitor" : "owner"} />
       <FilterSheet
         visible={filtersOpen}
         petType={petType}

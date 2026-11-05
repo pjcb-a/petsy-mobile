@@ -1,13 +1,13 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { RoleGate } from "@/features/roles/RoleGate";
+import { BrowseGate } from "@/features/roles/BrowseGate";
 import { DiscoverScreen } from "@/features/sitters/DiscoverScreen";
 
 export default function SittersRoute() {
   const { care } = useLocalSearchParams<{ care?: string }>();
   return (
-    <RoleGate forRole="owner">
+    <BrowseGate>
       <DiscoverScreen key={care ?? "all"} initialCare={care} />
-    </RoleGate>
+    </BrowseGate>
   );
 }

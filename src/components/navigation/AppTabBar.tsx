@@ -102,16 +102,25 @@ const businessTabs = [
   },
 ] as const;
 
+const visitorTabs = [
+  { name: "home", label: "Explore", href: "/browse", icon: "compass-outline", activeIcon: "compass" },
+  { name: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search" },
+  { name: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront" },
+  { name: "settings", label: "Join", href: "/sign-in", icon: "person-outline", activeIcon: "person" },
+] as const;
+
 export function AppTabBar({
   active,
   mode,
 }: {
   active: TabName;
-  mode: AppRole;
+  mode: AppRole | "visitor";
 }) {
   const [hovered, setHovered] = useState<TabName | null>(null);
   const tabs =
-    mode === "owner"
+    mode === "visitor"
+      ? visitorTabs
+      : mode === "owner"
       ? ownerTabs
       : mode === "sitter"
         ? sitterTabs

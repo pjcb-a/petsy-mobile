@@ -1,12 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { SitterRating } from "@/features/sitters/SitterRating";
 import { useSitters } from "@/features/sitters/useSitters";
+import { useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, fontSize, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
@@ -20,6 +22,7 @@ export function BookingFormScreen({
   sitterId: string | undefined;
 }) {
   const sitter = useSitters().find((item) => item.id === sitterId);
+  const { owner } = useProfiles();
   const {
     bookings,
     isReady: ratingsReady,
@@ -50,6 +53,15 @@ export function BookingFormScreen({
     <Text style={styles.title}>This is your listing</Text>
     <Text style={styles.subtitle}>You cannot request care from your own sitter listing.</Text>
     <Link href="/sitters" style={styles.link}>Find sitters</Link>
+  </Screen>;
+
+  if (!owner?.pets.length) return <Screen>
+    <Text style={styles.title}>Add a pet to request care</Text>
+    <Text style={styles.subtitle}>Your account is ready. Add a pet profile so {sitter.name} knows who needs care.</Text>
+    <View style={styles.addPetAction}>
+      <PrimaryButton label="Add a pet" onPress={() => router.push({ pathname: "/setup-profile", params: { section: "add-pet" } })} />
+    </View>
+    <Link href={{ pathname: "/sitters/[id]", params: { id: sitter.id } }} style={styles.link}>Back to sitter profile</Link>
   </Screen>;
 
   return (
@@ -136,6 +148,7 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     marginTop: spacing.lg,
   },
+  addPetAction: { marginTop: spacing.xl },
   sitterCard: {
     flexDirection: "row",
     alignItems: "center",

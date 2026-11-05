@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Redirect, router } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -24,6 +24,7 @@ import { isBackendRequested } from "@/lib/backendConfig";
 import { useRole, type AppRole } from "./RoleStore";
 
 export function RoleChoiceScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { user, isReady: authReady } = useAuth();
   const { role, accountId, isReady, error, chooseRole, retryLoad } = useRole();
   const {
@@ -41,6 +42,11 @@ export function RoleChoiceScreen() {
     setChoosing(nextRole);
     try {
       await chooseRole(nextRole);
+      if (nextRole === "owner" && returnTo === "/sitters") {
+        if (hasCompleteOwnerProfile(owner)) router.replace("/sitters");
+        else router.replace({ pathname: "/setup-profile", params: { returnTo: "/sitters" } });
+        return;
+      }
       router.replace(
         nextRole === "owner"
           ? hasCompleteOwnerProfile(owner)
