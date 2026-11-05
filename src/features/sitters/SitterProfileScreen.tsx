@@ -10,7 +10,7 @@ import { AuthForm } from "@/features/auth/AuthForm";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
-import { isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { useRole } from "@/features/roles/RoleStore";
 
 import { useBookings } from "@/features/bookings/BookingStore";
@@ -193,7 +193,7 @@ export function SitterProfileScreen({
 
       {visitor ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Availability</Text>
-        <View style={styles.previewNote}><Text style={styles.body}>This is a sample profile. Sign in to see current sitters and their calendars.</Text></View>
+        <View style={styles.previewNote}><Text style={styles.body}>Sign in to see live availability and request care.</Text></View>
       </View><View style={styles.cta}>
         <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => setAuthOpen(true)} />
       </View></> : role !== "owner" ? <><View style={styles.section}>
@@ -237,9 +237,7 @@ export function SitterProfileScreen({
           <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}><Text style={styles.modalTitle}>Continue to request care</Text><Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={() => setAuthOpen(false)} style={styles.modalClose}><Ionicons name="close" size={23} color={colors.text} /></Pressable></View>
-              <Text style={styles.body}>{isBackendRequested
-                ? "Sign in or create an account, then choose your role. You’ll see current sitter listings after joining."
-                : "Choose a sign-in or join path, then choose your role. This preview uses a demo account."}</Text>
+              <Text style={styles.body}>Sign in or create an account, then choose the pet owner role to request care.</Text>
               <AuthForm onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { returnTo: "/sitters" } }); }} />
             </View>
           </ScrollView>

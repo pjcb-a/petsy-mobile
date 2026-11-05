@@ -3,12 +3,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, publicApiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 import type { BusinessProfile } from "./model";
 import { resolveBusinessImages } from "./businessImageStorage";
-import { demoBusinesses } from "./demoBusinesses";
 
 type DirectoryValue = {
   businesses: BusinessProfile[];
@@ -27,11 +26,23 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
 
   const retryLoad = useCallback(async () => {
-    if (!isBackendConfigured || !accountId) return;
     setIsReady(false);
     setError(null);
+    if (!isBackendConfigured) {
+      setRemote([]);
+      setError("Petsy is not connected to its API. Check the frontend configuration.");
+      setIsReady(true);
+      return;
+    }
     try {
-      const result = await apiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses");
+      const result = accountId
+        ? await apiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses")
+        : await publicApiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses");
+      if (!accountId) {
+        setRemote(result.businesses);
+        setIsReady(true);
+        return;
+      }
       const resolved = await Promise.allSettled(result.businesses.map(resolveBusinessImages));
       setRemote(result.businesses.map((item, index) =>
         resolved[index].status === "fulfilled" ? resolved[index].value ?? item : item));
@@ -48,11 +59,11 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
   }, [retryLoad, business]);
 
   const businesses = useMemo(() => {
-    if (!accountId) return demoBusinesses;
-    if (!isBackendConfigured) return business ? [business, ...demoBusinesses] : demoBusinesses;
+    if (!accountId) return remote;
+    if (!isBackendConfigured) return [];
     return remote.map((item) => item.id === business?.id ? business : item);
   }, [remote, business, accountId]);
-  const value = useMemo(() => ({ businesses, isReady: !accountId || isReady, error: accountId ? error : null, retryLoad }), [businesses, isReady, error, retryLoad, accountId]);
+  const value = useMemo(() => ({ businesses, isReady, error, retryLoad }), [businesses, isReady, error, retryLoad]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

@@ -14,13 +14,13 @@ import {
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import {
+  datesInRange,
   isValidIsoDate,
   localIsoDate,
   readableDate,
   todayIso,
 } from "@/features/availability/dates";
 import {
-  formatDatedTimeRange,
   formatTimeRange,
   formatTimeSlot,
   minuteOf,
@@ -59,6 +59,11 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return localIsoDate(new Date(year, month - 1, day + 1, 12));
+}
+
+function isContinuousRange(dates: string[]): boolean {
+  const range = datesInRange(dates[0], dates[dates.length - 1]);
+  return range.length === dates.length && range.every((date, index) => date === dates[index]);
 }
 
 type Field =
@@ -140,6 +145,10 @@ function validate(
     errors.dates = "Choose today or future dates.";
   else if (new Set(input.dates).size !== input.dates.length)
     errors.dates = "Choose each care date only once.";
+  else if (input.dates.length > 60)
+    errors.dates = "Choose a range of up to 60 days.";
+  else if (!isContinuousRange(input.dates))
+    errors.dates = "Choose one continuous date range.";
   else if (
     input.serviceName === "Overnight care" &&
     input.dates.length > sitter.longStayNights
@@ -554,6 +563,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           <BookingDateCalendar
             sitterId={sitter.id}
             serviceName={serviceName}
+            maxDates={serviceName === "Overnight care" ? Math.min(60, sitter.longStayNights) : 60}
             bookings={bookings}
             isDateOccupied={isDateOccupied}
             isBlocked={(sitterId, date) =>
@@ -607,13 +617,6 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         ) : (
           <ActivityIndicator color={colors.primary} />
         )}
-        {selectedDates.map((date) => (
-          <Text key={date} style={styles.helper}>
-            {getRanges(sitter.id, date)
-              .map((range) => formatDatedTimeRange(date, range))
-              .join(" · ") || `${readableDate(date)} · No saved hours`}
-          </Text>
-        ))}
         <ErrorText message={errors.dates} />
         <View style={styles.field}>
           <Text style={styles.label}>Preferred time</Text>
@@ -671,18 +674,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                   ))}
                 </View>
               ) : null}
-              {serviceName === "Overnight care" && selectedTime
-                ? selectedDates.map((date) => {
-                    const range = getRanges(sitter.id, date).find(
-                      (item) => item.overnight && item.start === selectedTime,
-                    );
-                    return range ? (
-                      <Text key={date} style={styles.helper}>
-                        {formatDatedTimeRange(date, range)}
-                      </Text>
-                    ) : null;
-                  })
-                : null}
+              {selectedDates.length > 1 && selectedTime ? (
+                <Text style={styles.helper}>This time applies to every date in your range.</Text>
+              ) : null}
             </>
           )}
           <ErrorText message={errors.timePreference} />

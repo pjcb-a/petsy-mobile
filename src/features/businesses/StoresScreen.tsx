@@ -77,8 +77,8 @@ export function StoresScreen() {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={results}
-        onRefresh={isBackendConfigured && !visitor ? () => { void Promise.all([retryDirectory(), retryLoad()]); } : undefined}
-        refreshing={isBackendConfigured && !visitor && !directoryReady}
+        onRefresh={isBackendConfigured ? () => { void Promise.all([retryDirectory(), retryLoad()]); } : undefined}
+        refreshing={isBackendConfigured && !directoryReady}
         keyExtractor={(business) => business.id}
         keyboardShouldPersistTaps="always"
         ItemSeparatorComponent={ListSeparator}
@@ -88,11 +88,11 @@ export function StoresScreen() {
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
               {visitor
-                ? "Explore sample pet businesses. Sign in to see current member listings."
+                ? "Browse pet businesses listed by Petsy members. Sign in to leave a review."
                 : isBackendConfigured
-                ? "Browse business profiles shared by Petsy members. Pictures are available only on the owner's device for now."
+                ? "Browse business profiles and services shared by Petsy members."
                 : businesses.length
-                ? "Explore sample pet businesses and profiles created on this device."
+                ? "Explore pet businesses and profiles created on this device."
                 : "Business profiles created on this device will appear here."}
             </Text>
             {directoryError ? <View style={styles.reviewError}>
@@ -207,8 +207,8 @@ export function StoresScreen() {
             ) : (
               <View style={styles.clearSearchButton}>
                 <PrimaryButton
-                  label="Set up a business"
-                  onPress={() => router.push("/choose-role")}
+                  label={visitor ? "Join as a business" : "Set up a business"}
+                  onPress={() => router.push(visitor ? "/sign-up" : "/choose-role")}
                 />
               </View>
             )}

@@ -52,7 +52,12 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
     const result = await pool.query<BusinessRow>(
       `select ${businessColumns} from public.petsy_businesses order by updated_at desc, account_id`,
     );
-    response.json({ businesses: result.rows.map(toBusiness) });
+    const businesses = result.rows.map(toBusiness);
+    response.json({ businesses: response.locals.userId ? businesses : businesses.map((business) => ({
+      ...business,
+      imagePaths: null,
+      services: business.services.map((service) => ({ ...service, imagePaths: null })),
+    })) });
   });
 
   app.get("/v1/me/business", async (_request, response) => {

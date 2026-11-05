@@ -41,7 +41,7 @@ test("sitter route saves only for the verified sitter account and returns direct
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     const anonymous = await fetch(`${base}/v1/sitters`);
-    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.status, 200);
     const invalid = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Incomplete" }) });

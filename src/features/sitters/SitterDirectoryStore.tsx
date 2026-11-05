@@ -3,11 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import { hasCompleteSitterProfile, useProfiles, type SitterProfile } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, publicApiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { CURRENT_SITTER_ID } from "./localSitter";
-import { demoSitters } from "./demoSitters";
 import type { Sitter } from "./model";
 
 type SavedSitter = { id: string; profile: SitterProfile };
@@ -54,13 +53,20 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
 
   const retryLoad = useCallback(async () => {
-    if (!isBackendConfigured || !accountId) return;
     setIsReady(false);
     setError(null);
+    if (!isBackendConfigured) {
+      setRemote([]);
+      setRatings({});
+      setError("Petsy is not connected to its API. Check the frontend configuration.");
+      setIsReady(true);
+      return;
+    }
     try {
+      const read = accountId ? apiRequest : publicApiRequest;
       const [result, ratingResult] = await Promise.all([
-        apiRequest<{ sitters: SavedSitter[] }>("/v1/sitters"),
-        apiRequest<{ ratings: SavedRating[] }>("/v1/sitter-ratings"),
+        read<{ sitters: SavedSitter[] }>("/v1/sitters"),
+        read<{ ratings: SavedRating[] }>("/v1/sitter-ratings"),
       ]);
       setRemote(result.sitters);
       setRatings(Object.fromEntries(ratingResult.ratings.map((rating) => [
@@ -81,15 +87,14 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
 
   const sitters = useMemo(() => {
     const own = sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
-    if (!accountId) return demoSitters;
-    if (!isBackendConfigured) return own ? [own, ...demoSitters] : demoSitters;
+    if (!accountId) return remote.map((item) => toListing(item.profile, item.id));
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const listings = remote.map((item) => item.id === ownServerId && own
       ? own : toListing(item.profile, item.id));
     if (own && !remote.some((item) => item.id === ownServerId)) listings.unshift(own);
     return listings;
   }, [remote, sitter, accountId]);
-  const value = useMemo(() => ({ sitters, profiles: accountId ? remote : [], ratings: accountId ? ratings : {}, isReady: !accountId || isReady, error: accountId ? error : null, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad, accountId]);
+  const value = useMemo(() => ({ sitters, profiles: remote, ratings, isReady, error, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

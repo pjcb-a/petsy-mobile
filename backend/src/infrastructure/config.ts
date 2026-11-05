@@ -20,7 +20,10 @@ export function readConfig(source: NodeJS.ProcessEnv = process.env) {
     supabaseUrl: result.data.SUPABASE_URL,
     supabasePublishableKey: result.data.SUPABASE_PUBLISHABLE_KEY,
     port: result.data.PORT,
-    corsOrigins: result.data.CORS_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean),
+    corsOrigins: [...new Set([
+      ...result.data.CORS_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean),
+      "https://petsy-mobile-delta.vercel.app",
+    ])],
   };
 }
 

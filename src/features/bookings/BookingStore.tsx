@@ -310,7 +310,6 @@ function normalizeStoredBookings(
       ? sitter.name.trim().toLowerCase()
       : null;
   return bookings.flatMap((booking): Booking[] => {
-    if (booking.id.startsWith("demo-")) return [];
     if (
       booking.sitterId === "mika-reyes" &&
       localSitterName &&

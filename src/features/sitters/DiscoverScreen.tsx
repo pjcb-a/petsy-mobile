@@ -75,8 +75,8 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         style={styles.list}
         contentContainerStyle={styles.content}
         data={sitters}
-        onRefresh={isBackendConfigured && !visitor ? () => { void retryDirectory(); } : undefined}
-        refreshing={isBackendConfigured && !visitor && !directoryReady}
+        onRefresh={isBackendConfigured ? () => { void retryDirectory(); } : undefined}
+        refreshing={isBackendConfigured && !directoryReady}
         ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
@@ -94,10 +94,10 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             {allSitters.length === 0 ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push("/choose-role")}
+                  onPress={() => router.push(visitor ? "/sign-up" : "/choose-role")}
                 style={styles.emptyAction}
               >
-                <Text style={styles.emptyActionText}>Set up sitter profile</Text>
+                <Text style={styles.emptyActionText}>{visitor ? "Join as a sitter" : "Set up sitter profile"}</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -122,10 +122,10 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
               {visitor
-                ? "Explore sample sitter profiles. Sign in to see current listings and send a request."
+                ? "Browse sitter profiles. Sign in to request care and see live availability."
                 : isBackendConfigured
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
-                : "Explore sample sitter profiles and their care services."}
+                : "Browse sitter profiles and their care services."}
             </Text>
             {directoryError ? <View style={styles.emptyCard}>
               <Text accessibilityRole="alert" style={styles.emptyText}>{directoryError}</Text>

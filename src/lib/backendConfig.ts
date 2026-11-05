@@ -3,14 +3,12 @@ const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? "";
 const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
 
 const provided = [apiUrl, supabaseUrl, supabaseKey].filter(Boolean).length;
-// Temporary demo switch: restore to false when sign-in is needed again.
-const demoWithoutSignIn = true;
 
-export const isBackendRequested = !demoWithoutSignIn && provided > 0;
-export const isBackendConfigured = !demoWithoutSignIn && provided === 3;
+export const isBackendRequested = true;
+export const isBackendConfigured = provided === 3;
 export const backendConfigurationError =
-  !demoWithoutSignIn && provided > 0 && provided < 3
-    ? "Complete all three EXPO_PUBLIC_ backend variables before signing in."
+  provided !== 3
+    ? "Configure EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL, and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to use Petsy."
     : null;
 
 export const backendConfig = { apiUrl: apiUrl.replace(/\/$/, ""), supabaseUrl, supabaseKey };

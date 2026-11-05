@@ -16,8 +16,8 @@ import {
 } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { useRole } from "@/features/roles/RoleStore";
-import { apiRequest } from "@/lib/api";
-import { deviceStorageKey, isBackendConfigured } from "@/lib/backendConfig";
+import { apiRequest, publicApiRequest } from "@/lib/api";
+import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 
 import { businessReviewRestriction } from "./reviewEligibility";
 import { useBusinesses } from "./useBusinesses";
@@ -110,18 +110,15 @@ export function BusinessReviewsProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       if (isBackendConfigured) {
-        if (!accountId) {
-          setReviews([]);
-          readyRef.current = true;
-          setIsReady(true);
-          return true;
-        }
-        const result = await apiRequest<{ reviews: BusinessReview[] }>("/v1/business-reviews");
+        const result = accountId
+          ? await apiRequest<{ reviews: BusinessReview[] }>("/v1/business-reviews")
+          : await publicApiRequest<{ reviews: BusinessReview[] }>("/v1/business-reviews");
         setReviews(result.reviews);
         readyRef.current = true;
         setIsReady(true);
         return true;
       }
+      if (isBackendRequested) throw new Error("Backend is not configured.");
       await queueRef.current;
       const stored = await AsyncStorage.getItem(storageKey);
       const loaded = parseReviews(stored);

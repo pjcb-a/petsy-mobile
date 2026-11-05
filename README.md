@@ -1,6 +1,6 @@
 # Petsy
 
-Petsy is an Expo Router mobile app for pet owners, pet sitters, and pet businesses. With backend configuration, Supabase Auth, Supabase Storage, and the Express/PostgreSQL API sync role choice, owner/pet profiles, private owner-only pet photos, sitter listings and schedules, bookings and sitter ratings, business listings with images, and business reviews across accounts. Owners can send requests to another sitter account; the app checks for booking changes every 30 seconds while active and when it returns to the foreground. Manual refresh remains available. Without backend configuration, the existing local-mode flows stay on one device.
+Petsy is an Expo Router mobile app for pet owners, pet sitters, and pet businesses. Supabase Auth, Supabase Storage, and the Express/PostgreSQL API sync role choice, owner/pet profiles, private owner-only pet photos, sitter listings and schedules, bookings and sitter ratings, business listings with images, and business reviews across accounts. Owners can send requests to another sitter account; the app checks for booking changes every 30 seconds while active and when it returns to the foreground. Manual refresh remains available. Visitors can browse live sitter and business listings without signing in.
 
 ## Supabase configuration
 
@@ -21,7 +21,7 @@ npm ci
 npm start
 ```
 
-The start script uses port **8082**. Without environment variables, the local frontend runs as before. To use the backend, follow the [API setup](backend/README.md), then copy the root [`.env.example`](.env.example) to `.env.local` and supply your values. The app requires all three `EXPO_PUBLIC_` variables together.
+The start script uses port **8082**. Follow the [API setup](backend/README.md), then copy the root [`.env.example`](.env.example) to `.env.local` and supply your values. The app requires all three `EXPO_PUBLIC_` variables; missing values produce a connection error instead of a local demo account.
 
 ## Check changes
 

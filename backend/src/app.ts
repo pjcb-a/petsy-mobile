@@ -34,7 +34,12 @@ export function createApp({ config, pool, auth }: Dependencies) {
   app.use(express.json({ limit: "256kb" }));
 
   registerHealthRoute(app, pool);
-  app.use("/v1", createAuthenticate(supabase));
+  const authenticate = createAuthenticate(supabase);
+  const publicReads = new Set(["/sitters", "/sitter-ratings", "/businesses", "/business-reviews"]);
+  app.use("/v1", (request, response, next) => {
+    if (request.method === "GET" && publicReads.has(request.path)) return next();
+    authenticate(request, response, next);
+  });
   registerAccountRoutes(app, pool);
   registerOwnerRoutes(app, pool);
   registerBusinessRoutes(app, pool);

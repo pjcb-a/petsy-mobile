@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { isBackendRequested } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useAuth } from "./AuthStore";
@@ -44,17 +43,15 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
       <Pressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setMessage(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></Pressable>
     </View>
     <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
-    <Text style={styles.help}>{isBackendRequested
-      ? creating ? "Join Petsy, then choose how you’ll use the app." : "Sign in to continue to your Petsy role."
-      : "This preview uses a demo account. Continue to choose your role; no account or password is needed."}</Text>
-    {isBackendRequested && !isReady ? <ActivityIndicator color={colors.primary} /> : null}
-    {isBackendRequested && sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
-    {isBackendRequested ? <View style={styles.fields}>
+    <Text style={styles.help}>{creating ? "Join Petsy, then choose how you’ll use the app." : "Sign in to continue to your Petsy role."}</Text>
+    {!isReady ? <ActivityIndicator color={colors.primary} /> : null}
+    {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
+    <View style={styles.fields}>
       <View style={styles.field}><Text style={styles.label}>Email</Text><TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.textMuted} style={styles.input} value={email} /></View>
       <View style={styles.field}><Text style={styles.label}>Password</Text><TextInput accessibilityLabel="Password" autoComplete={creating ? "new-password" : "current-password"} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor={colors.textMuted} secureTextEntry style={styles.input} value={password} /></View>
       {message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}
       <PrimaryButton disabled={busy || !isReady || !email.trim() || !password} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
-    </View> : <PrimaryButton label="Continue in demo" onPress={onAuthenticated} />}
+    </View>
   </View>;
 }
 

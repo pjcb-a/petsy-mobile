@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { calendarTheme } from "@/features/availability/calendarTheme";
-import { localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { datesInRange, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { hasBookingDateConflict } from "./bookingDates";
+import { formatBookingDates, hasBookingDateConflict } from "./bookingDates";
 import type { Booking } from "./BookingStore";
 
 function followingDate(date: string): string {
@@ -17,6 +17,7 @@ function followingDate(date: string): string {
 type Props = {
   sitterId: string;
   serviceName: string;
+  maxDates: number;
   bookings: Booking[];
   isBlocked: (sitterId: string, date: string) => boolean;
   isDateOccupied: (sitterId: string, date: string) => boolean;
@@ -27,6 +28,7 @@ type Props = {
 export function BookingDateCalendar({
   sitterId,
   serviceName,
+  maxDates,
   bookings,
   isBlocked,
   isDateOccupied,
@@ -37,7 +39,7 @@ export function BookingDateCalendar({
     const now = new Date();
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
-  const [focusedDate, setFocusedDate] = useState<string | null>(null);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
   const today = todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -51,10 +53,7 @@ export function BookingDateCalendar({
       !hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"),
   [today, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
 
-  useEffect(() => {
-    const valid = selectedDates.filter(canSelect);
-    if (valid.length !== selectedDates.length) onChange(valid);
-  }, [selectedDates, canSelect, onChange]);
+  const invalidSelection = selectedDates.some((date) => !canSelect(date));
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
@@ -92,46 +91,34 @@ export function BookingDateCalendar({
   }
 
   function chooseDate(date: string) {
-    if (selectedDates.includes(date)) {
-      onChange(selectedDates.filter((selected) => selected !== date));
+    if (!canSelect(date)) return;
+    setSelectionError(null);
+    if (invalidSelection || selectedDates.length !== 1 || date <= selectedDates[0]) {
+      onChange([date]);
       return;
     }
-    if (!canSelect(date)) return;
-    setFocusedDate(date);
-    onChange([...selectedDates, date].sort());
-  }
-
-  function addDates(dates: string[]) {
-    onChange([...new Set([...selectedDates, ...dates].filter(canSelect))].sort());
-  }
-
-  function chooseWeek() {
-    if (!focusedDate) return;
-    const [focusYear, focusMonth, focusDay] = focusedDate.split("-").map(Number);
-    const first = new Date(focusYear, focusMonth - 1, focusDay, 12);
-    first.setDate(first.getDate() - first.getDay());
-    addDates(Array.from({ length: 7 }, (_, offset) => {
-      const date = new Date(first);
-      date.setDate(date.getDate() + offset);
-      return localIsoDate(date);
-    }));
-  }
-
-  function chooseMonth() {
-    addDates(Array.from({ length: daysInMonth }, (_, day) =>
-      localIsoDate(new Date(year, month - 1, day + 1, 12))));
+    const range = datesInRange(selectedDates[0], date);
+    if (range.length > maxDates) {
+      setSelectionError(`Choose a range of up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}.`);
+      return;
+    }
+    const unavailable = range.find((day) => !canSelect(day));
+    if (unavailable) {
+      setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a shorter range or another start date.`);
+      return;
+    }
+    onChange(range);
   }
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.help}>Tap any open dates you need, or add an open week or month. Tap a selected day again to remove it.</Text>
+      <Text style={styles.help}>Tap a start date, then an end date. Every day in the range must be available. Tap again to start a new range.</Text>
       <Calendar
         initialDate={visibleMonth}
         minDate={today}
         markedDates={markedDates}
         onDayPress={(day) => chooseDate(day.dateString)}
         onMonthChange={(date) => {
-          setFocusedDate(null);
           setVisibleMonth(
             localIsoDate(new Date(date.year, date.month - 1, 1, 12)),
           );
@@ -141,16 +128,7 @@ export function BookingDateCalendar({
         hideExtraDays
         theme={calendarTheme}
       />
-      <View style={styles.actions}>
-        <Pressable accessibilityRole="button" onPress={chooseMonth} style={styles.action}>
-          <Text style={styles.actionText}>Add open days this month</Text>
-        </Pressable>
-        {focusedDate ? (
-          <Pressable accessibilityRole="button" onPress={chooseWeek} style={styles.action}>
-            <Text style={styles.actionText}>Add week of {readableDate(focusedDate)}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {invalidSelection || selectionError ? <Text accessibilityRole="alert" style={styles.selectionError}>{invalidSelection ? "Availability changed. Tap a new start date to replace this range." : selectionError}</Text> : null}
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.openDot} />
@@ -171,18 +149,19 @@ export function BookingDateCalendar({
       </View>
       <View style={styles.dateSummary}>
         <Text style={styles.summaryText}>
-          <Text style={styles.summaryLabel}>Selected dates: </Text>
-          {selectedDates.length > 0 ? selectedDates.map(readableDate).join(" · ") : "Choose dates"}
+          <Text style={styles.summaryLabel}>Care range: </Text>
+          {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "Choose a start date"}
         </Text>
         {selectedDates.length > 0 ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               onChange([]);
+              setSelectionError(null);
             }}
             style={styles.resetButton}
           >
-            <Text style={styles.resetText}>Clear dates</Text>
+            <Text style={styles.resetText}>Clear range</Text>
           </Pressable>
         ) : null}
       </View>
@@ -204,16 +183,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  action: {
-    minHeight: 44,
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-  },
-  actionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
+  selectionError: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   openDot: {

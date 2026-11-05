@@ -1,4 +1,4 @@
-import { localIsoDate, readableDate } from "@/features/availability/dates";
+import { datesInRange, localIsoDate, readableDate } from "@/features/availability/dates";
 import { isValidTimeSlot, minuteOf } from "@/features/availability/timeSlots";
 import type { Booking } from "./BookingStore";
 
@@ -44,5 +44,14 @@ export function hasBookingDateConflict(
 }
 
 export function formatBookingDates(dates: string[]): string {
-  return dates.map(readableDate).join(" · ");
+  if (dates.length === 0) return "No dates selected";
+  const sorted = [...new Set(dates)].sort();
+  if (sorted.length === 1) return readableDate(sorted[0]);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  const continuous = datesInRange(first, last);
+  const span = `${readableDate(first)} – ${readableDate(last)}`;
+  return continuous.length === sorted.length && continuous.every((date, index) => date === sorted[index])
+    ? `${span} (${sorted.length} days)`
+    : `${sorted.length} dates between ${span}`;
 }
