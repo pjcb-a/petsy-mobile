@@ -25,7 +25,7 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
       if (creating) {
         const signedIn = await signUp(email.trim(), password);
         if (signedIn) onAuthenticated();
-        else setMessage("Check your email to confirm your account, then sign in.");
+        else setMessage("Check your email to confirm your account, then return to Petsy and sign in.");
       } else {
         await signIn(email.trim(), password);
         onAuthenticated();
