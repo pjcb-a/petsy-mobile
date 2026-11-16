@@ -6,12 +6,15 @@ import { AppState, Platform } from "react-native";
 import { backendConfigurationError, isBackendConfigured } from "@/lib/backendConfig";
 import { getSupabase } from "@/lib/supabase";
 
+import { getAuthCallbackParams, getAuthRedirectUrl } from "./authRedirect";
+
 type AuthValue = {
   user: User | null;
   isReady: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
+  handleAuthCallback: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -61,11 +64,37 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signUp = useCallback(async (email: string, password: string) => {
-    const { data, error: signUpError } = await getSupabase().auth.signUp({ email, password });
+    const { data, error: signUpError } = await getSupabase().auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: getAuthRedirectUrl() },
+    });
     if (signUpError) throw new Error(signUpError.message);
     if (data.session) setSession(data.session);
     setError(null);
     return data.session !== null;
+  }, []);
+
+  const handleAuthCallback = useCallback(async (url: string) => {
+    const params = getAuthCallbackParams(url);
+    if (params.error_description || params.error) {
+      throw new Error(params.error_description ?? params.error);
+    }
+    if (params.code) {
+      const { error: exchangeError } = await getSupabase().auth.exchangeCodeForSession(params.code);
+      if (exchangeError) throw new Error(exchangeError.message);
+    } else if (params.access_token && params.refresh_token) {
+      const { error: sessionError } = await getSupabase().auth.setSession({
+        access_token: params.access_token,
+        refresh_token: params.refresh_token,
+      });
+      if (sessionError) throw new Error(sessionError.message);
+    } else {
+      throw new Error("The confirmation link is incomplete or expired.");
+    }
+    const { data } = await getSupabase().auth.getSession();
+    setSession(data.session);
+    setError(null);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -80,8 +109,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     error,
     signIn,
     signUp,
+    handleAuthCallback,
     signOut,
-  }), [session, isReady, error, signIn, signUp, signOut]);
+  }), [session, isReady, error, signIn, signUp, handleAuthCallback, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

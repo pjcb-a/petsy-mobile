@@ -31,6 +31,8 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
 4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
 
+For confirmed email/password sign-up, enable Supabase Auth email confirmations and configure custom SMTP. Add the app callback URLs under Auth URL Configuration: `http://localhost:8082/auth/callback` for local web and `petsy://auth/callback` for native builds. Add the deployed web callback URL before publishing. The app supplies the redirect URL during sign-up; use normal sign-up rather than the Admin Invite User action.
+
 No real environment file is included. If all three app variables are absent, the existing local frontend remains available. If any is present, all three are required.
 
 ## Run

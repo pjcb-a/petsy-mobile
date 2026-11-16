@@ -12,6 +12,15 @@ Copy-Item .env.example .env.local
 
 Set `EXPO_PUBLIC_API_URL` to the API address reachable from the device. `localhost` works for a browser on the development computer; a physical phone needs the computer's LAN address or a hosted API URL. The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Expo embeds all `EXPO_PUBLIC_` values in the client bundle, so never put a Postgres connection string, database password, or secret/service-role key under that prefix.
 
+For email confirmation, configure Supabase Auth to use your custom SMTP provider and add these Auth URL configuration entries:
+
+- Local web Site URL: `http://localhost:8082`
+- Local web Additional Redirect URL: `http://localhost:8082/auth/callback`
+- Native Additional Redirect URL: `petsy://auth/callback`
+- Add the deployed web origin and `/auth/callback` when publishing the web app.
+
+The app passes the callback URL to Supabase during sign-up. Use normal email/password sign-up rather than the Admin Invite User action.
+
 Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply all eight SQL migrations in `backend/migrations/` before running the API. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
 
 ## Run the app
