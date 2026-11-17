@@ -52,7 +52,7 @@ export function BusinessHomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance, gap: spacing.md },
+  content: { width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center", paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance, gap: spacing.md },
   eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29 },
   location: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },

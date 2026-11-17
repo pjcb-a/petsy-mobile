@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -185,34 +186,16 @@ export function StoresScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> :
-          <View style={styles.empty}>
-            <Ionicons
-              name={hasSearch ? "search-outline" : "storefront-outline"}
-              size={28}
-              color={colors.primary}
-            />
-            <Text style={styles.emptyTitle}>
-              {hasSearch ? "No matching businesses" : "No pet businesses yet"}
-            </Text>
-            <Text style={styles.emptyText}>
-              {hasSearch
-                ? "Try another business name or service category."
-                : isBackendConfigured ? "No business has published a profile yet." : "Create a pet business profile to add your first listing."}
-            </Text>
-            {hasSearch ? (
-              <View style={styles.clearSearchButton}>
-                <PrimaryButton label="Clear search" onPress={clearSearch} />
-              </View>
-            ) : (
-              <View style={styles.clearSearchButton}>
-                <PrimaryButton
-                  label={visitor ? "Join as a business" : "Set up a business"}
-                  onPress={() => router.push(visitor ? "/sign-up" : "/choose-role")}
-                />
-              </View>
-            )}
-          </View>
+        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> : directoryError && businesses.length === 0 ? null :
+          <EmptyState
+            icon={hasSearch ? "search-outline" : "storefront-outline"}
+            title={hasSearch ? "No matching businesses" : "No pet businesses yet"}
+            description={hasSearch
+              ? "Try another business name or service category."
+              : isBackendConfigured ? "No business has published a profile yet." : "Create a pet business profile to add your first listing."}
+            actionLabel={hasSearch ? "Clear search" : visitor ? "Join as a business" : "Set up a business"}
+            onAction={hasSearch ? clearSearch : () => router.push(visitor ? "/sign-up" : "/choose-role")}
+          />
         }
         renderItem={renderBusiness}
       />
@@ -226,6 +209,9 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: layout.floatingNavClearance,
@@ -304,27 +290,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   separator: { height: spacing.md },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.xxl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 16,
-  },
-  emptyText: {
-    color: colors.textMuted,
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-    textAlign: "center",
-  },
-  clearSearchButton: { width: "100%" },
   reviewError: { gap: spacing.sm, marginBottom: spacing.md },
   errorText: {
     color: colors.error,

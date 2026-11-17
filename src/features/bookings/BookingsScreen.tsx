@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
@@ -145,34 +146,14 @@ export function BookingsScreen() {
         );
       if (selectedFilter !== "all")
         return (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No {selectedFilter} requests</Text>
-            <Text style={styles.subtitle}>
-              Choose another status to view requests.
-            </Text>
-          </View>
+          <EmptyState icon="calendar-outline" title={`No ${selectedFilter} requests`} description="Choose another status to view requests." />
         );
       if (completed.length > 0)
         return (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No current requests</Text>
-            <Text style={styles.subtitle}>
-              Your completed bookings are below.
-            </Text>
-          </View>
+          <EmptyState icon="calendar-outline" title="No current requests" description="Your completed bookings are below." />
         );
       return (
-        <View style={styles.empty}>
-          <Ionicons name="calendar-outline" color={colors.primary} size={30} />
-          <Text style={styles.emptyTitle}>No booking requests yet</Text>
-          <Text style={styles.subtitle}>
-            Explore sitters and choose dates that work for your pet.
-          </Text>
-          <PrimaryButton
-            label="Find a sitter"
-            onPress={() => router.navigate("/sitters")}
-          />
-        </View>
+        <EmptyState icon="calendar-outline" title="No booking requests yet" description="Explore sitters and choose dates that work for your pet." actionLabel="Find a sitter" onAction={() => router.navigate("/sitters")} />
       );
     },
     [completed.length, selectedFilter],
@@ -242,6 +223,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: layout.floatingNavClearance,
@@ -356,11 +340,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 17,
   },
   errorText: {
     color: colors.error,

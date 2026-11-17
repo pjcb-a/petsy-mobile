@@ -29,6 +29,23 @@ export function datesInRange(start: string, end: string): string[] {
   return dates;
 }
 
+export function datesInCalendarWeek(date: string): string[] {
+  if (!isValidIsoDate(date)) return [];
+  const [year, month, day] = date.split("-").map(Number);
+  const selected = new Date(year, month - 1, day, 12);
+  const monday = localIsoDate(new Date(year, month - 1, day - ((selected.getDay() + 6) % 7), 12));
+  const sunday = localIsoDate(new Date(year, month - 1, day + (7 - selected.getDay()) % 7, 12));
+  return datesInRange(monday, sunday);
+}
+
+export function datesInCalendarMonth(date: string): string[] {
+  if (!isValidIsoDate(date)) return [];
+  const [year, month] = date.split("-").map(Number);
+  const first = localIsoDate(new Date(year, month - 1, 1, 12));
+  const last = localIsoDate(new Date(year, month, 0, 12));
+  return datesInRange(first, last);
+}
+
 export function readableDate(value: string): string {
   if (!isValidIsoDate(value)) return value;
   const [year, month, day] = value.split("-").map(Number);

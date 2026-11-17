@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -15,23 +16,23 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; kind: "success" | "error" } | null>(null);
 
   async function submit() {
     if (busy) return;
     setBusy(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       if (creating) {
         const signedIn = await signUp(email.trim(), password);
         if (signedIn) onAuthenticated();
-        else setMessage("Check your email to confirm your account, then return to Petsy and sign in.");
+        else setFeedback({ text: "Check your email to confirm your account, then return to Petsy and sign in.", kind: "success" });
       } else {
         await signIn(email.trim(), password);
         onAuthenticated();
       }
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : "Could not continue. Try again.");
+      setFeedback({ text: cause instanceof Error ? cause.message : "Could not continue. Try again.", kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -39,8 +40,8 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
 
   return <View style={styles.form}>
     <View style={styles.tabs}>
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); setMessage(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setMessage(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></Pressable>
     </View>
     <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
     <Text style={styles.help}>{creating ? "Join Petsy, then choose how you’ll use the app." : "Sign in to continue to your Petsy role."}</Text>
@@ -49,7 +50,7 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
     <View style={styles.fields}>
       <View style={styles.field}><Text style={styles.label}>Email</Text><TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.textMuted} style={styles.input} value={email} /></View>
       <View style={styles.field}><Text style={styles.label}>Password</Text><TextInput accessibilityLabel="Password" autoComplete={creating ? "new-password" : "current-password"} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor={colors.textMuted} secureTextEntry style={styles.input} value={password} /></View>
-      {message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}
+      {feedback ? <View style={[styles.feedback, feedback.kind === "success" ? styles.successFeedback : styles.errorFeedback]}><Ionicons name={feedback.kind === "success" ? "mail-outline" : "alert-circle-outline"} size={20} color={feedback.kind === "success" ? colors.success : colors.error} /><Text accessibilityRole="alert" style={[styles.feedbackText, feedback.kind === "success" ? styles.successText : styles.errorText]}>{feedback.text}</Text></View> : null}
       <PrimaryButton disabled={busy || !isReady || !email.trim() || !password} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
     </View>
   </View>;
@@ -69,4 +70,10 @@ const styles = StyleSheet.create({
   label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
   input: { minHeight: 50, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, color: colors.text, backgroundColor: colors.surface, fontFamily: fontFamily.regular },
   error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
+  feedback: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, padding: spacing.md, borderRadius: radius.input },
+  successFeedback: { backgroundColor: colors.successSoft },
+  errorFeedback: { backgroundColor: colors.errorSoft },
+  feedbackText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  successText: { color: colors.success },
+  errorText: { color: colors.error },
 });

@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { minuteOf } from "@/features/availability/timeSlots";
@@ -350,19 +351,9 @@ export function SitterInboxScreen() {
           ) : !isReady ? (
             <ActivityIndicator color={colors.primary} />
           ) : (
-            <View style={styles.empty}>
-              <Ionicons
-                name="mail-open-outline"
-                size={30}
-                color={colors.primary}
-              />
-              <Text style={styles.emptyTitle}>No requests for you yet</Text>
-              <Text style={styles.subtitle}>
-                {isBackendConfigured
-                  ? "Requests sent to your account will appear here. Petsy checks for updates while the app is open."
-                  : "Booking requests recorded on this device will appear here."}
-              </Text>
-            </View>
+            <EmptyState icon="mail-open-outline" title="No requests for you yet" description={isBackendConfigured
+              ? "Requests sent to your account will appear here. Petsy checks for updates while the app is open."
+              : "Booking requests recorded on this device will appear here."} />
           )
         }
         renderItem={({ item }) => (
@@ -384,6 +375,9 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: layout.floatingNavClearance,
@@ -537,11 +531,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 17,
   },
   errorText: {
     color: colors.error,

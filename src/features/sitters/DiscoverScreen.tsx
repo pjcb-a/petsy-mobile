@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useRole } from "@/features/roles/RoleStore";
@@ -81,40 +82,23 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
         ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> : directoryError && allSitters.length === 0 ? null :
-          <View style={styles.emptyCard}>
-            <Ionicons color={colors.primary} name="search-outline" size={28} />
-            <Text style={styles.emptyTitle}>
-              {allSitters.length === 0 ? "No sitters yet" : "No matches yet"}
-            </Text>
-            <Text style={styles.emptyText}>
-              {allSitters.length === 0
-                ? isBackendConfigured ? "No sitter has published a listing yet." : "Sitter profiles created on this device will appear here."
-                : "Try another area, pet type, or care need."}
-            </Text>
-            {allSitters.length === 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                  onPress={() => router.push(visitor ? "/sign-up" : "/choose-role")}
-                style={styles.emptyAction}
-              >
-                <Text style={styles.emptyActionText}>{visitor ? "Join as a sitter" : "Set up sitter profile"}</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setQuery("");
-                  setPetType(null);
-                  setCareType(null);
-                  setMultiPetOnly(false);
-                  setExtendedStayOnly(false);
-                }}
-                style={styles.emptyAction}
-              >
-                <Text style={styles.emptyActionText}>Clear search and filters</Text>
-              </Pressable>
-            )}
-          </View>
+          <EmptyState
+            icon={allSitters.length === 0 ? "paw-outline" : "search-outline"}
+            title={allSitters.length === 0 ? "No sitters yet" : "No matches yet"}
+            description={allSitters.length === 0
+              ? isBackendConfigured ? "No sitter has published a listing yet." : "Sitter profiles created on this device will appear here."
+              : "Try another area, pet type, or care need."}
+            actionLabel={allSitters.length === 0 ? visitor ? "Join as a sitter" : "Set up sitter profile" : "Clear search and filters"}
+            onAction={allSitters.length === 0
+              ? () => router.push(visitor ? "/sign-up" : "/choose-role")
+              : () => {
+                setQuery("");
+                setPetType(null);
+                setCareType(null);
+                setMultiPetOnly(false);
+                setExtendedStayOnly(false);
+              }}
+          />
         }
         ListHeaderComponent={
           <View>
@@ -127,8 +111,8 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
                 : "Browse sitter profiles and their care services."}
             </Text>
-            {directoryError ? <View style={styles.emptyCard}>
-              <Text accessibilityRole="alert" style={styles.emptyText}>{directoryError}</Text>
+            {directoryError ? <View style={styles.errorCard}>
+              <Text accessibilityRole="alert" style={styles.errorText}>{directoryError}</Text>
               <PrimaryButton label="Retry sitters" onPress={() => { void retryDirectory(); }} />
             </View> : null}
 
@@ -226,6 +210,9 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: layout.floatingNavClearance,
@@ -304,7 +291,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   separator: { height: spacing.md },
-  emptyCard: {
+  errorCard: {
     alignItems: "center",
     gap: spacing.sm,
     padding: spacing.xxl,
@@ -313,27 +300,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 16,
-  },
-  emptyText: {
-    color: colors.textMuted,
+  errorText: {
+    color: colors.error,
     fontFamily: fontFamily.regular,
-    fontSize: 13,
-    textAlign: "center",
-  },
-  emptyAction: {
-    minHeight: layout.minimumTouchTarget,
-    justifyContent: "center",
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    backgroundColor: colors.primarySoft,
-  },
-  emptyActionText: {
-    color: colors.primary,
-    fontFamily: fontFamily.bold,
     fontSize: 13,
     textAlign: "center",
   },

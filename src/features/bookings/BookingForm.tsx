@@ -14,7 +14,6 @@ import {
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import {
-  datesInRange,
   isValidIsoDate,
   localIsoDate,
   readableDate,
@@ -59,11 +58,6 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return localIsoDate(new Date(year, month - 1, day + 1, 12));
-}
-
-function isContinuousRange(dates: string[]): boolean {
-  const range = datesInRange(dates[0], dates[dates.length - 1]);
-  return range.length === dates.length && range.every((date, index) => date === dates[index]);
 }
 
 type Field =
@@ -146,9 +140,7 @@ function validate(
   else if (new Set(input.dates).size !== input.dates.length)
     errors.dates = "Choose each care date only once.";
   else if (input.dates.length > 60)
-    errors.dates = "Choose a range of up to 60 days.";
-  else if (!isContinuousRange(input.dates))
-    errors.dates = "Choose one continuous date range.";
+    errors.dates = "Choose up to 60 care dates.";
   else if (
     input.serviceName === "Overnight care" &&
     input.dates.length > sitter.longStayNights
@@ -675,7 +667,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                 </View>
               ) : null}
               {selectedDates.length > 1 && selectedTime ? (
-                <Text style={styles.helper}>This time applies to every date in your range.</Text>
+                <Text style={styles.helper}>This time applies to every selected date.</Text>
               ) : null}
             </>
           )}

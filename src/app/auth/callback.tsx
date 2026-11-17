@@ -1,10 +1,14 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+import { BrandMark } from "@/components/branding/BrandMark";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAuth } from "@/features/auth/AuthStore";
-import { colors, fontFamily, spacing } from "@/styles/global";
+import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 export default function AuthCallbackRoute() {
   const { handleAuthCallback } = useAuth();
@@ -32,13 +36,25 @@ export default function AuthCallbackRoute() {
     };
   }, [handleAuthCallback]);
 
-  return <View style={styles.container}>
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : <><ActivityIndicator color={colors.primary} /><Text style={styles.text}>Confirming your Petsy account…</Text></>}
-  </View>;
+  return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <View style={styles.card}>
+      <BrandMark />
+      <View style={[styles.statusIcon, error && styles.errorIcon]}>
+        {error ? <Ionicons name="alert-circle-outline" size={28} color={colors.error} /> : <ActivityIndicator color={colors.primary} />}
+      </View>
+      <Text accessibilityRole="header" style={styles.title}>{error ? "Confirmation needs another try" : "Confirming your account"}</Text>
+      <Text accessibilityRole={error ? "alert" : undefined} style={styles.description}>{error ?? "Please wait while Petsy verifies your email link."}</Text>
+      {error ? <View style={styles.action}><PrimaryButton label="Back to sign in" onPress={() => router.replace("/sign-in")} /></View> : null}
+    </View>
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.md, backgroundColor: colors.background },
-  text: { color: colors.text, fontFamily: fontFamily.regular, textAlign: "center" },
-  error: { color: colors.error, fontFamily: fontFamily.regular, textAlign: "center" },
+  safeArea: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, backgroundColor: colors.background },
+  card: { width: "100%", maxWidth: 480, alignItems: "center", padding: spacing.xxl, gap: spacing.md, borderRadius: radius.modal, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  statusIcon: { width: 60, height: 60, alignItems: "center", justifyContent: "center", marginTop: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  errorIcon: { backgroundColor: colors.errorSoft },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 24, lineHeight: 30, textAlign: "center" },
+  description: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
+  action: { width: "100%", marginTop: spacing.sm },
 });

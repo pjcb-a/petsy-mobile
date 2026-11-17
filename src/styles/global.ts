@@ -113,6 +113,7 @@ export const radius = {
 
 export const layout = {
   screenPadding: spacing.xl,
+  contentMaxWidth: 760,
   cardPadding: spacing.lg,
   sectionGap: spacing.xxxl,
   fieldGap: spacing.lg,

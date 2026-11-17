@@ -3,11 +3,19 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { calendarTheme } from "@/features/availability/calendarTheme";
-import { datesInRange, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { datesInCalendarMonth, datesInCalendarWeek, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates, hasBookingDateConflict } from "./bookingDates";
 import type { Booking } from "./BookingStore";
+
+type SelectionMode = "days" | "week" | "month";
+
+const selectionModes: { key: SelectionMode; label: string; accessibilityLabel: string }[] = [
+  { key: "days", label: "Days", accessibilityLabel: "Choose specific days" },
+  { key: "week", label: "Week", accessibilityLabel: "Choose a Monday to Sunday week" },
+  { key: "month", label: "Month", accessibilityLabel: "Choose a full calendar month" },
+];
 
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -40,6 +48,7 @@ export function BookingDateCalendar({
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [mode, setMode] = useState<SelectionMode>("days");
   const today = todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -93,18 +102,32 @@ export function BookingDateCalendar({
   function chooseDate(date: string) {
     if (!canSelect(date)) return;
     setSelectionError(null);
-    if (invalidSelection || selectedDates.length !== 1 || date <= selectedDates[0]) {
-      onChange([date]);
+    if (mode === "days") {
+      const current = invalidSelection ? [] : selectedDates;
+      if (current.includes(date)) {
+        onChange(current.filter((selected) => selected !== date));
+      } else if (current.length >= maxDates) {
+        setSelectionError(`Choose up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}.`);
+      } else {
+        onChange([...current, date].sort());
+      }
       return;
     }
-    const range = datesInRange(selectedDates[0], date);
+
+    const range = mode === "week" ? datesInCalendarWeek(date) : datesInCalendarMonth(date);
     if (range.length > maxDates) {
-      setSelectionError(`Choose a range of up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}.`);
+      setSelectionError(`This sitter allows up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}. Choose a shorter option.`);
+      return;
+    }
+    if (range[0] < today) {
+      setSelectionError(mode === "week"
+        ? "Choose a future Monday–Sunday week, or use Days for the rest of this week."
+        : "Choose a future month to include every day. Use Days for the rest of this month.");
       return;
     }
     const unavailable = range.find((day) => !canSelect(day));
     if (unavailable) {
-      setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a shorter range or another start date.`);
+      setSelectionError(`${readableDate(unavailable)} is unavailable. Choose another ${mode} or select specific days.`);
       return;
     }
     onChange(range);
@@ -112,9 +135,30 @@ export function BookingDateCalendar({
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.help}>Tap a start date, then an end date. Every day in the range must be available. Tap again to start a new range.</Text>
+      <Text style={styles.modeLabel}>Choose how to select dates</Text>
+      <View style={styles.modes}>
+        {selectionModes.map((option) => <Pressable
+          key={option.key}
+          accessibilityRole="button"
+          accessibilityLabel={option.accessibilityLabel}
+          accessibilityState={{ selected: mode === option.key }}
+          onPress={() => {
+            if (mode === option.key) return;
+            setMode(option.key);
+            setSelectionError(null);
+            onChange([]);
+          }}
+          style={({ pressed }) => [styles.modeButton, mode === option.key && styles.modeSelected, pressed && mode !== option.key && styles.modePressed]}
+        ><Text style={[styles.modeText, mode === option.key && styles.modeSelectedText]}>{option.label}</Text></Pressable>)}
+      </View>
+      <Text style={styles.help}>{mode === "days"
+        ? "Tap the days you need. Tap a selected day again to remove it."
+        : mode === "week"
+          ? "Tap any day in a future Monday–Sunday week. Every day must be available."
+          : "Swipe to a future month, then tap any day in it. Every day must be available."}</Text>
       <Calendar
         initialDate={visibleMonth}
+        firstDay={1}
         minDate={today}
         markedDates={markedDates}
         onDayPress={(day) => chooseDate(day.dateString)}
@@ -125,10 +169,11 @@ export function BookingDateCalendar({
         }}
         disableArrowLeft={visibleMonth.slice(0, 7) <= today.slice(0, 7)}
         disableAllTouchEventsForDisabledDays
+        enableSwipeMonths
         hideExtraDays
         theme={calendarTheme}
       />
-      {invalidSelection || selectionError ? <Text accessibilityRole="alert" style={styles.selectionError}>{invalidSelection ? "Availability changed. Tap a new start date to replace this range." : selectionError}</Text> : null}
+      {invalidSelection || selectionError ? <Text accessibilityRole="alert" style={styles.selectionError}>{invalidSelection ? "Availability changed. Choose dates again." : selectionError}</Text> : null}
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.openDot} />
@@ -149,8 +194,8 @@ export function BookingDateCalendar({
       </View>
       <View style={styles.dateSummary}>
         <Text style={styles.summaryText}>
-          <Text style={styles.summaryLabel}>Care range: </Text>
-          {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "Choose a start date"}
+          <Text style={styles.summaryLabel}>Care dates: </Text>
+          {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "None selected"}
         </Text>
         {selectedDates.length > 0 ? (
           <Pressable
@@ -161,7 +206,7 @@ export function BookingDateCalendar({
             }}
             style={styles.resetButton}
           >
-            <Text style={styles.resetText}>Clear range</Text>
+            <Text style={styles.resetText}>Clear dates</Text>
           </Pressable>
         ) : null}
       </View>
@@ -177,6 +222,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing.sm,
   },
+  modeLabel: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14, paddingHorizontal: spacing.xs },
+  modes: { flexDirection: "row", gap: spacing.xs, padding: spacing.xs, borderRadius: radius.input, backgroundColor: colors.surfaceMuted },
+  modeButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
+  modeSelected: { backgroundColor: colors.primary },
+  modePressed: { backgroundColor: colors.primarySoft },
+  modeText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },
+  modeSelectedText: { color: colors.textOnPrimary },
   help: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,

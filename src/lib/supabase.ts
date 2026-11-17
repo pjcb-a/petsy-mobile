@@ -1,4 +1,4 @@
-import "expo-sqlite/localStorage/install";
+import "./installLocalStorage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { backendConfig, isBackendConfigured } from "./backendConfig";

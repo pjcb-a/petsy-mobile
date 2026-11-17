@@ -8,6 +8,8 @@ import { BrandMark } from "@/components/branding/BrandMark";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
+import { LandingMapArt } from "./LandingMapArt";
+
 const steps = [
   { icon: "search-outline", title: "Explore care", detail: "Browse sitter profiles, services, and pet businesses before joining." },
   { icon: "person-add-outline", title: "Create your space", detail: "Choose pet owner, sitter, or business owner after signing up." },
@@ -39,7 +41,7 @@ export function WelcomeScreen() {
           </View>
 
           <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <View style={styles.heroCopy}>
+            <View style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
               <View style={styles.eyebrow}><Ionicons name="paw" color={colors.primary} size={16} /><Text style={styles.eyebrowText}>GOOD CARE, HAPPY PAWS</Text></View>
               <Text style={[styles.heroTitle, desktop && styles.heroTitleDesktop]}>Good care starts with a good fit.</Text>
               <Text style={styles.heroDescription}>Find pet sitters and local pet businesses in one friendly place. Explore first, then create an account when you’re ready to request care.</Text>
@@ -49,12 +51,7 @@ export function WelcomeScreen() {
               </View>
               <Text style={styles.heroNote}>Browse sitter and business previews without signing in.</Text>
             </View>
-            <View style={styles.art} accessible accessibilityLabel="Pet care illustration">
-              <View style={styles.artCircle}><Ionicons name="paw" color={colors.primary} size={desktop ? 122 : 92} /></View>
-              <View style={styles.artBadgeTop}><Ionicons name="heart" size={20} color={colors.error} /><Text style={styles.artBadgeText}>Care for every paw</Text></View>
-              <View style={styles.artBadgeBottom}><Ionicons name="location-outline" size={20} color={colors.primary} /><Text style={styles.artBadgeText}>Explore around Naga</Text></View>
-              <View style={styles.artSpark}><Ionicons name="sparkles" size={26} color={colors.warning} /></View>
-            </View>
+            <LandingMapArt />
           </View>
 
           <View style={styles.quickLinks}>
@@ -94,7 +91,8 @@ const styles = StyleSheet.create({
   headerJoinText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 13 },
   hero: { paddingVertical: spacing.huge, gap: spacing.xxxl },
   heroDesktop: { minHeight: 530, flexDirection: "row", alignItems: "center", gap: spacing.section },
-  heroCopy: { flex: 1, gap: spacing.lg },
+  heroCopy: { gap: spacing.lg },
+  heroCopyDesktop: { flex: 1 },
   eyebrow: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing.sm, backgroundColor: colors.primarySoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill },
   eyebrowText: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
   heroTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 42, lineHeight: 48, letterSpacing: -1.6, maxWidth: 620 },
@@ -106,12 +104,6 @@ const styles = StyleSheet.create({
   secondaryAction: { minHeight: 54, justifyContent: "center", borderWidth: 1, borderColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.xl, backgroundColor: colors.surface },
   secondaryActionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 15 },
   heroNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
-  art: { flex: 1, minHeight: 320, maxWidth: 480, width: "100%", alignSelf: "center", alignItems: "center", justifyContent: "center", borderRadius: 36, backgroundColor: colors.primarySoft, overflow: "hidden" },
-  artCircle: { width: 246, height: 246, borderRadius: 123, alignItems: "center", justifyContent: "center", backgroundColor: colors.secondary, borderWidth: 10, borderColor: colors.surface },
-  artBadgeTop: { position: "absolute", top: 32, right: 14, flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.surface },
-  artBadgeBottom: { position: "absolute", bottom: 30, left: 12, flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.card, backgroundColor: colors.surface },
-  artBadgeText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 12 },
-  artSpark: { position: "absolute", left: 23, top: 37 },
   quickLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   quickLink: { flexGrow: 1, flexBasis: 260, minHeight: 94, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card },
   quickIcon: { width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft, borderRadius: radius.input },

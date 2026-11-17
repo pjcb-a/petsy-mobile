@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { useBusinessDirectory } from "@/features/businesses/BusinessDirectoryStore";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
@@ -12,6 +13,7 @@ import { useRole } from "@/features/roles/RoleStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 import { useSitters } from "@/features/sitters/useSitters";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 export function VisitorHomeScreen() {
@@ -28,9 +30,9 @@ export function VisitorHomeScreen() {
       <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push(role ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : "Sign in"}</Text></Pressable></View>
       <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your role workspace is one tap away." : "Browse pet sitters and businesses. Create an account when you’re ready to request care."}</Text><Pressable accessibilityRole="button" onPress={() => router.push(role ? "/sitters" : "/sign-up")} style={styles.heroAction}><Text style={styles.heroActionText}>{role ? "Find pet sitters" : "Create an account"}</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet sitters</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
-      {!sittersReady ? <ActivityIndicator color={colors.primary} /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <Text style={styles.subtitle}>No sitter listings yet.</Text>}
+      {!sittersReady ? <ActivityIndicator color={colors.primary} /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <EmptyState compact icon="paw-outline" title="No sitters yet" description={isBackendConfigured ? "Sitter profiles will appear here when members publish them." : "Sitter profiles saved on this device will appear here."} />}
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet businesses</Text><Pressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
-      {!businessesReady ? <ActivityIndicator color={colors.primary} /> : businessesError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{businessesError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryBusinesses(); }}><Text style={styles.seeAllText}>Retry businesses</Text></Pressable></View> : businesses[0] ? <BusinessCard business={businesses[0]} /> : <Text style={styles.subtitle}>No business listings yet.</Text>}
+      {!businessesReady ? <ActivityIndicator color={colors.primary} /> : businessesError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{businessesError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryBusinesses(); }}><Text style={styles.seeAllText}>Retry businesses</Text></Pressable></View> : businesses[0] ? <BusinessCard business={businesses[0]} /> : <EmptyState compact icon="storefront-outline" title="No businesses yet" description={isBackendConfigured ? "Business profiles will appear here when members publish them." : "Business profiles saved on this device will appear here."} />}
       <Pressable accessibilityRole="button" onPress={() => router.push("/")} style={styles.landingLink}><Ionicons name="arrow-back" size={16} color={colors.primary} /><Text style={styles.seeAllText}>About Petsy</Text></Pressable>
     </ScrollView>
     <AppTabBar active="home" mode="visitor" />
@@ -40,7 +42,7 @@ export function VisitorHomeScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
+  content: { width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center", paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   signIn: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md },
   signInText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },

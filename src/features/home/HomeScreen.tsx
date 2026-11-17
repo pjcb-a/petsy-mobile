@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
@@ -289,13 +290,7 @@ export function HomeScreen() {
         {sitters[0] ? (
           <SitterCard sitter={sitters[0]} />
         ) : (
-          <View style={styles.emptyCard}>
-            <Ionicons color={colors.primary} name="paw-outline" size={24} />
-            <Text style={styles.emptyTitle}>No sitters available yet</Text>
-            <Text style={styles.subtitle}>
-              Sitter profiles created here will appear in this list.
-            </Text>
-          </View>
+          <EmptyState compact icon="paw-outline" title="No sitters available yet" description={isBackendConfigured ? "Published sitter profiles will appear here." : "Sitter profiles created on this device will appear here."} />
         )}
 
         <View style={styles.sectionHeader}>
@@ -312,13 +307,7 @@ export function HomeScreen() {
         {businesses[0] ? (
           <BusinessCard business={businesses[0]} />
         ) : (
-          <View style={styles.emptyCard}>
-            <Ionicons color={colors.primary} name="storefront-outline" size={24} />
-            <Text style={styles.emptyTitle}>No businesses available yet</Text>
-            <Text style={styles.subtitle}>
-              Business profiles created here will appear in this list.
-            </Text>
-          </View>
+          <EmptyState compact icon="storefront-outline" title="No businesses available yet" description={isBackendConfigured ? "Published business profiles will appear here." : "Business profiles created on this device will appear here."} />
         )}
       </ScrollView>
       <AppTabBar active="home" mode="owner" />
@@ -329,6 +318,9 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: {
+    width: "100%",
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: layout.floatingNavClearance,
@@ -384,19 +376,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 23,
     marginTop: spacing.xs,
-  },
-  emptyCard: {
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-    gap: spacing.xs,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.bold,
-    fontSize: 16,
   },
   hero: {
     marginTop: spacing.xxl,
