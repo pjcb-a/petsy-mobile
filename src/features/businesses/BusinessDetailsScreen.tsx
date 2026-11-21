@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { Screen } from "@/components/ui/Screen";
 import { isValidEmail } from "@/features/profiles/email";
@@ -24,7 +25,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
   const { role, accountId } = useRole();
   const { owner } = useProfiles();
-  if (!business && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!business && !directoryReady) return <Screen><LoadingState label="Loading business details…" /></Screen>;
   if (!business && directoryError) return <Screen>
     <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text>
     <PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} />
@@ -69,7 +70,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Ratings and reviews</Text>
       {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View>
-        : !isReady ? <ActivityIndicator color={colors.primary} />
+        : !isReady ? <LoadingState label="Loading reviews…" compact />
           : <>
             <RatingBadge rating={rating} isReady={isReady} error={error} subject={`${business.name} rating`} emptyLabel="No reviews yet" />
             {businessReviews.map((review) => <View key={review.id} style={styles.review}>

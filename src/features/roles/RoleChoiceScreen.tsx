@@ -10,6 +10,8 @@ import {
 } from "react-native";
 
 import { BrandMark } from "@/components/branding/BrandMark";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { Screen } from "@/components/ui/Screen";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import {
@@ -78,9 +80,7 @@ export function RoleChoiceScreen() {
       <Text style={styles.subtitle}>
         You can switch between these spaces in Settings.
       </Text>
-      {!isReady && (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
-      )}
+      {!isReady && <LoadingState label="Loading your spaces…" compact />}
       {error && (
         <View style={styles.errorBox}>
           <Text accessibilityRole="alert" style={styles.errorText}>
@@ -174,15 +174,14 @@ function RoleCard({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.card,
         selected && styles.selectedCard,
-        pressed && styles.pressed,
       ]}
     >
       <View style={styles.icon}>
@@ -197,7 +196,7 @@ function RoleCard({
       ) : (
         <Ionicons name="arrow-forward" color={colors.primary} size={20} />
       )}
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -224,7 +223,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: spacing.sm,
   },
-  loading: { marginTop: spacing.xxl },
   options: { gap: spacing.md, marginTop: spacing.xxxl },
   card: {
     minHeight: 116,
@@ -239,7 +237,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   selectedCard: { borderColor: colors.primary },
-  pressed: { opacity: 0.76 },
   icon: {
     width: 52,
     height: 52,

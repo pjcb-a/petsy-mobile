@@ -1,34 +1,38 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
 
 import { colors, fontFamily, radius } from "@/styles/global";
+
+import { MotionPressable } from "./MotionPressable";
 
 type PrimaryButtonProps = {
   label: string;
   onPress?: () => void;
   disabled?: boolean;
+  busy?: boolean;
 };
 
 export function PrimaryButton({
   label,
   onPress,
   disabled = false,
+  busy = false,
 }: PrimaryButtonProps) {
-  const isDisabled = disabled || !onPress;
+  const isDisabled = disabled || busy || !onPress;
 
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
       ]}
     >
+      {busy ? <ActivityIndicator color={colors.textOnPrimary} size="small" /> : null}
       <Text style={styles.label}>{label}</Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -37,15 +41,14 @@ const styles = StyleSheet.create({
     minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
     borderRadius: radius.button,
     backgroundColor: colors.primary,
     paddingHorizontal: 20,
   },
   disabled: {
     opacity: 0.45,
-  },
-  pressed: {
-    backgroundColor: colors.primaryHover,
   },
   label: {
     color: colors.textOnPrimary,

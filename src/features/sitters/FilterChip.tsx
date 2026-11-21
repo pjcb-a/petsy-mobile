@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { colors, fontFamily } from "@/styles/global";
 
 type FilterChipProps = {
@@ -10,20 +11,19 @@ type FilterChipProps = {
 
 export function FilterChip({ label, selected, onPress }: FilterChipProps) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.chip,
         selected && styles.selected,
-        pressed && styles.pressed,
       ]}
     >
       <Text style={[styles.label, selected && styles.selectedLabel]}>
         {label}
       </Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -38,7 +38,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pressed: { opacity: 0.72 },
   label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
   selectedLabel: { color: colors.textOnPrimary },
 });

@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +10,9 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { MotionPressable } from "@/components/ui/MotionPressable";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { Screen } from "@/components/ui/Screen";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
@@ -24,6 +26,7 @@ export function BookingRatingScreen({
 }: {
   bookingId: string | undefined;
 }) {
+  const { showFeedback } = useFeedback();
   const {
     bookings,
     isReady,
@@ -51,6 +54,7 @@ export function BookingRatingScreen({
     setError(null);
     try {
       await rateBooking(booking.id, score, comment);
+      showFeedback("Sitter rating saved.");
     } catch {
       setError("Your rating could not be saved. Please try again.");
       savingRef.current = false;
@@ -79,7 +83,7 @@ export function BookingRatingScreen({
             />
           </View>
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <LoadingState label="Loading your booking…" />
         )}
       </Screen>
     );
@@ -160,7 +164,7 @@ export function BookingRatingScreen({
         <Text style={styles.body}>Rate this completed care request once.</Text>
         <View style={styles.stars}>
           {[1, 2, 3, 4, 5].map((value) => (
-            <Pressable
+            <MotionPressable
               key={value}
               accessibilityLabel={`Rate ${booking.sitterName} ${value} ${value === 1 ? "star" : "stars"}`}
               accessibilityRole="radio"
@@ -177,7 +181,7 @@ export function BookingRatingScreen({
                 size={29}
                 color={colors.warning}
               />
-            </Pressable>
+            </MotionPressable>
           ))}
         </View>
         <TextInput
@@ -198,6 +202,7 @@ export function BookingRatingScreen({
         ) : null}
         <PrimaryButton
           label={saving ? "Saving…" : "Save rating"}
+          busy={saving}
           disabled={saving}
           onPress={() => {
             void submit();

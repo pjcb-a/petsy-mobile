@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
@@ -17,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -186,7 +186,7 @@ export function StoresScreen() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> : directoryError && businesses.length === 0 ? null :
+        ListEmptyComponent={!directoryReady ? <LoadingState label="Finding pet businesses…" /> : directoryError && businesses.length === 0 ? null :
           <EmptyState
             icon={hasSearch ? "search-outline" : "storefront-outline"}
             title={hasSearch ? "No matching businesses" : "No pet businesses yet"}

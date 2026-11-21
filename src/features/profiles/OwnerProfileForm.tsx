@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { Screen } from "@/components/ui/Screen";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
@@ -140,6 +141,7 @@ export function OwnerProfileForm({
   selectedPetIndex?: number;
   returnTo?: "/sitters";
 }) {
+  const { showFeedback } = useFeedback();
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
@@ -296,6 +298,7 @@ export function OwnerProfileForm({
           photoPath: item.photoPath ?? null,
         })),
       });
+      showFeedback(mode === "add-pet" ? "Pet added to your profile." : mode === "pet" ? "Pet details saved." : "Profile saved.");
       router.replace(mode === "setup" ? returnTo ?? "/home" : mode === "owner" ? "/settings" : "/pets");
     } catch {
       setSaveError("Your profile could not be saved. Please try again.");
@@ -651,6 +654,7 @@ export function OwnerProfileForm({
                     : "Save and continue"
         }
         disabled={saving || pickingImage}
+        busy={saving}
         onPress={() => {
           void next();
         }}

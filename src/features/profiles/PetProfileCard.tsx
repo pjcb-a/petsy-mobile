@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { readableDate } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -21,7 +23,7 @@ export function PetProfileCard({
   const name = pet.name || `Pet ${index + 1}`;
   const ageRange = petAgeRange(pet);
   return (
-    <View style={styles.card}>
+    <MotionReveal delay={Math.min(index, 4) * 55} style={styles.card}>
       <View style={styles.petHeader}>
         {pet.imageUri ? (
           <Image
@@ -60,7 +62,7 @@ export function PetProfileCard({
         </Text>
       ) : null}
       <View style={styles.actions}>
-        <Pressable
+        <MotionPressable
           accessibilityLabel={`Edit ${name}`}
           accessibilityRole="button"
           onPress={() =>
@@ -69,28 +71,22 @@ export function PetProfileCard({
               params: { section: "pet", pet: String(index) },
             })
           }
-          style={({ pressed }) => [
-            styles.actionButton,
-            pressed && styles.pressed,
-          ]}
+          style={styles.actionButton}
         >
           <Ionicons name="create-outline" color={colors.primary} size={18} />
           <Text style={styles.editText}>Edit pet</Text>
-        </Pressable>
-        <Pressable
+        </MotionPressable>
+        <MotionPressable
           accessibilityLabel={`Delete ${name}`}
           accessibilityRole="button"
           onPress={onDelete}
-          style={({ pressed }) => [
-            styles.actionButton,
-            pressed && styles.pressed,
-          ]}
+          style={styles.actionButton}
         >
           <Ionicons name="trash-outline" color={colors.error} size={18} />
           <Text style={styles.deleteText}>Delete pet</Text>
-        </Pressable>
+        </MotionPressable>
       </View>
-    </View>
+    </MotionReveal>
   );
 }
 

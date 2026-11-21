@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -9,6 +8,8 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { Screen } from "@/components/ui/Screen";
 import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -42,7 +43,7 @@ export function BookingReceiptScreen({
             />
           </>
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <LoadingState label="Loading your request…" />
         )}
       </Screen>
     );
@@ -59,15 +60,15 @@ export function BookingReceiptScreen({
 
   return (
     <Screen>
-      <View style={styles.icon}>
+      <MotionReveal style={styles.icon}>
         <Ionicons name="checkmark" size={40} color={colors.primary} />
-      </View>
+      </MotionReveal>
       <Text style={styles.eyebrow}>BOOKING REQUEST</Text>
       <Text style={styles.title}>{isBackendConfigured ? "Request sent" : "Request recorded"}</Text>
       <Text style={styles.body}>
         Your request for {booking.sitterName} is now in your booking list.
       </Text>
-      <View style={styles.summary}>
+      <MotionReveal delay={120} style={styles.summary}>
         <BookingStatusBadge status={booking.status} />
         <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
         <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
@@ -80,7 +81,7 @@ export function BookingReceiptScreen({
           {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} ·{" "}
           {booking.ownerName}
         </Text>
-      </View>
+      </MotionReveal>
       <View style={styles.notice}>
         <Ionicons
           name="information-circle-outline"

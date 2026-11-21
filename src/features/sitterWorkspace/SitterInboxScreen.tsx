@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -12,6 +11,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { minuteOf } from "@/features/availability/timeSlots";
@@ -141,6 +142,7 @@ function IncomingCard({
 }
 
 export function SitterInboxScreen() {
+  const { showFeedback } = useFeedback();
   const {
     bookings,
     isReady,
@@ -179,6 +181,7 @@ export function SitterInboxScreen() {
       if (isBackendConfigured) {
         await respondToBooking(id, status);
         await retryAvailability();
+        showFeedback(status === "accepted" ? "Request accepted." : "Request declined.");
         return;
       }
       if (status === "accepted") {
@@ -276,6 +279,7 @@ export function SitterInboxScreen() {
         }
       }
       await respondToBooking(id, status);
+      showFeedback(status === "accepted" ? "Request accepted." : "Request declined.");
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "The response could not be saved. Please try again.");
     } finally {
@@ -349,7 +353,7 @@ export function SitterInboxScreen() {
               />
             </View>
           ) : !isReady ? (
-            <ActivityIndicator color={colors.primary} />
+            <LoadingState label="Loading requests…" />
           ) : (
             <EmptyState icon="mail-open-outline" title="No requests for you yet" description={isBackendConfigured
               ? "Requests sent to your account will appear here. Petsy checks for updates while the app is open."

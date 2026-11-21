@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal, StyleSheet, Text, View } from "react-native";
 
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { useBookings, type Booking } from "./BookingStore";
@@ -8,6 +10,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 
 export function BookingActions({ booking }: { booking: Booking }) {
   const { cancelBooking, deleteDraft } = useBookings();
+  const { showFeedback } = useFeedback();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +33,7 @@ export function BookingActions({ booking }: { booking: Booking }) {
       if (isDraft) await deleteDraft(booking.id);
       else await cancelBooking(booking.id);
       setConfirming(false);
+      showFeedback(isDraft ? "Draft deleted." : "Booking cancelled.");
     } catch {
       setError(
         isDraft
@@ -45,14 +49,14 @@ export function BookingActions({ booking }: { booking: Booking }) {
 
   return (
     <View>
-      <Pressable
+      <MotionPressable
         accessibilityLabel={`${actionLabel} with ${booking.sitterName}`}
         accessibilityRole="button"
         onPress={() => setConfirming(true)}
         style={styles.actionButton}
       >
         <Text style={styles.actionText}>{actionLabel}</Text>
-      </Pressable>
+      </MotionPressable>
 
       <Modal
         animationType="fade"
@@ -80,26 +84,28 @@ export function BookingActions({ booking }: { booking: Booking }) {
               </Text>
             ) : null}
             <View style={styles.dialogActions}>
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={close}
                 style={[styles.dialogButton, styles.keepButton]}
               >
                 <Text style={styles.keepText}>Go back</Text>
-              </Pressable>
-              <Pressable
+              </MotionPressable>
+              <MotionPressable
                 accessibilityRole="button"
+                accessibilityState={{ busy, disabled: busy }}
                 disabled={busy}
                 onPress={() => {
                   void confirm();
                 }}
                 style={[styles.dialogButton, styles.confirmButton]}
               >
+                {busy ? <ActivityIndicator color={colors.textOnPrimary} size="small" /> : null}
                 <Text style={styles.confirmText}>
                   {busy ? "Saving…" : actionLabel}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
         </View>
@@ -172,6 +178,8 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     backgroundColor: colors.error,
+    flexDirection: "row",
+    gap: spacing.xs,
   },
   keepText: {
     color: colors.text,

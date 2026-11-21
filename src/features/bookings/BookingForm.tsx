@@ -769,6 +769,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         {saveError && <ErrorText message={saveError} />}
         <PrimaryButton
           label={isSaving ? "Recording request…" : "Request booking"}
+          busy={isSaving}
           disabled={!profileReady || !isReady || !availabilityReady || isSaving}
           onPress={() => {
             void handleSave();

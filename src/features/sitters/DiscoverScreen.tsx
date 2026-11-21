@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -15,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useRole } from "@/features/roles/RoleStore";
@@ -81,7 +81,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
-        ListEmptyComponent={!directoryReady ? <ActivityIndicator color={colors.primary} /> : directoryError && allSitters.length === 0 ? null :
+        ListEmptyComponent={!directoryReady ? <LoadingState label="Finding sitters…" /> : directoryError && allSitters.length === 0 ? null :
           <EmptyState
             icon={allSitters.length === 0 ? "paw-outline" : "search-outline"}
             title={allSitters.length === 0 ? "No sitters yet" : "No matches yet"}

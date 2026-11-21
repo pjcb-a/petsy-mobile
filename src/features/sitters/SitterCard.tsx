@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useBookings } from "@/features/bookings/BookingStore";
@@ -36,7 +37,7 @@ export const SitterCard = memo(function SitterCard({
   );
 
   return (
-    <Pressable
+    <MotionPressable
       accessibilityLabel={`${sitter.name}, ${sitterRatingLabel(ratingProps)}. View profile`}
       accessibilityRole="button"
       onPress={() =>
@@ -45,7 +46,7 @@ export const SitterCard = memo(function SitterCard({
           params: { id: sitter.id },
         })
       }
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={styles.card}
     >
       <View style={styles.topRow}>
         <View style={styles.avatar}>
@@ -114,7 +115,7 @@ export const SitterCard = memo(function SitterCard({
           </Text>
         </View>
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 });
 
@@ -128,7 +129,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  pressed: { opacity: 0.75 },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: {
     width: 54,

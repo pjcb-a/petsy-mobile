@@ -5,6 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "@/components/branding/BrandMark";
+import { MotionPressable } from "@/components/ui/MotionPressable";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -44,16 +46,16 @@ export function WelcomeScreen() {
           </View>
 
           <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <View style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
+            <MotionReveal style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
               <View style={styles.eyebrow}><Ionicons name="paw" color={colors.primary} size={16} /><Text style={styles.eyebrowText}>LOCAL PET CARE IN NAGA</Text></View>
               <Text accessibilityRole="header" style={[styles.heroTitle, desktop && styles.heroTitleDesktop]}>Good care. <Text style={styles.heroTitleAccent}>Happy paws.</Text></Text>
               <Text style={styles.heroDescription}>Find a pet sitter who fits your routine and explore businesses made for your pet. Take a look around before joining.</Text>
               <View style={styles.heroActions}>
-                <Pressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.primaryAction}><Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore Petsy"}</Text><Ionicons name="arrow-forward" size={19} color={colors.text} /></Pressable>
+                <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.primaryAction}><Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore Petsy"}</Text><Ionicons name="arrow-forward" size={19} color={colors.text} /></MotionPressable>
                 <Pressable accessibilityRole="button" onPress={() => scroll.current?.scrollTo({ y: howOffset, animated: true })} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>See how it works</Text><Ionicons name="arrow-down" size={16} color={colors.text} /></Pressable>
               </View>
               <Text style={styles.heroNote}>Explore sitter and business previews before signing in.</Text>
-            </View>
+            </MotionReveal>
             <LandingHeroArt />
           </View>
 
@@ -72,14 +74,14 @@ export function WelcomeScreen() {
             <Text accessibilityRole="header" style={styles.sectionTitle}>Find the right fit for your pet.</Text>
             <Text style={styles.sectionDescription}>Browse the people and places that help pets feel at home.</Text>
             <View style={[styles.discoverCards, desktop && styles.discoverCardsDesktop]}>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={({ pressed }) => [styles.discoverCard, pressed && styles.cardPressed]}>
+              <MotionPressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.discoverCard}>
                 <LandingMapArt />
                 <View style={styles.discoverCopy}><Text style={styles.discoverTag}>PET SITTERS</Text><Text style={styles.discoverTitle}>Care for their every day.</Text><Text style={styles.discoverDetail}>Meet sitters, see their services, and find the care that fits.</Text><Text style={styles.discoverLink}>Find a sitter  →</Text></View>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/stores")} style={({ pressed }) => [styles.discoverCard, pressed && styles.cardPressed]}>
+              </MotionPressable>
+              <MotionPressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.discoverCard}>
                 <View style={styles.storeArt}><View style={styles.storeCircle}><Ionicons name="storefront-outline" size={100} color={colors.primary} /></View><View style={styles.storeSpark}><Ionicons name="sparkles" size={27} color={colors.warning} /></View></View>
                 <View style={styles.discoverCopy}><Text style={styles.discoverTag}>PET BUSINESSES</Text><Text style={styles.discoverTitle}>Local places to love.</Text><Text style={styles.discoverDetail}>Discover pet services and businesses around Naga.</Text><Text style={styles.discoverLink}>Explore businesses  →</Text></View>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
 
@@ -87,7 +89,7 @@ export function WelcomeScreen() {
 
           <View style={[styles.finalCard, desktop && styles.finalCardDesktop]}>
             <View style={styles.finalCopy}><Text style={styles.finalEyebrow}>READY WHEN YOU ARE</Text><Text accessibilityRole="header" style={styles.finalTitle}>A happier care routine starts here.</Text><Text style={styles.finalDetail}>Explore first, then create an account when you are ready to request care.</Text></View>
-            <Pressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.finalAction}><Text style={styles.finalActionText}>Explore Petsy</Text><Ionicons name="arrow-forward" size={18} color={colors.text} /></Pressable>
+            <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.finalAction}><Text style={styles.finalActionText}>Explore Petsy</Text><Ionicons name="arrow-forward" size={18} color={colors.text} /></MotionPressable>
           </View>
           <View style={styles.footer}><BrandMark compact /><Text style={styles.footerText}>Good care, happy paws.</Text></View>
         </View>
@@ -140,7 +142,6 @@ const styles = StyleSheet.create({
   discoverCards: { width: "100%", gap: spacing.lg, marginTop: spacing.xxxl },
   discoverCardsDesktop: { flexDirection: "row" },
   discoverCard: { flex: 1, overflow: "hidden", borderWidth: 1, borderColor: colors.border, borderRadius: radius.modal, backgroundColor: colors.surface },
-  cardPressed: { opacity: 0.88 },
   discoverCopy: { gap: spacing.sm, padding: spacing.xxl },
   discoverTag: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.1 },
   discoverTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 24, lineHeight: 29 },

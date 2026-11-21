@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link, router } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { SitterRating } from "@/features/sitters/SitterRating";
@@ -30,7 +31,7 @@ export function BookingFormScreen({
   } = useBookings();
   const { ratings, isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useSitterDirectory();
 
-  if (!sitter && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!sitter && !directoryReady) return <Screen><LoadingState label="Loading sitter details…" /></Screen>;
   if (!sitter && directoryError) return <Screen>
     <Text accessibilityRole="alert" style={styles.subtitle}>{directoryError}</Text>
     <Pressable accessibilityRole="button" onPress={() => { void retryDirectory(); }}><Text style={styles.link}>Try again</Text></Pressable>

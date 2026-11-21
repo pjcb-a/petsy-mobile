@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +10,8 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Screen } from "@/components/ui/Screen";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { readableDate } from "@/features/availability/dates";
@@ -132,7 +133,7 @@ export function SitterProfileForm({
             </Pressable>
           </>
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <LoadingState label="Loading availability…" />
         )}
       </Screen>
     );
@@ -164,6 +165,7 @@ function ReadySitterProfileForm({
     range: TimeRange,
   ) => Promise<void>;
 }) {
+  const { showFeedback } = useFeedback();
   const source = initial;
   const savedSchedule: Schedule = source?.schedule
     ? {
@@ -408,6 +410,7 @@ function ReadySitterProfileForm({
         for (const group of groups.values())
           await setDateRanges(CURRENT_SITTER_ID, group.dates, group.range);
       }
+      showFeedback("Sitter listing and availability saved.");
       router.replace("/sitters/home");
     } catch {
       setSaveError(
@@ -710,6 +713,7 @@ function ReadySitterProfileForm({
         label={
           saving ? "Saving…" : editing ? "Save listing" : "Save and continue"
         }
+        busy={saving}
         disabled={saving}
         onPress={() => {
           void submit();

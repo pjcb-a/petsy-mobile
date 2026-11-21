@@ -1,11 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Link, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { AuthForm } from "@/features/auth/AuthForm";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
@@ -40,7 +42,9 @@ export function SitterProfileScreen({
   const canRequest = Boolean(sitter) && (role !== "owner" || remoteListing || !isBackendConfigured);
   const [authOpen, setAuthOpen] = useState(false);
   const [showScrollCue, setShowScrollCue] = useState(true);
-  const [cueOffset] = useState(() => new Animated.Value(0));
+  const cueOffset = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
+  const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
 
   useEffect(() => {
@@ -48,16 +52,12 @@ export function SitterProfileScreen({
   }, [remoteListing, retryAvailability]);
 
   useEffect(() => {
-    if (!canRequest || !showScrollCue) return;
-    const animation = Animated.loop(Animated.sequence([
-      Animated.timing(cueOffset, { toValue: 6, duration: 700, useNativeDriver: Platform.OS !== "web", isInteraction: false }),
-      Animated.timing(cueOffset, { toValue: 0, duration: 700, useNativeDriver: Platform.OS !== "web", isInteraction: false }),
-    ]));
-    animation.start();
-    return () => animation.stop();
-  }, [cueOffset, canRequest, showScrollCue]);
+    if (!canRequest || !showScrollCue || reduceMotion) return;
+    cueOffset.set(withRepeat(withSequence(withTiming(6, { duration: 700 }), withTiming(0, { duration: 700 })), -1));
+    return () => cancelAnimation(cueOffset);
+  }, [cueOffset, canRequest, showScrollCue, reduceMotion]);
 
-  if (!sitter && !directoryReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (!sitter && !directoryReady) return <Screen><LoadingState label="Loading sitter details…" /></Screen>;
   if (!sitter && directoryError) return <Screen>
     <Text accessibilityRole="alert" style={styles.body}>{directoryError}</Text>
     <PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} />
@@ -226,7 +226,7 @@ export function SitterProfileScreen({
       </>}
       </ScrollView>
       {canRequest && showScrollCue ? (
-        <Animated.View pointerEvents="none" style={[styles.scrollCue, { transform: [{ translateY: cueOffset }] }]}>
+        <Animated.View pointerEvents="none" style={[styles.scrollCue, cueStyle]}>
           <Text style={styles.scrollCueText}>Scroll down to request care</Text>
           <Ionicons name="chevron-down" color={colors.primary} size={20} />
         </Animated.View>

@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +9,8 @@ import {
 } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Screen } from "@/components/ui/Screen";
 import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { useProfiles } from "@/features/profiles/ProfileStore";
@@ -27,6 +28,7 @@ export function BookingStatusScreen({
 }: {
   bookingId: string | undefined;
 }) {
+  const { showFeedback } = useFeedback();
   const { bookings, isReady, error, syncError, retryLoad, completeBooking } =
     useBookings();
   const { owner } = useProfiles();
@@ -44,6 +46,7 @@ export function BookingStatusScreen({
     setCompletionError(null);
     try {
       await completeBooking(booking.id);
+      showFeedback("Booking marked complete.");
     } catch {
       setCompletionError("Completion could not be saved. Please try again.");
       completingRef.current = false;
@@ -72,7 +75,7 @@ export function BookingStatusScreen({
             />
           </>
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <LoadingState label="Loading booking status…" />
         )}
       </Screen>
     );
@@ -150,6 +153,7 @@ export function BookingStatusScreen({
               label={
                 completing ? "Saving completion…" : "Confirm booking completed"
               }
+              busy={completing}
               disabled={completing}
               onPress={() => {
                 void confirmCompletion();

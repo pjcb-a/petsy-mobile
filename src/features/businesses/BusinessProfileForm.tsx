@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { Screen } from "@/components/ui/Screen";
 import { PetSelectField } from "@/features/profiles/PetSelectField";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
@@ -40,6 +41,7 @@ export function BusinessProfileForm({
   initial: BusinessProfile | null;
   save: (profile: BusinessProfileInput) => Promise<void>;
 }) {
+  const { showFeedback } = useFeedback();
   const source = initial;
   const [name, setName] = useState(source?.name ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
@@ -148,6 +150,7 @@ export function BusinessProfileForm({
       setSaving(false);
       return;
     }
+    showFeedback("Business profile saved.");
     router.replace("/business/home");
   }
 
@@ -331,6 +334,7 @@ export function BusinessProfileForm({
       ) : null}
       <PrimaryButton
         label={saving ? "Saving business…" : "Save business profile"}
+        busy={saving}
         disabled={saving || picking !== null}
         onPress={() => {
           void submit();

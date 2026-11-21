@@ -8,6 +8,8 @@ import {
 } from "react-native";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { isDateBooked } from "@/features/bookings/bookingDates";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
@@ -27,6 +29,7 @@ export function AvailabilityCalendar({
   sitterId: string;
   editable?: boolean;
 }) {
+  const { showFeedback } = useFeedback();
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
@@ -136,6 +139,7 @@ export function AvailabilityCalendar({
     setActionError(null);
     try {
       await setDateRanges(sitterId, dates, range);
+      showFeedback("Availability times saved.");
     } catch {
       setActionError("Available times could not be updated. Try again.");
     } finally {
@@ -180,7 +184,7 @@ export function AvailabilityCalendar({
   return (
     <View style={styles.container}>
       {!ready && !error && (remoteSchedule || !bookingsError) && (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
+        <LoadingState label="Loading availability…" compact />
       )}
       {error && (
         <View style={styles.errorBox}>

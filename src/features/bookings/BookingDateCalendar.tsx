@@ -1,8 +1,11 @@
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { calendarTheme } from "@/features/availability/calendarTheme";
+import { MotionPressable } from "@/components/ui/MotionPressable";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { datesInCalendarMonth, datesInCalendarWeek, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -49,6 +52,7 @@ export function BookingDateCalendar({
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [mode, setMode] = useState<SelectionMode>("days");
+  const modeIndex = selectionModes.findIndex((option) => option.key === mode);
   const today = todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -133,24 +137,39 @@ export function BookingDateCalendar({
     onChange(range);
   }
 
+  function chooseMode(nextMode: SelectionMode) {
+    if (mode === nextMode) return;
+    setMode(nextMode);
+    setSelectionError(null);
+    onChange([]);
+  }
+
+  const modeSwipe = Gesture.Pan()
+    .activeOffsetX([-30, 30])
+    .failOffsetY([-12, 12])
+    .runOnJS(true)
+    .onEnd((event) => {
+      if (Math.abs(event.translationX) < 60) return;
+      const nextIndex = Math.max(0, Math.min(selectionModes.length - 1, modeIndex + (event.translationX < 0 ? 1 : -1)));
+      chooseMode(selectionModes[nextIndex].key);
+    });
+
   return (
     <View style={styles.wrapper}>
       <Text style={styles.modeLabel}>Choose how to select dates</Text>
+      <GestureDetector gesture={modeSwipe}>
       <View style={styles.modes}>
-        {selectionModes.map((option) => <Pressable
+        {selectionModes.map((option) => <MotionPressable
           key={option.key}
           accessibilityRole="button"
           accessibilityLabel={option.accessibilityLabel}
           accessibilityState={{ selected: mode === option.key }}
-          onPress={() => {
-            if (mode === option.key) return;
-            setMode(option.key);
-            setSelectionError(null);
-            onChange([]);
-          }}
-          style={({ pressed }) => [styles.modeButton, mode === option.key && styles.modeSelected, pressed && mode !== option.key && styles.modePressed]}
-        ><Text style={[styles.modeText, mode === option.key && styles.modeSelectedText]}>{option.label}</Text></Pressable>)}
+          onPress={() => chooseMode(option.key)}
+          style={[styles.modeButton, mode === option.key && styles.modeSelected]}
+        ><Text style={[styles.modeText, mode === option.key && styles.modeSelectedText]}>{option.label}</Text></MotionPressable>)}
       </View>
+      </GestureDetector>
+      <Text style={styles.swipeHint}>Tap a choice or swipe across to change it.</Text>
       <Text style={styles.help}>{mode === "days"
         ? "Tap the days you need. Tap a selected day again to remove it."
         : mode === "week"
@@ -173,7 +192,7 @@ export function BookingDateCalendar({
         hideExtraDays
         theme={calendarTheme}
       />
-      {invalidSelection || selectionError ? <Text accessibilityRole="alert" style={styles.selectionError}>{invalidSelection ? "Availability changed. Choose dates again." : selectionError}</Text> : null}
+      {invalidSelection || selectionError ? <MotionReveal><Text accessibilityRole="alert" style={styles.selectionError}>{invalidSelection ? "Availability changed. Choose dates again." : selectionError}</Text></MotionReveal> : null}
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.openDot} />
@@ -193,7 +212,7 @@ export function BookingDateCalendar({
         </View>
       </View>
       <View style={styles.dateSummary}>
-        <Text style={styles.summaryText}>
+        <Text accessibilityLiveRegion="polite" style={styles.summaryText}>
           <Text style={styles.summaryLabel}>Care dates: </Text>
           {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "None selected"}
         </Text>
@@ -226,7 +245,7 @@ const styles = StyleSheet.create({
   modes: { flexDirection: "row", gap: spacing.xs, padding: spacing.xs, borderRadius: radius.input, backgroundColor: colors.surfaceMuted },
   modeButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
   modeSelected: { backgroundColor: colors.primary },
-  modePressed: { backgroundColor: colors.primarySoft },
+  swipeHint: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11, paddingHorizontal: spacing.xs },
   modeText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },
   modeSelectedText: { color: colors.textOnPrimary },
   help: {

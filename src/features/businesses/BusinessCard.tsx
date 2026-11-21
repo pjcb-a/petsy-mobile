@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -34,7 +35,7 @@ export const BusinessCard = memo(function BusinessCard({
     })
     .map((service) => service.name);
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={`${business.name}, pet business in ${business.address}. View details`}
       onPress={() =>
@@ -43,7 +44,7 @@ export const BusinessCard = memo(function BusinessCard({
           params: { id: business.id },
         })
       }
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={styles.card}
     >
       {business.imageUris[0] ? (
         <View style={styles.cover}>
@@ -88,7 +89,7 @@ export const BusinessCard = memo(function BusinessCard({
           emptyLabel="No reviews yet"
         />
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 });
 
@@ -103,7 +104,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   cover: { width: "100%", height: 150 },
-  pressed: { opacity: 0.75 },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   copy: { flex: 1, minWidth: 0, gap: spacing.xs },
   type: {

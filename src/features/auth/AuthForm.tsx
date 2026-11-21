@@ -1,7 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
+import { LoadingState } from "@/components/ui/LoadingState";
+import { MotionPressable } from "@/components/ui/MotionPressable";
+import { MotionReveal } from "@/components/ui/MotionReveal";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -40,18 +43,18 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
 
   return <View style={styles.form}>
     <View style={styles.tabs}>
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></Pressable>
+      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></MotionPressable>
+      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
     </View>
     <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
     <Text style={styles.help}>{creating ? "Join Petsy, then choose how you’ll use the app." : "Sign in to continue to your Petsy role."}</Text>
-    {!isReady ? <ActivityIndicator color={colors.primary} /> : null}
+    {!isReady ? <LoadingState label="Checking your session…" compact /> : null}
     {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
     <View style={styles.fields}>
       <View style={styles.field}><Text style={styles.label}>Email</Text><TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.textMuted} style={styles.input} value={email} /></View>
       <View style={styles.field}><Text style={styles.label}>Password</Text><TextInput accessibilityLabel="Password" autoComplete={creating ? "new-password" : "current-password"} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor={colors.textMuted} secureTextEntry style={styles.input} value={password} /></View>
-      {feedback ? <View style={[styles.feedback, feedback.kind === "success" ? styles.successFeedback : styles.errorFeedback]}><Ionicons name={feedback.kind === "success" ? "mail-outline" : "alert-circle-outline"} size={20} color={feedback.kind === "success" ? colors.success : colors.error} /><Text accessibilityRole="alert" style={[styles.feedbackText, feedback.kind === "success" ? styles.successText : styles.errorText]}>{feedback.text}</Text></View> : null}
-      <PrimaryButton disabled={busy || !isReady || !email.trim() || !password} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
+      {feedback ? <MotionReveal style={[styles.feedback, feedback.kind === "success" ? styles.successFeedback : styles.errorFeedback]}><Ionicons name={feedback.kind === "success" ? "mail-outline" : "alert-circle-outline"} size={20} color={feedback.kind === "success" ? colors.success : colors.error} /><Text accessibilityRole="alert" style={[styles.feedbackText, feedback.kind === "success" ? styles.successText : styles.errorText]}>{feedback.text}</Text></MotionReveal> : null}
+      <PrimaryButton busy={busy} disabled={!isReady || !email.trim() || !password} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
     </View>
   </View>;
 }

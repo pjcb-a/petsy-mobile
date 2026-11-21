@@ -2,7 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, router } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -13,6 +12,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -20,6 +22,7 @@ import { PetProfileCard } from "./PetProfileCard";
 import { useProfiles, type PetProfile } from "./ProfileStore";
 
 export function PetManagementScreen() {
+  const { showFeedback } = useFeedback();
   const { role, isReady: roleReady } = useRole();
   const { owner, isReady, error, retryLoad, saveOwner } = useProfiles();
   const [pendingDelete, setPendingDelete] = useState<{
@@ -51,6 +54,7 @@ export function PetManagementScreen() {
     try {
       await saveOwner({ ...owner, petCount: pets.length, pets });
       setPendingDelete(null);
+      showFeedback("Pet removed from your profile.");
     } catch {
       setDeleteError("This pet could not be deleted. Please try again.");
     } finally {
@@ -61,9 +65,7 @@ export function PetManagementScreen() {
 
   if (!roleReady || (!isReady && !error))
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <View style={styles.loading}><LoadingState label="Loading pets…" /></View>
     );
   if (role !== "owner") return <Redirect href="/choose-role" />;
   if (!isReady && error)
@@ -137,22 +139,21 @@ export function PetManagementScreen() {
             </Text>
           </View>
         )}
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityState={{ disabled: atLimit }}
           disabled={atLimit}
           onPress={addPet}
-          style={({ pressed }) => [
+          style={[
             styles.addButton,
             atLimit && styles.disabled,
-            pressed && styles.pressed,
           ]}
         >
           <Ionicons name="add" color={colors.textOnPrimary} size={20} />
           <Text style={styles.addText}>
             {pets.length ? "Add pet" : "Add your first pet"}
           </Text>
-        </Pressable>
+        </MotionPressable>
         {atLimit ? (
           <Text style={styles.detail}>You can register up to 20 pets.</Text>
         ) : null}

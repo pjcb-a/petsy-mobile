@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -141,7 +142,7 @@ export function AppTabBar({
         {tabs.map((tab) => {
           const selected = active === tab.name;
           return (
-            <Pressable
+            <MotionPressable
               key={tab.name}
               accessibilityLabel={tab.label}
               accessibilityRole="tab"
@@ -153,11 +154,10 @@ export function AppTabBar({
               onHoverOut={() =>
                 setHovered((current) => (current === tab.name ? null : current))
               }
-              style={({ pressed }) => [
+              style={[
                 styles.tab,
                 selected && styles.selected,
                 hovered === tab.name && !selected && styles.hovered,
-                pressed && styles.pressed,
               ]}
             >
               <Ionicons
@@ -171,7 +171,7 @@ export function AppTabBar({
               >
                 {tab.label}
               </Text>
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>
@@ -216,7 +216,6 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: colors.primarySoft },
   hovered: { backgroundColor: colors.surfaceMuted },
-  pressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
   label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 10 },
   activeLabel: { color: colors.primary },
 });

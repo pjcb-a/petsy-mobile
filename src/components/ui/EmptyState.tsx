@@ -1,8 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+
+import { MotionPressable } from "./MotionPressable";
+import { MotionReveal } from "./MotionReveal";
 
 type EmptyStateProps = {
   icon: ComponentProps<typeof Ionicons>["name"];
@@ -14,19 +17,19 @@ type EmptyStateProps = {
 };
 
 export function EmptyState({ icon, title, description, actionLabel, onAction, compact = false }: EmptyStateProps) {
-  return <View style={[styles.card, compact && styles.compact]}>
+  return <MotionReveal style={[styles.card, compact && styles.compact]}>
     <View style={styles.icon}><Ionicons name={icon} size={24} color={colors.primary} /></View>
     <Text accessibilityRole="header" style={styles.title}>{title}</Text>
     <Text style={styles.description}>{description}</Text>
-    {actionLabel && onAction ? <Pressable
+    {actionLabel && onAction ? <MotionPressable
       accessibilityRole="button"
       onPress={onAction}
-      style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+      style={styles.action}
     >
       <Text style={styles.actionText}>{actionLabel}</Text>
       <Ionicons name="arrow-forward" size={16} color={colors.primary} />
-    </Pressable> : null}
-  </View>;
+    </MotionPressable> : null}
+  </MotionReveal>;
 }
 
 const styles = StyleSheet.create({
@@ -63,6 +66,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
   },
-  actionPressed: { backgroundColor: colors.border },
   actionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
 });

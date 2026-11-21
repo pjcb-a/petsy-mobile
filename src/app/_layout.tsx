@@ -4,8 +4,10 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { FeedbackProvider } from "@/components/ui/FeedbackProvider";
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
 import { AuthProvider, useAuth } from "@/features/auth/AuthStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
@@ -36,9 +38,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <AccountWorkspace />
-      </AuthProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <FeedbackProvider>
+          <AuthProvider>
+            <AccountWorkspace />
+          </AuthProvider>
+        </FeedbackProvider>
+      </GestureHandlerRootView>
     </SafeAreaProvider>
   );
 }
