@@ -33,10 +33,6 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 
 For confirmed email/password sign-up, enable Supabase Auth email confirmations and configure custom SMTP. Add the app callback URLs under Auth URL Configuration: `http://localhost:8082/auth/callback` for local web and `petsy://auth/callback` for native builds. Add the deployed web callback URL before publishing. The app supplies the redirect URL during sign-up; use normal sign-up rather than the Admin Invite User action.
 
-Set `EXPO_PUBLIC_AUTH_CALLBACK_URL` to an exact deployed web callback URL when the web app may run behind a reverse proxy or custom hostname. Add that same URL to Supabase Auth **Redirect URLs**. Leaving it unset uses the current web origin or `petsy://auth/callback` for native builds.
-
-If Supabase signup returns `500 unexpected_failure` with `Error sending confirmation email`, account creation is blocked by email delivery configuration. Either configure a working SMTP sender under Supabase Auth **SMTP Settings** and confirm it can send confirmation email, or temporarily disable email confirmation under Supabase Auth **Provider Settings** if immediate account creation is intended. Then add the deployed callback URL, for example `https://petsy-mobile-delta.vercel.app/auth/callback`, to Supabase Auth **Redirect URLs**.
-
 No real environment file is included. The app requires all three public configuration variables; missing values produce a configuration error.
 
 ## Run

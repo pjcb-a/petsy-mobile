@@ -31,8 +31,6 @@ export async function consumeAuthIntent(): Promise<MarketplaceIntent> {
 }
 
 export function getAuthRedirectUrl(): string {
-  const configuredCallback = process.env.EXPO_PUBLIC_AUTH_CALLBACK_URL?.trim();
-  if (configuredCallback) return configuredCallback.replace(/\/$/, "");
   if (Platform.OS === "web" && typeof window !== "undefined") {
     return `${window.location.origin}/auth/callback`;
   }
