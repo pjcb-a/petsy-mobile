@@ -48,26 +48,29 @@ export function OwnerProfileSettings({
           <Text style={styles.detail}>Set up your owner profile.</Text>
         )}
       </Pressable>
-      <Text style={styles.sectionTitle}>Pet profiles</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push("/pets")}
-        style={({ pressed }) => [
-          styles.cardPet,
-          styles.manageRow,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Ionicons name="paw-outline" color={colors.primary} size={23} />
-        <View style={styles.manageCopy}>
-          <Text style={styles.cardTitle}>Manage pets</Text>
-          <Text style={styles.detail}>
-            {profile?.pets.length ?? 0} registered{" "}
-            {(profile?.pets.length ?? 0) === 1 ? "pet" : "pets"}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" color={colors.primary} size={20} />
-      </Pressable>
+      {profile ? (
+        <>
+          <Text style={styles.sectionTitle}>Pet profiles</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/pets")}
+            style={({ pressed }) => [
+              styles.cardPet,
+              styles.manageRow,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Ionicons name="paw-outline" color={colors.primary} size={23} />
+            <View style={styles.manageCopy}>
+              <Text style={styles.cardTitle}>Manage pets</Text>
+              <Text style={styles.detail}>
+                {profile.pets.length} registered {profile.pets.length === 1 ? "pet" : "pets"}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" color={colors.primary} size={20} />
+          </Pressable>
+        </>
+      ) : null}
     </>
   );
 }

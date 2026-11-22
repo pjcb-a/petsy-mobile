@@ -8,18 +8,29 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/branding/BrandMark";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAuth } from "@/features/auth/AuthStore";
+import { consumeAuthIntent } from "@/features/auth/authRedirect";
+import { hasMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 export default function AuthCallbackRoute() {
   const { handleAuthCallback } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
+  async function returnToSignIn() {
+    const intent = await consumeAuthIntent().catch(() => ({}));
+    router.replace(hasMarketplaceIntent(intent) ? { pathname: "/sign-in", params: intent } : "/sign-in");
+  }
+
   useEffect(() => {
     let active = true;
+    let handled = false;
     const handleUrl = async (url: string) => {
+      if (handled) return;
+      handled = true;
       try {
         await handleAuthCallback(url);
-        if (active) router.replace("/");
+        const intent = await consumeAuthIntent().catch(() => ({}));
+        if (active) router.replace(hasMarketplaceIntent(intent) ? { pathname: "/choose-role", params: intent } : "/");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not confirm your account.");
       }
@@ -44,7 +55,7 @@ export default function AuthCallbackRoute() {
       </View>
       <Text accessibilityRole="header" style={styles.title}>{error ? "Confirmation needs another try" : "Confirming your account"}</Text>
       <Text accessibilityRole={error ? "alert" : undefined} style={styles.description}>{error ?? "Please wait while Petsy verifies your email link."}</Text>
-      {error ? <View style={styles.action}><PrimaryButton label="Back to sign in" onPress={() => router.replace("/sign-in")} /></View> : null}
+      {error ? <View style={styles.action}><PrimaryButton label="Back to sign in" onPress={() => { void returnToSignIn(); }} /></View> : null}
     </View>
   </SafeAreaView>;
 }

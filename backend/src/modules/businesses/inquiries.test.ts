@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import type { AddressInfo } from "node:net";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type pg from "pg";
+
+import { createApp } from "../../app.js";
+import type { BackendConfig } from "../../infrastructure/config.js";
+
+const ownerId = "b22576f1-0371-45a8-865e-829ee990174e";
+const businessOwnerId = "c33576f1-0371-45a8-865e-829ee990174e";
+const businessId = `business-${businessOwnerId}`;
+const config: BackendConfig = {
+  databaseUrl: "postgresql://user:password@localhost:5432/petsy",
+  supabaseUrl: "https://example.supabase.co", supabasePublishableKey: "example",
+  port: 3001, corsOrigins: ["http://localhost:8082"],
+};
+
+test("business inquiries require an owner session and reach only the business inbox", async () => {
+  const writes: unknown[][] = [];
+  const row = {
+    id: "d44576f1-0371-45a8-865e-829ee990174e",
+    business_owner_id: businessOwnerId,
+    sender_id: ownerId,
+    service_id: "grooming",
+    service_name: "Grooming",
+    message: "Can you groom my small dog next week?",
+    created_at: new Date("2026-11-22T08:00:00Z"),
+  };
+  const pool = {
+    query: async (sql: string, values?: unknown[]) => {
+      if (sql.includes("select active_role")) return { rows: [{ active_role: values?.[0] === ownerId ? "owner" : "pet-business" }] };
+      if (sql.includes("select name, email from public.petsy_owner_profiles")) return { rows: [{ name: "Nina", email: "nina@example.com" }] };
+      if (sql.includes("select name, services from public.petsy_businesses")) return { rows: [{ name: "Paws and Co.", services: [{ id: "grooming", name: "Grooming" }] }] };
+      if (sql.includes("insert into public.petsy_business_inquiries")) { writes.push(values ?? []); return { rows: [row] }; }
+      if (sql.includes("from public.petsy_business_inquiries inquiry")) return { rows: [
+        { ...row, ...(sql.includes("sender.name") ? { sender_name: "Nina", sender_email: "nina@example.com" } : { business_name: "Paws and Co." }) },
+      ] };
+      return { rows: [] };
+    },
+  } as unknown as pg.Pool;
+  const auth = { auth: { getUser: async (token: string) => ({
+    data: { user: token === "owner" ? { id: ownerId } : token === "business" ? { id: businessOwnerId } : null },
+    error: token === "owner" || token === "business" ? null : new Error("Invalid"),
+  }) } } as unknown as SupabaseClient;
+  const server = createApp({ config, pool, auth }).listen(0);
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (token: string, body: unknown, id = businessId) => fetch(`${base}/v1/businesses/${id}/inquiries`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  try {
+    assert.equal((await post("invalid", { serviceId: "grooming", message: "Can you groom my dog?" })).status, 401);
+    assert.equal((await post("business", { serviceId: "grooming", message: "Can you groom my dog?" })).status, 403);
+    assert.equal((await post("owner", { serviceId: "missing", message: "Can you groom my dog?" })).status, 404);
+    assert.equal((await post("owner", { serviceId: "grooming", message: "short" })).status, 422);
+    const sent = await post("owner", { serviceId: "grooming", message: "Can you groom my small dog next week?", senderId: businessOwnerId });
+    assert.equal(sent.status, 201);
+    assert.deepEqual(writes, [[businessOwnerId, ownerId, "grooming", "Grooming", "Can you groom my small dog next week?"]]);
+    assert.equal((await sent.json() as { inquiry: { businessId: string } }).inquiry.businessId, businessId);
+
+    assert.equal((await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer owner" } })).status, 403);
+    assert.equal((await fetch(`${base}/v1/me/owner/inquiries`, { headers: { Authorization: "Bearer business" } })).status, 403);
+    const inbox = await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer business" } });
+    assert.equal(inbox.status, 200);
+    assert.equal((await inbox.json() as { inquiries: { senderEmail: string }[] }).inquiries[0].senderEmail, "nina@example.com");
+    const sentList = await fetch(`${base}/v1/me/owner/inquiries`, { headers: { Authorization: "Bearer owner" } });
+    assert.equal(sentList.status, 200);
+    assert.equal((await sentList.json() as { inquiries: { businessName: string; senderEmail?: string }[] }).inquiries[0].businessName, "Paws and Co.");
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});

@@ -6,7 +6,7 @@ import { RoleGate } from "@/features/roles/RoleGate";
 export default function BookingFormRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <RoleGate forRole="owner">
+    <RoleGate forRole="owner" intent={{ bookingSitterId: id }}>
       <BookingFormScreen sitterId={id} />
     </RoleGate>
   );

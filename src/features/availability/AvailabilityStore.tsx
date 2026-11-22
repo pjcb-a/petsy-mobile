@@ -14,7 +14,7 @@ import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, publicApiRequest } from "@/lib/api";
 import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 
 import { isValidIsoDate, todayIso } from "./dates";
@@ -191,17 +191,10 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     try {
       await queueRef.current;
       if (isBackendConfigured) {
-        if (!accountId) {
-          overridesRef.current = {};
-          timesRef.current = {};
-          rangesRef.current = {};
-          occupancyRef.current = {};
-          setIsReady(true);
-          return true;
-        }
+        const read = accountId ? apiRequest : publicApiRequest;
         const [result, occupied] = await Promise.all([
-          apiRequest<{ availability: RemoteAvailability[] }>("/v1/sitter-availability"),
-          apiRequest<{ occupancy: RemoteOccupancy[] }>("/v1/sitter-occupancy"),
+          read<{ availability: RemoteAvailability[] }>("/v1/sitter-availability"),
+          read<{ occupancy: RemoteOccupancy[] }>("/v1/sitter-occupancy"),
         ]);
         const nextOverrides: Overrides = {};
         const nextRanges: Ranges = {};

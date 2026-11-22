@@ -31,6 +31,7 @@ import type { BusinessProfile } from "./model";
 import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 
 function renderBusiness({ item }: ListRenderItemInfo<BusinessProfile>) {
@@ -42,6 +43,7 @@ function ListSeparator() {
 }
 
 export function StoresScreen() {
+  const { user } = useAuth();
   const { role } = useRole();
   const visitor = role === null;
   const businesses = useBusinesses();
@@ -89,7 +91,7 @@ export function StoresScreen() {
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
               {visitor
-                ? "Browse pet businesses listed by Petsy members. Sign in to leave a review."
+                ? user ? "Browse pet businesses. Finish account setup when you want to send an inquiry." : "Browse pet businesses and services. Sign in only when you want to ask about a service."
                 : isBackendConfigured
                 ? "Browse business profiles and services shared by Petsy members."
                 : businesses.length
@@ -193,8 +195,8 @@ export function StoresScreen() {
             description={hasSearch
               ? "Try another business name or service category."
               : isBackendConfigured ? "No business has published a profile yet." : "Create a pet business profile to add your first listing."}
-            actionLabel={hasSearch ? "Clear search" : visitor ? "Join as a business" : "Set up a business"}
-            onAction={hasSearch ? clearSearch : () => router.push(visitor ? "/sign-up" : "/choose-role")}
+            actionLabel={hasSearch ? "Clear search" : visitor ? user ? "Finish account setup" : "Create an account" : undefined}
+            onAction={hasSearch ? clearSearch : visitor ? () => router.push(user ? "/choose-role" : "/sign-up") : undefined}
           />
         }
         renderItem={renderBusiness}

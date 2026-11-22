@@ -336,6 +336,21 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       careNotes: careNotes.trim(),
       introPreferred,
     };
+    const sameDates = JSON.stringify([...input.dates].sort());
+    const samePets = JSON.stringify([...activePetIndices].sort((a, b) => a - b));
+    if (freshBookings.some((booking) =>
+      (booking.status === "pending" || booking.status === "accepted") &&
+      booking.sitterId === input.sitterId &&
+      booking.serviceName === input.serviceName &&
+      booking.timePreference === input.timePreference &&
+      JSON.stringify([...booking.dates].sort()) === sameDates &&
+      JSON.stringify([...(booking.selectedPetIndices ?? [])].sort((a, b) => a - b)) === samePets
+    )) {
+      setSaveError("You already sent this request. Check your bookings before trying again.");
+      savingRef.current = false;
+      setIsSaving(false);
+      return;
+    }
     const nextErrors = validate(
       input,
       sitter,

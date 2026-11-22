@@ -7,157 +7,197 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/branding/BrandMark";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-import { LandingMapArt } from "./LandingMapArt";
 import { LandingHeroArt } from "./LandingHeroArt";
+import { LandingMapArt } from "./LandingMapArt";
 import { LandingReviews } from "./LandingReviews";
 
+const sunny = "#FBC75C";
 const steps = [
-  { icon: "search-outline", title: "Explore care", detail: "Get to know pet sitters and local businesses around you." },
-  { icon: "person-add-outline", title: "Make it yours", detail: "Create your space and tell us a little about your pet." },
-  { icon: "calendar-outline", title: "Plan the dates", detail: "Choose care days and send a request when you are ready." },
+  { icon: "compass-outline", title: "Look around", detail: "Get to know local sitters and pet businesses." },
+  { icon: "paw-outline", title: "Make it personal", detail: "Add your pet and the care that works for them." },
+  { icon: "calendar-outline", title: "Plan with ease", detail: "Pick your dates and send a care request." },
 ] as const;
 
 export function WelcomeScreen() {
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
+  const narrow = width < 360;
+  const compactDesktop = desktop && width < 1100;
   const { role } = useRole();
+  const { user } = useAuth();
+  const accountRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : user ? "/choose-role" : "/sign-in";
   const scroll = useRef<ScrollView>(null);
+  const [exploreOffset, setExploreOffset] = useState(0);
   const [howOffset, setHowOffset] = useState(0);
-  const [discoverOffset, setDiscoverOffset] = useState(0);
-  const [reviewsOffset, setReviewsOffset] = useState(0);
+  const scrollTo = (offset: number) => scroll.current?.scrollTo({ y: Math.max(0, offset - spacing.xl), animated: true });
 
-  return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.shell}>
-          <View style={styles.header}>
-            <BrandMark />
-            {desktop ? <View style={styles.headerLinks}>
-              <Pressable accessibilityRole="button" onPress={() => scroll.current?.scrollTo({ y: discoverOffset, animated: true })} style={styles.navLink}><Text style={styles.navText}>Explore care</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => scroll.current?.scrollTo({ y: howOffset, animated: true })} style={styles.navLink}><Text style={styles.navText}>How it works</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => scroll.current?.scrollTo({ y: reviewsOffset, animated: true })} style={styles.navLink}><Text style={styles.navText}>Reviews</Text></Pressable>
-            </View> : null}
-            <View style={styles.headerActions}>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/sign-in")} style={styles.headerJoin}><Text style={styles.headerJoinText}>Sign in</Text></Pressable>
-            </View>
-          </View>
-
-          <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <MotionReveal style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
-              <View style={styles.eyebrow}><Ionicons name="paw" color={colors.primary} size={16} /><Text style={styles.eyebrowText}>LOCAL PET CARE IN NAGA</Text></View>
-              <Text accessibilityRole="header" style={[styles.heroTitle, desktop && styles.heroTitleDesktop]}>Good care. <Text style={styles.heroTitleAccent}>Happy paws.</Text></Text>
-              <Text style={styles.heroDescription}>Find a pet sitter who fits your routine and explore businesses made for your pet. Take a look around before joining.</Text>
-              <View style={styles.heroActions}>
-                <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.primaryAction}><Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore Petsy"}</Text><Ionicons name="arrow-forward" size={19} color={colors.text} /></MotionPressable>
-                <Pressable accessibilityRole="button" onPress={() => scroll.current?.scrollTo({ y: howOffset, animated: true })} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>See how it works</Text><Ionicons name="arrow-down" size={16} color={colors.text} /></Pressable>
-              </View>
-              <Text style={styles.heroNote}>Explore sitter and business previews before signing in.</Text>
-            </MotionReveal>
-            <LandingHeroArt />
-          </View>
-
-          <View onLayout={(event) => setHowOffset(event.nativeEvent.layout.y)} style={styles.how}>
-            <Text style={styles.sectionEyebrow}>THE SIMPLE PART</Text>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>How it works</Text>
-            <Text style={styles.sectionDescription}>A few easy steps from browsing to a care request.</Text>
-            <View style={styles.stepsBackdrop} />
-            <View style={[styles.steps, desktop && styles.stepsDesktop]}>
-              {steps.map((step, index) => <View key={step.title} style={styles.step}><View style={styles.stepNumber}><Text style={styles.stepNumberText}>0{index + 1}</Text></View><View style={styles.stepIcon}><Ionicons name={step.icon} color={colors.primary} size={48} /></View><Text style={styles.stepTitle}>{step.title}</Text><Text style={styles.stepDetail}>{step.detail}</Text></View>)}
-            </View>
-          </View>
-
-          <View onLayout={(event) => setDiscoverOffset(event.nativeEvent.layout.y)} style={styles.discover}>
-            <Text style={styles.sectionEyebrow}>EXPLORE PETSY</Text>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Find the right fit for your pet.</Text>
-            <Text style={styles.sectionDescription}>Browse the people and places that help pets feel at home.</Text>
-            <View style={[styles.discoverCards, desktop && styles.discoverCardsDesktop]}>
-              <MotionPressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.discoverCard}>
-                <LandingMapArt />
-                <View style={styles.discoverCopy}><Text style={styles.discoverTag}>PET SITTERS</Text><Text style={styles.discoverTitle}>Care for their every day.</Text><Text style={styles.discoverDetail}>Meet sitters, see their services, and find the care that fits.</Text><Text style={styles.discoverLink}>Find a sitter  →</Text></View>
-              </MotionPressable>
-              <MotionPressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.discoverCard}>
-                <View style={styles.storeArt}><View style={styles.storeCircle}><Ionicons name="storefront-outline" size={100} color={colors.primary} /></View><View style={styles.storeSpark}><Ionicons name="sparkles" size={27} color={colors.warning} /></View></View>
-                <View style={styles.discoverCopy}><Text style={styles.discoverTag}>PET BUSINESSES</Text><Text style={styles.discoverTitle}>Local places to love.</Text><Text style={styles.discoverDetail}>Discover pet services and businesses around Naga.</Text><Text style={styles.discoverLink}>Explore businesses  →</Text></View>
-              </MotionPressable>
-            </View>
-          </View>
-
-          <View onLayout={(event) => setReviewsOffset(event.nativeEvent.layout.y)}><LandingReviews /></View>
-
-          <View style={[styles.finalCard, desktop && styles.finalCardDesktop]}>
-            <View style={styles.finalCopy}><Text style={styles.finalEyebrow}>READY WHEN YOU ARE</Text><Text accessibilityRole="header" style={styles.finalTitle}>A happier care routine starts here.</Text><Text style={styles.finalDetail}>Explore first, then create an account when you are ready to request care.</Text></View>
-            <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.finalAction}><Text style={styles.finalActionText}>Explore Petsy</Text><Ionicons name="arrow-forward" size={18} color={colors.text} /></MotionPressable>
-          </View>
-          <View style={styles.footer}><BrandMark compact /><Text style={styles.footerText}>Good care, happy paws.</Text></View>
+  return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.scrollContent}>
+      <View style={[styles.shell, desktop && styles.shellDesktop]}>
+        <View style={styles.header}>
+          <BrandMark />
+          {desktop ? <View style={styles.headerLinks}>
+            <Pressable accessibilityRole="button" onPress={() => scrollTo(exploreOffset)} style={styles.navLink}><Text style={styles.navText}>Explore</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => scrollTo(howOffset)} style={styles.navLink}><Text style={styles.navText}>How it works</Text></Pressable>
+          </View> : null}
+          <MotionPressable accessibilityRole="button" onPress={() => router.push(accountRoute)} style={styles.signIn}>
+            <Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text>
+          </MotionPressable>
         </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+
+        <View style={[styles.hero, desktop && styles.heroDesktop]}>
+          <MotionReveal style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
+            <View style={styles.eyebrow}><View style={styles.eyebrowDot} /><Text style={styles.eyebrowText}>PET CARE, CLOSE TO HOME</Text></View>
+            <Text accessibilityRole="header" style={[styles.heroTitle, narrow && styles.heroTitleNarrow, desktop && styles.heroTitleDesktop, compactDesktop && styles.heroTitleCompactDesktop]}>
+              Good care for{"\n"}<Text style={styles.heroAccent}>their best days.</Text>
+            </Text>
+            <Text style={styles.heroDescription}>Discover pet sitters and pet businesses around Naga, all in one place.</Text>
+            <View style={[styles.heroActions, !desktop && styles.heroActionsMobile]}>
+              <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={[styles.primaryAction, !desktop && styles.primaryActionMobile]}>
+                <Text style={styles.primaryActionText}>{role ? "Open my app" : "Explore care"}</Text>
+                <Ionicons name="arrow-forward" size={19} color={colors.textOnPrimary} />
+              </MotionPressable>
+              <Pressable accessibilityRole="button" onPress={() => scrollTo(howOffset)} style={styles.secondaryAction}>
+                <Text style={styles.secondaryActionText}>How it works</Text>
+                <Ionicons name="arrow-down" size={16} color={colors.primary} />
+              </Pressable>
+            </View>
+            <Text style={styles.heroNote}>Look around before creating an account.</Text>
+          </MotionReveal>
+          <LandingHeroArt large={desktop} />
+        </View>
+
+        <View onLayout={(event) => setExploreOffset(event.nativeEvent.layout.y)} style={[styles.explore, desktop && styles.exploreDesktop]}>
+          <View style={styles.sectionHeading}>
+            <Text style={styles.sectionEyebrow}>EXPLORE PETSY</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Find your kind of care.</Text>
+            <Text style={styles.sectionDescription}>People and places for everyday pet life in Naga.</Text>
+          </View>
+          <View style={[styles.pathCards, desktop && styles.pathCardsDesktop]}>
+            <MotionPressable accessibilityRole="button" accessibilityLabel="Explore pet sitters" onPress={() => router.push("/sitters")} style={styles.pathCard}>
+              <LandingMapArt />
+              <View style={styles.pathCopy}>
+                <View style={styles.pathText}><Text style={styles.pathTag}>PET SITTERS</Text><Text style={styles.pathTitle}>A good fit for your pet.</Text><Text style={styles.pathDetail}>Browse care options and meet local sitters.</Text></View>
+                <View style={styles.pathArrow}><Ionicons name="arrow-forward" size={19} color={colors.primary} /></View>
+              </View>
+            </MotionPressable>
+            <MotionPressable accessibilityRole="button" accessibilityLabel="Explore pet businesses" onPress={() => router.push("/stores")} style={styles.pathCard}>
+              <View style={styles.businessArt}>
+                <View style={styles.businessHalo}><Ionicons name="storefront-outline" size={83} color={colors.primary} /></View>
+                <View style={styles.businessArtLabel}><Ionicons name="location-outline" size={15} color={colors.primary} /><Text style={styles.businessArtText}>Around Naga</Text></View>
+              </View>
+              <View style={styles.pathCopy}>
+                <View style={styles.pathText}><Text style={styles.pathTag}>PET BUSINESSES</Text><Text style={styles.pathTitle}>Local places to love.</Text><Text style={styles.pathDetail}>Discover services and businesses nearby.</Text></View>
+                <View style={styles.pathArrow}><Ionicons name="arrow-forward" size={19} color={colors.primary} /></View>
+              </View>
+            </MotionPressable>
+          </View>
+        </View>
+
+        <View onLayout={(event) => setHowOffset(event.nativeEvent.layout.y)} style={[styles.how, desktop && styles.howDesktop]}>
+          <View style={styles.howHeading}>
+            <Text style={styles.sectionEyebrow}>HOW IT WORKS</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Simple from the start.</Text>
+            <Text style={styles.sectionDescription}>Three small steps to a care request.</Text>
+          </View>
+          <View style={[styles.steps, desktop && styles.stepsDesktop]}>
+            {steps.map((step, index) => <View key={step.title} style={[styles.step, desktop && styles.stepDesktop, index > 0 && (desktop ? styles.stepDesktopDivider : styles.stepMobileDivider)]}>
+              <View style={styles.stepTop}><Text style={styles.stepNumber}>0{index + 1}</Text><Ionicons name={step.icon} color={colors.primary} size={24} /></View>
+              <Text style={styles.stepTitle}>{step.title}</Text>
+              <Text style={styles.stepDetail}>{step.detail}</Text>
+            </View>)}
+          </View>
+        </View>
+
+        <LandingReviews desktop={desktop} />
+
+        <View style={[styles.closing, desktop && styles.closingDesktop]}>
+          <View style={styles.closingCopy}><Text style={styles.closingEyebrow}>READY WHEN YOU ARE</Text><Text accessibilityRole="header" style={styles.closingTitle}>A little more joy starts here.</Text><Text style={styles.closingDetail}>Explore first. Create an account when you are ready to plan care.</Text></View>
+          <MotionPressable accessibilityRole="button" onPress={() => router.push("/browse")} style={styles.closingAction}><Text style={styles.closingActionText}>Explore Petsy</Text><Ionicons name="arrow-forward" size={18} color={colors.text} /></MotionPressable>
+        </View>
+
+        <View style={styles.footer}><BrandMark compact /><Text style={styles.footerText}>Made for pet days in Naga.</Text></View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.surface },
+  safeArea: { flex: 1, backgroundColor: colors.background },
   scrollContent: { flexGrow: 1 },
-  shell: { width: "100%", maxWidth: 1260, alignSelf: "center", paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl },
-  header: { minHeight: 78, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  shell: { width: "100%", maxWidth: 1200, alignSelf: "center", paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl },
+  shellDesktop: { paddingHorizontal: spacing.xxxl },
+  header: { minHeight: 76, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
   headerLinks: { flexDirection: "row", alignItems: "center", gap: spacing.xxl },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   navLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
-  navText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
-  headerJoin: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xl, borderRadius: radius.pill, backgroundColor: colors.text },
-  headerJoinText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 13 },
-  hero: { paddingTop: spacing.huge, paddingBottom: spacing.section, gap: spacing.md },
-  heroDesktop: { minHeight: 555, flexDirection: "row", alignItems: "center", gap: spacing.xxxl },
+  navText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 13 },
+  signIn: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xl, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.pill, backgroundColor: colors.surface },
+  signInText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  hero: { gap: spacing.xxxl, paddingTop: spacing.huge, paddingBottom: spacing.xxxl },
+  heroDesktop: { minHeight: 610, flexDirection: "row", alignItems: "center", gap: spacing.massive, paddingTop: spacing.massive, paddingBottom: spacing.section },
   heroCopy: { gap: spacing.lg },
   heroCopyDesktop: { flex: 1 },
-  eyebrow: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  eyebrowText: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.3 },
-  heroTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 48, lineHeight: 53, letterSpacing: -1.8, maxWidth: 620 },
-  heroTitleDesktop: { fontSize: 76, lineHeight: 82, letterSpacing: -3 },
-  heroTitleAccent: { color: colors.primary },
-  heroDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 17, lineHeight: 27, maxWidth: 540 },
-  heroActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xl, marginTop: spacing.sm },
-  primaryAction: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md, borderRadius: radius.pill, backgroundColor: "#ffb627", paddingHorizontal: spacing.xxl },
-  primaryActionText: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 15 },
-  secondaryAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  secondaryActionText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  eyebrow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  eyebrowDot: { width: 9, height: 9, borderRadius: radius.pill, backgroundColor: sunny },
+  eyebrowText: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.5 },
+  heroTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 50, lineHeight: 54, letterSpacing: -2.3 },
+  heroTitleNarrow: { fontSize: 42, lineHeight: 46, letterSpacing: -1.8 },
+  heroTitleDesktop: { fontSize: 75, lineHeight: 79, letterSpacing: -3.5 },
+  heroTitleCompactDesktop: { fontSize: 56, lineHeight: 60, letterSpacing: -2.5 },
+  heroAccent: { color: colors.primary },
+  heroDescription: { maxWidth: 490, color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 17, lineHeight: 26 },
+  heroActions: { flexDirection: "row", alignItems: "center", gap: spacing.xl, marginTop: spacing.sm },
+  heroActionsMobile: { alignItems: "stretch", flexDirection: "column", gap: spacing.sm },
+  primaryAction: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.lg, paddingHorizontal: spacing.xxl, borderRadius: radius.pill, backgroundColor: colors.primary },
+  primaryActionMobile: { width: "100%" },
+  primaryActionText: { color: colors.textOnPrimary, fontFamily: fontFamily.extrabold, fontSize: 15 },
+  secondaryAction: { minHeight: 44, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm },
+  secondaryActionText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
   heroNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
-  how: { position: "relative", alignItems: "center", paddingVertical: spacing.section, gap: spacing.sm },
-  sectionEyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.3, textAlign: "center" },
-  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 34, lineHeight: 41, maxWidth: 620, textAlign: "center", letterSpacing: -1.1 },
-  sectionDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, textAlign: "center" },
-  stepsBackdrop: { position: "absolute", left: -20, right: -20, top: 250, bottom: 64, borderRadius: radius.modal, backgroundColor: "#ffb627" },
-  steps: { width: "100%", gap: spacing.lg, marginTop: spacing.xxxl },
-  stepsDesktop: { flexDirection: "row" },
-  step: { flex: 1, minHeight: 260, alignItems: "center", padding: spacing.xxl, borderRadius: radius.modal, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.sm, shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 14, elevation: 2 },
-  stepIcon: { width: 94, height: 94, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: "#fff0cf" },
-  stepNumber: { alignSelf: "flex-start", width: 34, height: 34, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: "#fff0cf" },
-  stepNumberText: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 13 },
-  stepTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19, textAlign: "center" },
-  stepDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20, textAlign: "center" },
-  discover: { alignItems: "center", paddingVertical: spacing.section, gap: spacing.sm },
-  discoverCards: { width: "100%", gap: spacing.lg, marginTop: spacing.xxxl },
-  discoverCardsDesktop: { flexDirection: "row" },
-  discoverCard: { flex: 1, overflow: "hidden", borderWidth: 1, borderColor: colors.border, borderRadius: radius.modal, backgroundColor: colors.surface },
-  discoverCopy: { gap: spacing.sm, padding: spacing.xxl },
-  discoverTag: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.1 },
-  discoverTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 24, lineHeight: 29 },
-  discoverDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
-  discoverLink: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 14, marginTop: spacing.sm },
-  storeArt: { minHeight: 320, alignItems: "center", justifyContent: "center", backgroundColor: "#fff0cf", overflow: "hidden" },
-  storeCircle: { width: 230, height: 230, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: "#ffb627", borderWidth: 10, borderColor: colors.surface },
-  storeSpark: { position: "absolute", top: 37, left: 30 },
-  finalCard: { padding: spacing.xxxl, borderRadius: radius.modal, backgroundColor: "#fff0cf", gap: spacing.xl },
-  finalCardDesktop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  finalCopy: { flex: 1, gap: spacing.sm },
-  finalEyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.2 },
-  finalTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28, lineHeight: 34 },
-  finalDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
-  finalAction: { alignSelf: "flex-start", minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.xl, borderRadius: radius.pill, backgroundColor: "#ffb627" },
-  finalActionText: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 14 },
-  footer: { minHeight: 92, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  explore: { paddingVertical: spacing.xxxl, gap: spacing.xxxl },
+  exploreDesktop: { paddingVertical: spacing.section },
+  sectionHeading: { gap: spacing.sm },
+  sectionEyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.5 },
+  sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 36, lineHeight: 42, letterSpacing: -1.3 },
+  sectionDescription: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 23 },
+  pathCards: { gap: spacing.lg },
+  pathCardsDesktop: { flexDirection: "row" },
+  pathCard: { flex: 1, overflow: "hidden", borderWidth: 1, borderColor: colors.border, borderRadius: radius.modal, backgroundColor: colors.surface },
+  pathCopy: { minHeight: 152, flexDirection: "row", alignItems: "flex-end", gap: spacing.md, padding: spacing.xxl },
+  pathText: { flex: 1, gap: spacing.xs },
+  pathTag: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 10, letterSpacing: 1.3 },
+  pathTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 23, lineHeight: 28, letterSpacing: -0.5 },
+  pathDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 20 },
+  pathArrow: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  businessArt: { minHeight: 240, alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: "#F5EDE3" },
+  businessHalo: { width: 172, height: 172, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: sunny },
+  businessArtLabel: { position: "absolute", right: spacing.lg, bottom: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.surface },
+  businessArtText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11 },
+  how: { gap: spacing.xxxl, marginVertical: spacing.xxxl, padding: spacing.xxl, borderRadius: radius.modal, backgroundColor: "#EAF4F1" },
+  howDesktop: { marginVertical: spacing.section, padding: spacing.massive },
+  howHeading: { gap: spacing.sm },
+  steps: { gap: spacing.lg },
+  stepsDesktop: { flexDirection: "row", gap: 0 },
+  step: { flex: 1, gap: spacing.sm },
+  stepDesktop: { paddingHorizontal: spacing.xxl },
+  stepMobileDivider: { paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: "#C9E1DA" },
+  stepDesktopDivider: { borderLeftWidth: 1, borderLeftColor: "#C9E1DA" },
+  stepTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
+  stepNumber: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 13, letterSpacing: 1 },
+  stepTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19 },
+  stepDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  closing: { gap: spacing.xxl, marginTop: spacing.xxxl, padding: spacing.xxl, borderRadius: radius.modal, backgroundColor: colors.primary },
+  closingDesktop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.section, padding: spacing.massive },
+  closingCopy: { flex: 1, gap: spacing.sm },
+  closingEyebrow: { color: sunny, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1.5 },
+  closingTitle: { color: colors.textOnPrimary, fontFamily: fontFamily.extrabold, fontSize: 31, lineHeight: 37, letterSpacing: -0.8 },
+  closingDetail: { color: "#DBF0EF", fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  closingAction: { alignSelf: "flex-start", minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md, paddingHorizontal: spacing.xxl, borderRadius: radius.pill, backgroundColor: sunny },
+  closingActionText: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 14 },
+  footer: { minHeight: 110, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, marginTop: spacing.xl },
   footerText: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
 });

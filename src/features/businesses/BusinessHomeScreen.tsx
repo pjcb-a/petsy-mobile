@@ -44,7 +44,7 @@ export function BusinessHomeScreen() {
           </View>;
         })}
       </View>
-      <View style={styles.action}><PrimaryButton label="Edit business profile" onPress={() => router.push("/setup-profile")} /></View>
+      <View style={styles.action}><PrimaryButton label="Customer inquiries" onPress={() => router.push("/business/inquiries")} /><PrimaryButton label="Edit business profile" onPress={() => router.push("/setup-profile")} /></View>
     </ScrollView>
     <AppTabBar active="dashboard" mode="pet-business" />
   </SafeAreaView>;
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   service: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   serviceName: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
   serviceCategory: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
-  action: { marginTop: spacing.lg },
+  action: { marginTop: spacing.lg, gap: spacing.md },
   reviewError: { gap: spacing.sm },
   errorText: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
 });

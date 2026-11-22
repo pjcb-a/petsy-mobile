@@ -159,13 +159,13 @@ export function BusinessProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.replace(initial ? "/business/home" : "/choose-role")
+          router.replace(initial ? "/business/home" : "/settings")
         }
         style={styles.back}
       >
         <Ionicons name="arrow-back" color={colors.primary} size={19} />
         <Text style={styles.backText}>
-          {initial ? "Business home" : "Choose role"}
+          {initial ? "Business home" : "Settings"}
         </Text>
       </Pressable>
       <Text style={styles.eyebrow}>PET BUSINESS</Text>

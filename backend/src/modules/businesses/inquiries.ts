@@ -1,0 +1,137 @@
+import type { Express } from "express";
+import type pg from "pg";
+import { z } from "zod";
+
+const inquirySchema = z.object({
+  serviceId: z.string().min(1).max(100),
+  message: z.string().trim().min(10).max(1000),
+});
+
+type BusinessRow = { name: string; services: { id: string; name: string }[] };
+type InquiryRow = {
+  id: string;
+  business_owner_id: string;
+  sender_id: string;
+  service_id: string;
+  service_name: string;
+  message: string;
+  created_at: Date | string;
+  business_name?: string;
+  sender_name?: string;
+  sender_email?: string;
+};
+
+async function hasRole(pool: pg.Pool, accountId: string, role: string) {
+  const result = await pool.query<{ active_role: string | null }>(
+    "select active_role from public.petsy_accounts where id = $1", [accountId],
+  );
+  return result.rows[0]?.active_role === role;
+}
+
+function toInquiry(row: InquiryRow) {
+  return {
+    id: row.id,
+    businessId: `business-${row.business_owner_id}`,
+    serviceId: row.service_id,
+    serviceName: row.service_name,
+    message: row.message,
+    createdAt: new Date(row.created_at).toISOString(),
+    ...(row.business_name ? { businessName: row.business_name } : {}),
+    ...(row.sender_name ? { senderName: row.sender_name } : {}),
+    ...(row.sender_email ? { senderEmail: row.sender_email } : {}),
+  };
+}
+
+export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
+  app.post("/v1/businesses/:id/inquiries", async (request, response) => {
+    const parsed = inquirySchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Choose a service and write a message of 10–1000 characters." });
+      return;
+    }
+    const rawId = request.params.id;
+    const businessOwnerId = typeof rawId === "string" && rawId.startsWith("business-") ? rawId.slice(9) : "";
+    if (!z.uuid().safeParse(businessOwnerId).success) {
+      response.status(404).json({ error: "Business unavailable." });
+      return;
+    }
+    const senderId = response.locals.userId as string;
+    if (senderId === businessOwnerId) {
+      response.status(403).json({ error: "You cannot inquire with your own business." });
+      return;
+    }
+    if (!await hasRole(pool, senderId, "owner")) {
+      response.status(403).json({ error: "Open your pet owner workspace to send an inquiry." });
+      return;
+    }
+    const sender = await pool.query<{ name: string; email: string }>(
+      "select name, email from public.petsy_owner_profiles where account_id = $1", [senderId],
+    );
+    if (!sender.rows[0]) {
+      response.status(403).json({ error: "Complete your pet owner profile before sending an inquiry." });
+      return;
+    }
+    const business = await pool.query<BusinessRow>(
+      "select name, services from public.petsy_businesses where account_id = $1", [businessOwnerId],
+    );
+    const service = business.rows[0]?.services.find((item) => item.id === parsed.data.serviceId);
+    if (!service) {
+      response.status(404).json({ error: "That business service is unavailable." });
+      return;
+    }
+    const saved = await pool.query<InquiryRow>(
+      `insert into public.petsy_business_inquiries
+         (business_owner_id, sender_id, service_id, service_name, message)
+       select business.account_id, owner.account_id, $3, $4, $5
+       from public.petsy_accounts account
+       join public.petsy_owner_profiles owner on owner.account_id = account.id
+       join public.petsy_businesses business on business.account_id = $1
+       where account.id = $2 and account.active_role = 'owner'
+       returning id, business_owner_id, sender_id, service_id, service_name, message, created_at`,
+      [businessOwnerId, senderId, service.id, service.name, parsed.data.message],
+    );
+    if (!saved.rows[0]) {
+      response.status(403).json({ error: "Open your pet owner workspace and complete your profile before sending." });
+      return;
+    }
+    response.status(201).json({ inquiry: toInquiry({ ...saved.rows[0], business_name: business.rows[0].name }) });
+  });
+
+  app.get("/v1/me/business/inquiries", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    if (!await hasRole(pool, accountId, "pet-business")) {
+      response.status(403).json({ error: "Open your business workspace to view inquiries." });
+      return;
+    }
+    const result = await pool.query<InquiryRow>(
+      `select inquiry.id, inquiry.business_owner_id, inquiry.sender_id, inquiry.service_id,
+              inquiry.service_name, inquiry.message, inquiry.created_at,
+              sender.name as sender_name, sender.email as sender_email
+       from public.petsy_business_inquiries inquiry
+       join public.petsy_owner_profiles sender on sender.account_id = inquiry.sender_id
+       where inquiry.business_owner_id = $1
+       order by inquiry.created_at desc, inquiry.id desc`,
+      [accountId],
+    );
+    response.json({ inquiries: result.rows.map(toInquiry) });
+  });
+
+  app.get("/v1/me/owner/inquiries", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    if (!await hasRole(pool, accountId, "owner")) {
+      response.status(403).json({ error: "Open your pet owner workspace to view inquiries." });
+      return;
+    }
+    const result = await pool.query<InquiryRow>(
+      `select inquiry.id, inquiry.business_owner_id, inquiry.sender_id, inquiry.service_id,
+              inquiry.service_name, inquiry.message, inquiry.created_at,
+              business.name as business_name
+       from public.petsy_business_inquiries inquiry
+       join public.petsy_businesses business on business.account_id = inquiry.business_owner_id
+       where inquiry.sender_id = $1
+       order by inquiry.created_at desc, inquiry.id desc`,
+      [accountId],
+    );
+    response.json({ inquiries: result.rows.map(toInquiry) });
+  });
+}

@@ -20,6 +20,10 @@ export const LOCAL_ACCOUNT_STORAGE_KEY = "@petsy/local-account-id/v1";
 
 export type AppRole = "owner" | "sitter" | "pet-business";
 
+function isAppRole(value: unknown): value is AppRole {
+  return value === "owner" || value === "sitter" || value === "pet-business";
+}
+
 type RoleStoreValue = {
   role: AppRole | null;
   accountId: string | null;
@@ -57,7 +61,9 @@ export function RoleProvider({ children }: PropsWithChildren) {
             setAccountId(null);
           }
         } else {
-          const account = await apiRequest<{ accountId: string; role: AppRole | null }>("/v1/me");
+          const account = await apiRequest<{ accountId: string; role: unknown }>("/v1/me");
+          if (account.accountId !== user.id || (account.role !== null && !isAppRole(account.role)))
+            throw new Error("Invalid account role");
           if (version === loadVersion.current) {
             setRole(account.role);
             setAccountId(account.accountId);
@@ -113,16 +119,23 @@ export function RoleProvider({ children }: PropsWithChildren) {
   const chooseRole = useCallback(async (nextRole: AppRole) => {
     setError(null);
     try {
+      if (!isAppRole(nextRole)) throw new Error("Invalid account role");
+      if (role === nextRole) return;
       if (isBackendRequested) {
         if (!isBackendConfigured) throw new Error("Incomplete backend configuration");
-        await apiRequest("/v1/me/role", { method: "PUT", body: JSON.stringify({ role: nextRole }) });
+        if (!user) throw new Error("Sign in before choosing an account type");
+        const account = await apiRequest<{ accountId: string; role: unknown }>("/v1/me/role", {
+          method: "PUT", body: JSON.stringify({ role: nextRole }),
+        });
+        if (account.accountId !== user.id || account.role !== nextRole) throw new Error("Invalid account role");
       } else await AsyncStorage.setItem(ROLE_STORAGE_KEY, nextRole);
       setRole(nextRole);
     } catch {
-      setError("Could not save your role. Please try again.");
-      throw new Error("Could not save role");
+      const message = "Could not open this workspace. Please try again.";
+      setError(message);
+      throw new Error(message);
     }
-  }, []);
+  }, [role, user]);
 
   const finishReset = useCallback(() => {
     setRole(null);

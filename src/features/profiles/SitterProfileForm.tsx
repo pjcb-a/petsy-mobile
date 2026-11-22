@@ -426,13 +426,13 @@ function ReadySitterProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.replace(editing ? "/sitters/home" : "/choose-role")
+          router.replace(editing ? "/sitters/home" : "/settings")
         }
         style={styles.back}
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>
-          {editing ? "Sitter home" : "Choose role"}
+          {editing ? "Sitter home" : "Settings"}
         </Text>
       </Pressable>
       <Text style={styles.eyebrow}>YOUR PUBLIC LISTING</Text>

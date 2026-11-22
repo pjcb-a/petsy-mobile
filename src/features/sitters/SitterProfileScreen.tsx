@@ -1,14 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Link, router } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { AuthForm } from "@/features/auth/AuthForm";
+import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
+import { useAuth } from "@/features/auth/AuthStore";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -29,6 +30,7 @@ export function SitterProfileScreen({
   sitterId: string | undefined;
 }) {
   const sitter = useSitters().find((item) => item.id === sitterId);
+  const { user } = useAuth();
   const { role } = useRole();
   const visitor = role === null;
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory, ratings } = useSitterDirectory();
@@ -39,13 +41,14 @@ export function SitterProfileScreen({
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
-  const canRequest = Boolean(sitter) && (role !== "owner" || remoteListing || !isBackendConfigured);
+  const canRequest = Boolean(sitter) && (visitor || remoteListing);
   const [authOpen, setAuthOpen] = useState(false);
   const [showScrollCue, setShowScrollCue] = useState(true);
   const cueOffset = useSharedValue(0);
   const reduceMotion = useReducedMotion();
   const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
+  const returnToResults = () => router.canGoBack() ? router.back() : router.replace("/sitters");
 
   useEffect(() => {
     if (remoteListing) void retryAvailability();
@@ -70,9 +73,7 @@ export function SitterProfileScreen({
         <Text style={styles.body}>
           We couldn&apos;t find this sitter profile.
         </Text>
-        <Link href="/sitters" style={styles.backText}>
-          Return to sitters
-        </Link>
+        <Pressable accessibilityRole="button" onPress={returnToResults}><Text style={styles.backText}>Return to sitters</Text></Pressable>
       </Screen>
     );
   }
@@ -88,12 +89,10 @@ export function SitterProfileScreen({
         }}
         scrollEventThrottle={80}
       >
-      <Link href="/sitters" asChild>
-        <Pressable accessibilityRole="button" style={styles.backButton}>
-          <Ionicons color={colors.text} name="arrow-back" size={19} />
-          <Text style={styles.backText}>Find care</Text>
-        </Pressable>
-      </Link>
+      <Pressable accessibilityRole="button" onPress={returnToResults} style={styles.backButton}>
+        <Ionicons color={colors.text} name="arrow-back" size={19} />
+        <Text style={styles.backText}>Find care</Text>
+      </Pressable>
 
       <View style={styles.identityCard}>
         <View style={styles.avatar}>
@@ -192,15 +191,16 @@ export function SitterProfileScreen({
       </View>
 
       {visitor ? <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Availability</Text>
-        <View style={styles.previewNote}><Text style={styles.body}>Sign in to see live availability and request care.</Text></View>
+        <Text style={styles.sectionTitle}>Shared schedule</Text>
+        {isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
+        <View style={styles.previewNote}><Text style={styles.body}>{user ? "Finish account setup to request care." : "Sign in when you are ready to request care."}</Text></View>
       </View><View style={styles.cta}>
-        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => setAuthOpen(true)} />
+        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => user ? router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }) : setAuthOpen(true)} />
       </View></> : role !== "owner" ? <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Availability</Text>
-        <View style={styles.previewNote}><Text style={styles.body}>Choose the pet owner role to view availability and request care.</Text></View>
-      </View><View style={styles.cta}>
-        <PrimaryButton label="Choose pet owner role" onPress={() => router.push("/choose-role")} />
+        <Text style={styles.sectionTitle}>Shared schedule</Text>
+        {isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
+        <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Open your pet owner workspace to request care."}</Text></View>
+        {sitter.id !== CURRENT_SITTER_ID ? <PrimaryButton label="Open pet owner workspace" onPress={() => router.push({ pathname: "/settings", params: { bookingSitterId: sitter.id } })} /> : null}
       </View></> : remoteListing ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         <AvailabilityCalendar sitterId={sitter.id} />
@@ -231,18 +231,14 @@ export function SitterProfileScreen({
           <Ionicons name="chevron-down" color={colors.primary} size={20} />
         </Animated.View>
       ) : null}
-      <Modal visible={authOpen} transparent animationType="fade" onRequestClose={() => setAuthOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <Pressable accessibilityLabel="Close sign in" accessibilityRole="button" onPress={() => setAuthOpen(false)} style={StyleSheet.absoluteFill} />
-          <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-            <View style={styles.modalCard}>
-              <View style={styles.modalHeader}><Text style={styles.modalTitle}>Continue to request care</Text><Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={() => setAuthOpen(false)} style={styles.modalClose}><Ionicons name="close" size={23} color={colors.text} /></Pressable></View>
-              <Text style={styles.body}>Sign in or create an account, then choose the pet owner role to request care.</Text>
-              <AuthForm onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { returnTo: "/sitters" } }); }} />
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
+      <AuthPromptModal
+        visible={authOpen}
+        intent={{ bookingSitterId: sitter.id }}
+        title="Continue to request care"
+        detail="Sign in or create an account to request care from this sitter."
+        onClose={() => setAuthOpen(false)}
+        onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }); }}
+      />
     </SafeAreaView>
   );
 }
@@ -258,12 +254,6 @@ const styles = StyleSheet.create({
   },
   scrollCueText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   previewNote: { padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.primarySoft },
-  modalBackdrop: { flex: 1, justifyContent: "center", backgroundColor: "rgba(20, 28, 28, 0.55)" },
-  modalScroll: { flexGrow: 1, justifyContent: "center", padding: spacing.lg },
-  modalCard: { width: "100%", maxWidth: 480, alignSelf: "center", padding: spacing.xl, gap: spacing.lg, borderRadius: radius.modal, backgroundColor: colors.surface },
-  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  modalTitle: { flex: 1, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 21 },
-  modalClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   backButton: {
     alignSelf: "flex-start",
     minHeight: 44,

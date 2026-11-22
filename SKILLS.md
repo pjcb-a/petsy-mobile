@@ -1,6 +1,6 @@
 ---
 name: petsy-agent-guidance
-description: Maps Petsy's Expo app and Express/PostgreSQL integration, product rules, and work priorities for agents maintaining this project.
+description: Maps Petsy's production account flows, Expo app, Express/PostgreSQL integration, product rules, and release priorities for agents maintaining this project.
 ---
 
 # Petsy agent guidance
@@ -10,9 +10,10 @@ This is the repository entry point for agents. The discoverable Claude skill is 
 ## Current application
 
 - Petsy is an Expo SDK 57 / React Native application with Expo Router routes in `src/app/`. Route files are thin wrappers around screens in `src/features/`.
-- The three selectable roles are pet owner, pet sitter, and pet business. `src/features/roles/RoleGate.tsx` requires the matching role and a complete profile before entering a workspace.
-- With all three `EXPO_PUBLIC_` variables configured, Supabase Auth identifies the account and Express/PostgreSQL persists role choice, owner/pet text and private photo paths, sitter listings and schedules, date/time overrides, bookings, sitter ratings, business listings with image paths, and business reviews. Pet photos use an owner-only Supabase Storage bucket; business and service images use an authenticated-readable bucket with owner-only writes. Without those variables, the local frontend remains available.
-- In backend mode, sitter and business discovery read listings from authenticated accounts; in local mode they show profiles created on this installation. Sitter setup requires a custom or weekly schedule with real time ranges before its listing becomes active. Owners can send requests to other sitter accounts, and sitters can respond in their inbox. Booking lists check for changes every 30 seconds while active and on foreground return; manual refresh remains available. Shared calendars include accepted-booking occupancy.
+- Petsy opens to a visitor catalog at `/`. Visitors can browse published sitter and business listings and read their profiles without an account. `/about` holds the informational landing page. Authentication is requested when a visitor starts a sitter booking or business inquiry, not when they enter the catalog. Preserve the selected listing through sign-in, owner setup, and the requested form.
+- Pet owner, pet sitter, and pet business workspaces share one authenticated account. A new account can choose where to begin; a customer can later start a provider workspace from Home or Settings through a confirmation that opens the existing profile form. Completed workspaces reopen with saved profiles. `RoleGate.tsx` and the API enforce the active workspace; switching keeps the same identity and other workspace data.
+- All three `EXPO_PUBLIC_` variables are required. Supabase Auth identifies the account; Express/PostgreSQL persists its account type, owner/pet text and private photo paths, sitter listings and schedules, date/time overrides, bookings, sitter ratings, business listings with image paths, and business reviews. Pet photos use an owner-only Supabase Storage bucket; business and service images use an authenticated-readable bucket with owner-only writes. A missing configuration is an error, not a local account.
+- Sitter and business discovery read published listings across accounts. Sitter setup requires a custom or weekly schedule with real time ranges before its listing becomes active. Owners can send requests to other sitter accounts, and sitters can respond in their inbox. Business contact is a private inquiry about a listed service: the owner sends a message, the business sees it and the sender's profile email, and replies outside the app. It is not a business booking or checkout. Booking lists check for changes every 30 seconds while active and on foreground return; manual refresh remains available. Shared calendars include accepted-booking occupancy.
 - The code is the source of truth for implemented behavior. [Frontend direction](docs/mvp-direction.md) summarizes the three current role flows.
 
 ## Find the relevant guidance
@@ -24,7 +25,14 @@ This is the repository entry point for agents. The discoverable Claude skill is 
 | Integration state and remaining priorities | [Roadmap](.claude/skills/building-petsy-mobile/references/roadmap.md) |
 | Backend setup, API, migration | [Backend README](backend/README.md) |
 
-Keep product language accurate: backend mode syncs owner/pet profiles and private owner-only pet photos, sitter profiles and schedules including date/time overrides, booking requests/statuses/ratings, business details and images, and business reviews. Accepted and completed booking occupancy is shared; request changes appear after an active-app poll, foreground check, or manual refresh. There is no push notification or background delivery. Sitters do not receive pet photos. Business images appear to authenticated accounts after the owner explicitly saves them. Ratings follow owner-confirmed completion without independent proof of care. Do not present chat, payment, identity checks, certification, or notifications as available.
+## Default customer journey
+
+1. Open the app into the visitor catalog. Browsing lists and reading sitter or business profiles remain public, including after a user signs out. A visitor can open the optional `/about` page or sign in deliberately.
+2. When a visitor selects **Request care** on a sitter profile or **Ask about a service** on a business profile, show the existing sign-in/create-account form. Keep that sitter or business ID through authentication and owner profile setup, then continue to the relevant request form. Existing signed-in owners continue directly. Provider accounts can open their owner workspace to continue.
+3. A sitter request uses the saved owner and pet profile, availability checks, and the booking API. A business inquiry selects one listed service, saves a private message through the API, appears in the customer's sent list and business inbox, and exposes the customer's profile email only to that business. Never label an inquiry as a confirmed booking.
+4. Provider enrollment is a separate intentional action. Keep public discovery and customer actions reachable without forcing role selection on app launch.
+
+Treat Petsy as a real service marketplace: browsing, account creation, provider publishing, requests, inquiries, responses, and reviews must use persisted account data. New provider entry must explain the setup step; existing provider workspaces must use their saved profiles. Do not ship fabricated testimonials, fixture listings, unexplained role toggles, or claims about transactions the app cannot complete. Accepted and completed sitter booking occupancy is shared; booking changes appear after an active-app poll, foreground check, or manual refresh. Business inquiries are stored but do not provide in-app chat or guaranteed replies. There is no push notification or background delivery. Sitters do not receive pet photos. Business images appear to authenticated accounts after the owner explicitly saves them. Ratings follow owner-confirmed completion without independent proof of care. Chat, checkout, payment, order fulfillment, identity checks, certification, notifications, production deployment, and live multi-account verification are still separate work; do not describe them as available.
 
 ## Maintaining project skills
 

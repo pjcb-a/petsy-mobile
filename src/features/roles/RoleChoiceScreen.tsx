@@ -20,14 +20,18 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
-import { useAuth } from "@/features/auth/AuthStore";
-import { isBackendRequested } from "@/lib/backendConfig";
 
+import { hasMarketplaceIntent, marketplaceDestination, validMarketplaceIntent } from "./marketplaceIntent";
 import { useRole, type AppRole } from "./RoleStore";
 
 export function RoleChoiceScreen() {
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
-  const { user, isReady: authReady } = useAuth();
+  const { returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
+    returnTo?: string;
+    bookingSitterId?: string;
+    inquiryBusinessId?: string;
+  }>();
+  const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
+  const continuingAction = hasMarketplaceIntent(intent);
   const { role, accountId, isReady, error, chooseRole, retryLoad } = useRole();
   const {
     owner,
@@ -40,10 +44,16 @@ export function RoleChoiceScreen() {
   const [choosing, setChoosing] = useState<AppRole | null>(null);
 
   async function handleChoose(nextRole: AppRole) {
-    if (choosing || !accountId) return;
+    if (choosing || !accountId || role) return;
     setChoosing(nextRole);
     try {
       await chooseRole(nextRole);
+      if (nextRole === "owner" && continuingAction) {
+        router.replace(hasCompleteOwnerProfile(owner)
+          ? marketplaceDestination(intent)
+          : { pathname: "/setup-profile", params: intent });
+        return;
+      }
       if (nextRole === "owner" && returnTo === "/sitters") {
         if (hasCompleteOwnerProfile(owner)) router.replace("/sitters");
         else router.replace({ pathname: "/setup-profile", params: { returnTo: "/sitters" } });
@@ -70,17 +80,29 @@ export function RoleChoiceScreen() {
     }
   }
 
-  if (isBackendRequested && authReady && !user) return <Redirect href="/sign-in" />;
+  if (role && profilesReady) {
+    if (continuingAction) {
+      if (role !== "owner") return <Redirect href={{ pathname: "/settings", params: intent }} />;
+      return <Redirect href={hasCompleteOwnerProfile(owner)
+        ? marketplaceDestination(intent)
+        : { pathname: "/setup-profile", params: intent }} />;
+    }
+    if (role === "owner") return <Redirect href={hasCompleteOwnerProfile(owner)
+      ? (returnTo === "/sitters" ? "/sitters" : "/home")
+      : returnTo === "/sitters" ? { pathname: "/setup-profile", params: { returnTo: "/sitters" } } : "/setup-profile"} />;
+    if (role === "sitter") return <Redirect href={hasCompleteSitterProfile(sitter) ? "/sitters/home" : "/setup-profile"} />;
+    return <Redirect href={hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId ? "/business/home" : "/setup-profile"} />;
+  }
 
   return (
     <Screen>
       <BrandMark />
       <Text style={styles.eyebrow}>WELCOME TO PETSY</Text>
-      <Text style={styles.title}>How will you use Petsy today?</Text>
+      <Text style={styles.title}>{continuingAction ? "Continue as a pet owner" : "How will you use Petsy?"}</Text>
       <Text style={styles.subtitle}>
-        You can switch between these spaces in Settings.
+        {continuingAction ? "Set up your pet owner workspace to finish this request. You can explore other workspaces later." : "Choose where to begin. You can add other workspaces to this account later."}
       </Text>
-      {!isReady && <LoadingState label="Loading your spaces…" compact />}
+      {!isReady && <LoadingState label="Loading your account…" compact />}
       {error && (
         <View style={styles.errorBox}>
           <Text accessibilityRole="alert" style={styles.errorText}>
@@ -125,7 +147,7 @@ export function RoleChoiceScreen() {
             void handleChoose("owner");
           }}
         />
-        <RoleCard
+        {!continuingAction ? <RoleCard
           icon="paw-outline"
           title="I'm a pet sitter"
           detail="See booking requests and manage your calendar."
@@ -137,8 +159,8 @@ export function RoleChoiceScreen() {
           onPress={() => {
             void handleChoose("sitter");
           }}
-        />
-        <RoleCard
+        /> : null}
+        {!continuingAction ? <RoleCard
           icon="storefront-outline"
           title="I'm a pet-business owner"
           detail="Showcase your business, services, and pictures."
@@ -150,7 +172,7 @@ export function RoleChoiceScreen() {
           onPress={() => {
             void handleChoose("pet-business");
           }}
-        />
+        /> : null}
       </View>
     </Screen>
   );

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,13 +9,10 @@ import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
-import {
-  hasCompleteSitterProfile,
-  useProfiles,
-} from "@/features/profiles/ProfileStore";
-import { useRole, type AppRole } from "@/features/roles/RoleStore";
+import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
+import { WorkspaceOptions } from "@/features/roles/WorkspaceOptions";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -77,41 +74,13 @@ function CareOption({
 
 export function HomeScreen() {
   const { bookings, isReady, error: bookingsError } = useBookings();
-  const { owner, sitter, business } = useProfiles();
-  const { accountId, chooseRole } = useRole();
-  const [switchingTo, setSwitchingTo] = useState<AppRole | null>(null);
-  const [roleError, setRoleError] = useState<string | null>(null);
+  const { owner } = useProfiles();
+  const { accountId } = useRole();
   const sitters = useSitters();
   const businesses = useBusinesses();
   const ownerBookingCount = bookings.filter((booking) =>
     isBookingOwner(booking, owner?.email, accountId),
   ).length;
-
-  async function joinAs(nextRole: "sitter" | "pet-business") {
-    if (switchingTo) return;
-    if (!accountId) {
-      setRoleError("Your profile is still loading. Please try again.");
-      return;
-    }
-    setSwitchingTo(nextRole);
-    setRoleError(null);
-    try {
-      await chooseRole(nextRole);
-      router.replace(
-        nextRole === "sitter"
-          ? hasCompleteSitterProfile(sitter)
-            ? "/sitters/home"
-            : "/setup-profile"
-          : hasCompleteBusinessProfile(business) &&
-              business?.ownerAccountId === accountId
-            ? "/business/home"
-            : "/setup-profile",
-      );
-    } catch {
-      setRoleError("Could not switch roles. Please try again.");
-      setSwitchingTo(null);
-    }
-  }
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
@@ -177,6 +146,19 @@ export function HomeScreen() {
           </View>
         </Pressable>
 
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate("/inquiries")}
+          style={({ pressed }) => [styles.inquiryCard, pressed && styles.pressed]}
+        >
+          <Ionicons color={colors.primary} name="chatbubbles-outline" size={24} />
+          <View style={styles.plansText}>
+            <Text style={styles.plansTitle}>Business inquiries</Text>
+            <Text style={styles.inquiryDetail}>See messages you sent to pet businesses</Text>
+          </View>
+          <Ionicons color={colors.primary} name="chevron-forward" size={20} />
+        </Pressable>
+
         {sitters.length > 0 ? (
           <>
             <View style={styles.sectionHeader}>
@@ -213,69 +195,6 @@ export function HomeScreen() {
           <Ionicons color={colors.text} name="chevron-forward" size={20} />
         </Pressable>
 
-        <View style={styles.opportunityCard}>
-          <View style={styles.opportunityIcon}>
-            <Ionicons
-              color={colors.primary}
-              name="storefront-outline"
-              size={26}
-            />
-          </View>
-          <Text style={styles.opportunityTitle}>
-            Interested in pet sitting or own a pet business?
-          </Text>
-
-          {roleError ? (
-            <Text accessibilityRole="alert" style={styles.opportunityError}>
-              {roleError}
-            </Text>
-          ) : null}
-          <View style={styles.opportunityActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: switchingTo !== null }}
-              disabled={switchingTo !== null}
-              onPress={() => {
-                void joinAs("sitter");
-              }}
-              style={({ pressed }) => [
-                styles.opportunityPrimary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.opportunityPrimaryText}>
-                {switchingTo === "sitter"
-                  ? "Opening sitter setup…"
-                  : "Create sitter profile"}
-              </Text>
-              <Ionicons
-                color={colors.textOnPrimary}
-                name="arrow-forward"
-                size={18}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: switchingTo !== null }}
-              disabled={switchingTo !== null}
-              onPress={() => {
-                void joinAs("pet-business");
-              }}
-              style={({ pressed }) => [
-                styles.opportunitySecondary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.opportunitySecondaryText}>
-                {switchingTo === "pet-business"
-                  ? "Opening business setup…"
-                  : "Create business profile"}
-              </Text>
-              <Ionicons color={colors.primary} name="arrow-forward" size={18} />
-            </Pressable>
-          </View>
-        </View>
-
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Pet sitters</Text>
           <Pressable
@@ -309,6 +228,7 @@ export function HomeScreen() {
         ) : (
           <EmptyState compact icon="storefront-outline" title="No businesses available yet" description={isBackendConfigured ? "Published business profiles will appear here." : "Business profiles created on this device will appear here."} />
         )}
+        <WorkspaceOptions providersOnly />
       </ScrollView>
       <AppTabBar active="home" mode="owner" />
     </SafeAreaView>
@@ -485,6 +405,8 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     backgroundColor: colors.secondary,
   },
+  inquiryCard: { marginTop: spacing.md, minHeight: 76, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  inquiryDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   plansIcon: {
     width: 42,
     height: 42,
@@ -514,69 +436,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fontFamily.extrabold,
     fontSize: 13,
-  },
-  opportunityCard: {
-    marginTop: spacing.xxxl,
-    padding: spacing.xl,
-    gap: spacing.md,
-    borderRadius: radius.modal,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  opportunityIcon: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-  },
-  opportunityTitle: {
-    color: colors.text,
-    fontFamily: fontFamily.extrabold,
-    fontSize: 20,
-    lineHeight: 26,
-  },
-  opportunityError: {
-    color: colors.error,
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-  },
-  opportunityActions: { gap: spacing.sm, marginTop: spacing.xs },
-  opportunityPrimary: {
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  opportunityPrimaryText: {
-    flex: 1,
-    color: colors.textOnPrimary,
-    fontFamily: fontFamily.bold,
-    fontSize: 14,
-  },
-  opportunitySecondary: {
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  opportunitySecondaryText: {
-    flex: 1,
-    color: colors.primary,
-    fontFamily: fontFamily.bold,
-    fontSize: 14,
   },
   pressed: { opacity: 0.78 },
 });

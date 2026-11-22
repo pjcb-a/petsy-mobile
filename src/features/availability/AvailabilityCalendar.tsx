@@ -261,7 +261,7 @@ export function AvailabilityCalendar({
           <Text style={styles.note}>
             {editable
               ? "Tap dates to edit, or select a week or month. Booked dates cannot be changed."
-              : "This calendar is a preview. Use the request button below to choose care dates."}
+              : "View open dates here, then use the request button to choose care dates."}
           </Text>
           {isBackendConfigured ? <Pressable
             accessibilityRole="button"

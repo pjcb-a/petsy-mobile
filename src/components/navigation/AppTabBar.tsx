@@ -4,6 +4,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MotionPressable } from "@/components/ui/MotionPressable";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -64,6 +65,13 @@ const sitterTabs = [
     activeIcon: "grid",
   },
   {
+    name: "home",
+    label: "Explore",
+    href: "/",
+    icon: "compass-outline",
+    activeIcon: "compass",
+  },
+  {
     name: "inbox",
     label: "Requests",
     href: "/sitters/inbox",
@@ -95,6 +103,13 @@ const businessTabs = [
     activeIcon: "storefront",
   },
   {
+    name: "home",
+    label: "Explore",
+    href: "/",
+    icon: "compass-outline",
+    activeIcon: "compass",
+  },
+  {
     name: "settings",
     label: "Settings",
     href: "/settings",
@@ -104,7 +119,7 @@ const businessTabs = [
 ] as const;
 
 const visitorTabs = [
-  { name: "home", label: "Explore", href: "/browse", icon: "compass-outline", activeIcon: "compass" },
+  { name: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass" },
   { name: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search" },
   { name: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront" },
   { name: "settings", label: "Join", href: "/sign-in", icon: "person-outline", activeIcon: "person" },
@@ -118,11 +133,14 @@ export function AppTabBar({
   mode: AppRole | "visitor";
 }) {
   const { role } = useRole();
+  const { user } = useAuth();
   const [hovered, setHovered] = useState<TabName | null>(null);
   const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home";
   const discoveryTabs = role
     ? [...visitorTabs.slice(0, 3), { name: "settings", label: "My space", href: workspaceRoute, icon: "grid-outline", activeIcon: "grid" } as const]
-    : visitorTabs;
+    : user
+      ? [...visitorTabs.slice(0, 3), { name: "settings", label: "Setup", href: "/choose-role", icon: "person-outline", activeIcon: "person" } as const]
+      : visitorTabs;
   const tabs =
     mode === "visitor"
       ? discoveryTabs

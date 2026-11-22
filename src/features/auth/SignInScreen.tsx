@@ -6,23 +6,31 @@ import { BrandMark } from "@/components/branding/BrandMark";
 import { Screen } from "@/components/ui/Screen";
 import { backendConfigurationError, isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { hasMarketplaceIntent, validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 
 import { AuthForm } from "./AuthForm";
 import { useAuth } from "./AuthStore";
+import { safeAuthReturnTo } from "./authDestination";
 
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
-  const { user } = useAuth();
-  const next = returnTo === "/sitters" ? returnTo : undefined;
-  const roleRoute = { pathname: "/choose-role" as const, params: next ? { returnTo: next } : {} };
+  const { returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
+    returnTo?: string;
+    bookingSitterId?: string;
+    inquiryBusinessId?: string;
+  }>();
+  const { user, isReady } = useAuth();
+  const next = safeAuthReturnTo(returnTo);
+  const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
+  const roleRoute = { pathname: "/choose-role" as const, params: intent };
+  const destination = hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
 
   if (!isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
-  if (user) return <Redirect href={roleRoute} />;
+  if (isReady && user) return <Redirect href={destination} />;
 
   return <Screen>
     <View style={styles.shell}>
       <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.backText}>Back to Petsy</Text></Pressable>
-      <View style={styles.card}><BrandMark /><AuthForm initialMode={initialMode} onAuthenticated={() => router.replace(roleRoute)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text><Pressable accessibilityRole="button" onPress={() => router.replace("/browse")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
+      <View style={styles.card}><BrandMark /><AuthForm initialMode={initialMode} intent={intent} onAuthenticated={() => router.replace(destination)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text><Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
     </View>
   </Screen>;
 }

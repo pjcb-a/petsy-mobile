@@ -20,8 +20,12 @@ export async function publicApiRequest<T>(path: string): Promise<T> {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data, error } = await getSupabase().auth.getSession();
-  if (error || !data.session) throw new Error("Sign in to continue.");
+  const supabase = getSupabase();
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) {
+    if (!data.session) void supabase.auth.signOut({ scope: "local" });
+    throw new Error("Sign in to continue.");
+  }
   let response: Response;
   try {
     response = await fetch(`${backendConfig.apiUrl}${path}`, {
@@ -38,6 +42,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 401) void supabase.auth.signOut({ scope: "local" });
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error

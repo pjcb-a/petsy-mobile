@@ -7,12 +7,15 @@ import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import type { MarketplaceIntent } from "@/features/roles/marketplaceIntent";
 
 import { useAuth } from "./AuthStore";
+import { clearAuthIntent, rememberAuthIntent } from "./authRedirect";
 
-export function AuthForm({ initialMode = "signin", onAuthenticated }: {
+export function AuthForm({ initialMode = "signin", onAuthenticated, intent }: {
   initialMode?: "signin" | "signup";
   onAuthenticated: () => void;
+  intent?: MarketplaceIntent;
 }) {
   const { isReady, error: sessionError, signIn, signUp } = useAuth();
   const [creating, setCreating] = useState(initialMode === "signup");
@@ -27,14 +30,18 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
     setFeedback(null);
     try {
       if (creating) {
+        await clearAuthIntent().catch(() => undefined);
+        if (intent) await rememberAuthIntent(intent).catch(() => undefined);
         const signedIn = await signUp(email.trim(), password);
-        if (signedIn) onAuthenticated();
+        if (signedIn) { await clearAuthIntent().catch(() => undefined); onAuthenticated(); }
         else setFeedback({ text: "Check your email to confirm your account, then return to Petsy and sign in.", kind: "success" });
       } else {
         await signIn(email.trim(), password);
+        await clearAuthIntent().catch(() => undefined);
         onAuthenticated();
       }
     } catch (cause) {
+      if (creating) await clearAuthIntent().catch(() => undefined);
       setFeedback({ text: cause instanceof Error ? cause.message : "Could not continue. Try again.", kind: "error" });
     } finally {
       setBusy(false);
@@ -47,7 +54,7 @@ export function AuthForm({ initialMode = "signin", onAuthenticated }: {
       <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
     </View>
     <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
-    <Text style={styles.help}>{creating ? "Join Petsy, then choose how you’ll use the app." : "Sign in to continue to your Petsy role."}</Text>
+    <Text style={styles.help}>{creating ? "Join Petsy, then set up your pet owner or provider workspace." : "Sign in to continue your request or open your workspace."}</Text>
     {!isReady ? <LoadingState label="Checking your session…" compact /> : null}
     {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
     <View style={styles.fields}>

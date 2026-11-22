@@ -15,6 +15,7 @@ import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { Screen } from "@/components/ui/Screen";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { hasMarketplaceIntent, marketplaceDestination, type MarketplaceIntent } from "@/features/roles/marketplaceIntent";
 
 import { isValidEmail } from "./email";
 import { isPetAgeRange, PET_AGE_RANGES, petAgeRange } from "./petAge";
@@ -134,12 +135,14 @@ export function OwnerProfileForm({
   mode = "setup",
   selectedPetIndex = 0,
   returnTo,
+  intent,
 }: {
   initial: OwnerProfile | null;
   save: (value: OwnerProfile) => Promise<void>;
   mode?: "setup" | "owner" | "pet" | "add-pet";
   selectedPetIndex?: number;
   returnTo?: "/sitters";
+  intent?: MarketplaceIntent;
 }) {
   const { showFeedback } = useFeedback();
   const [name, setName] = useState(initial?.name ?? "");
@@ -299,7 +302,9 @@ export function OwnerProfileForm({
         })),
       });
       showFeedback(mode === "add-pet" ? "Pet added to your profile." : mode === "pet" ? "Pet details saved." : "Profile saved.");
-      router.replace(mode === "setup" ? returnTo ?? "/home" : mode === "owner" ? "/settings" : "/pets");
+      router.replace((mode === "setup" || mode === "add-pet") && intent && hasMarketplaceIntent(intent)
+        ? marketplaceDestination(intent)
+        : mode === "setup" ? returnTo ?? "/home" : mode === "owner" ? "/settings" : "/pets");
     } catch {
       setSaveError("Your profile could not be saved. Please try again.");
     } finally {
@@ -342,9 +347,10 @@ export function OwnerProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() => {
-          if (mode === "pet" || mode === "add-pet") router.replace("/pets");
+          if (mode === "add-pet" && intent && hasMarketplaceIntent(intent)) router.replace(marketplaceDestination(intent));
+          else if (mode === "pet" || mode === "add-pet") router.replace("/pets");
           else if (step === 0)
-            router.replace(mode === "owner" ? "/settings" : "/choose-role");
+            router.replace("/settings");
           else {
             setStep(step - 1);
             setErrors({});
@@ -360,7 +366,7 @@ export function OwnerProfileForm({
             : mode === "owner" && step === 0
               ? "Settings"
               : step === 0
-                ? "Choose role"
+                ? "Settings"
                 : "Back"}
         </Text>
       </Pressable>

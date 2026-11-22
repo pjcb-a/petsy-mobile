@@ -100,6 +100,8 @@ test("business API derives ownership and review identity from the verified sessi
     const firstReview = (await feed.json() as { reviews: { reviewerAccountId: string; reviewerEmail?: string }[] }).reviews[0];
     assert.equal(firstReview.reviewerAccountId, "");
     assert.equal(firstReview.reviewerEmail, undefined);
+    const ownFeed = await fetch(`${base}/v1/business-reviews`, { headers: { Authorization: "Bearer owner" } });
+    assert.equal((await ownFeed.json() as { reviews: { reviewerAccountId: string }[] }).reviews[0].reviewerAccountId, ownerId);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

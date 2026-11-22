@@ -30,15 +30,19 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
     }
     const accountId = response.locals.userId as string;
     const owner = parsed.data;
+    const account = await pool.query<{ active_role: string | null }>(
+      "select active_role from public.petsy_accounts where id = $1",
+      [accountId],
+    );
+    if (account.rows[0]?.active_role !== "owner") {
+      response.status(403).json({ error: "Only pet owner accounts can save pet profiles." });
+      return;
+    }
     if (owner.pets.some((pet) => pet.photoPath && !pet.photoPath.startsWith(`${accountId}/`))) {
       response.status(422).json({ error: "A pet photo must belong to your account." });
       return;
     }
     await inTransaction(pool, async (client) => {
-      await client.query(
-        "insert into public.petsy_accounts (id) values ($1) on conflict (id) do nothing",
-        [accountId],
-      );
       await client.query(
         `insert into public.petsy_owner_profiles (account_id, name, email, address)
          values ($1, $2, $3, $4)

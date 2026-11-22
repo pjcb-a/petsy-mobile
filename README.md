@@ -1,6 +1,6 @@
 # Petsy
 
-Petsy is an Expo Router mobile app for pet owners, pet sitters, and pet businesses. Supabase Auth, Supabase Storage, and the Express/PostgreSQL API sync role choice, owner/pet profiles, private owner-only pet photos, sitter listings and schedules, bookings and sitter ratings, business listings with images, and business reviews across accounts. Owners can send requests to another sitter account; the app checks for booking changes every 30 seconds while active and when it returns to the foreground. Manual refresh remains available. Visitors can browse live sitter and business listings without signing in.
+Petsy is an Expo Router mobile app for pet owners, pet sitters, and pet businesses. It opens to a public catalog where visitors can browse published listings and profiles. Sitter requests and business inquiries prompt sign-in at the action and continue with the selected listing afterward. One account can start provider workspaces and return to its saved owner, sitter, or business profile. Supabase Auth, Supabase Storage, and the Express/PostgreSQL API sync the active workspace, owner/pet profiles, private owner-only pet photos, sitter listings and schedules, bookings and sitter ratings, business listings with images, private business inquiries, and business reviews across accounts. Owners can send requests to another sitter account or ask a business about a service; the business inquiry is not a confirmed booking. The app checks for sitter booking changes every 30 seconds while active and when it returns to the foreground. Manual refresh remains available.
 
 ## Supabase configuration
 
@@ -21,7 +21,7 @@ For email confirmation, configure Supabase Auth to use your custom SMTP provider
 
 The app passes the callback URL to Supabase during sign-up. Use normal email/password sign-up rather than the Admin Invite User action.
 
-Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply all eight SQL migrations in `backend/migrations/` before running the API. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
+Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply all nine SQL migrations in `backend/migrations/` before running the API. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
 
 ## Run the app
 
@@ -30,7 +30,7 @@ npm ci
 npm start
 ```
 
-The start script uses port **8082**. Follow the [API setup](backend/README.md), then copy the root [`.env.example`](.env.example) to `.env.local` and supply your values. The app requires all three `EXPO_PUBLIC_` variables; missing values produce a connection error instead of a local demo account.
+The start script uses port **8082**. Follow the [API setup](backend/README.md), then copy the root [`.env.example`](.env.example) to `.env.local` and supply your values. The app requires all three `EXPO_PUBLIC_` variables; missing values produce a configuration error.
 
 ## Check changes
 

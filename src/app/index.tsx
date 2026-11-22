@@ -1,5 +1,5 @@
-import { WelcomeScreen } from "@/features/welcome/WelcomeScreen";
+import { VisitorHomeScreen } from "@/features/welcome/VisitorHomeScreen";
 
 export default function Index() {
-  return <WelcomeScreen />;
+  return <VisitorHomeScreen />;
 }

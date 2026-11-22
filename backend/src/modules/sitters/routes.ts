@@ -13,7 +13,13 @@ type AvailabilityRow = {
   range: { start: string; end: string; overnight: boolean } | null;
 };
 const sitterId = (accountId: string) => `sitter-${accountId}`;
-const toSitter = (row: SitterRow) => ({ id: sitterId(row.account_id), profile: row.profile });
+const toSitter = (row: SitterRow) => ({
+  id: sitterId(row.account_id),
+  profile: {
+    ...row.profile,
+    address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
+  },
+});
 const bookingRelevant = (profile: SitterInput) => JSON.stringify({
   schedule: profile.schedule,
   services: profile.listing.services,

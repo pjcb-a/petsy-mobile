@@ -10,6 +10,7 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
              from unnest(array[
                'public.petsy_accounts', 'public.petsy_owner_profiles', 'public.petsy_pets',
                'public.petsy_businesses', 'public.petsy_business_reviews',
+               'public.petsy_business_inquiries',
                'public.petsy_sitter_profiles', 'public.petsy_sitter_availability',
                'public.petsy_bookings', 'public.petsy_booking_occupancy',
                'public.petsy_booking_revision_seq'

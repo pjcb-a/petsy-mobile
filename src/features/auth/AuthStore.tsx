@@ -20,6 +20,25 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+class InvalidSessionError extends Error {}
+
+async function getVerifiedSession(): Promise<Session | null> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) return null;
+  const { data: identity, error: identityError } = await supabase.auth.getUser(data.session.access_token);
+  if (identityError) throw identityError;
+  if (!identity.user || identity.user.id !== data.session.user.id) throw new InvalidSessionError();
+  return { ...data.session, user: identity.user };
+}
+
+function isRejectedSession(cause: unknown): boolean {
+  if (cause instanceof InvalidSessionError) return true;
+  if (!cause || typeof cause !== "object" || !("status" in cause)) return false;
+  return [400, 401, 403].includes(Number(cause.status));
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(!isBackendConfigured);
@@ -29,24 +48,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!isBackendConfigured) return;
     let active = true;
     const supabase = getSupabase();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (active) setSession(next);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (active && event !== "INITIAL_SESSION") setSession(next);
     });
     const appState = Platform.OS === "web" ? null : AppState.addEventListener("change", (state) => {
       if (state === "active") supabase.auth.startAutoRefresh();
       else supabase.auth.stopAutoRefresh();
     });
-    void supabase.auth.getSession().then(
-      ({ data, error: loadError }) => {
+    void getVerifiedSession().then(
+      (verified) => {
         if (!active) return;
-        if (loadError) setError("Your session could not be loaded. Please try signing in.");
-        setSession(data.session);
+        setSession(verified);
         setIsReady(true);
       },
-      () => {
+      (cause) => {
         if (!active) return;
-        setError("Your session could not be loaded. Please try signing in.");
+        setSession(null);
+        const rejected = isRejectedSession(cause);
+        setError(rejected
+          ? "Your session expired. Please sign in again."
+          : "Your session could not be verified. Check your connection and try again.");
         setIsReady(true);
+        if (rejected) void supabase.auth.signOut({ scope: "local" });
       },
     );
     return () => {
@@ -92,8 +115,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } else {
       throw new Error("The confirmation link is incomplete or expired.");
     }
-    const { data } = await getSupabase().auth.getSession();
-    setSession(data.session);
+    const verified = await getVerifiedSession();
+    if (!verified) throw new Error("The confirmation link did not create a session.");
+    setSession(verified);
     setError(null);
   }, []);
 

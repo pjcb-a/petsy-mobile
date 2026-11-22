@@ -43,3 +43,29 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Project-specific app guidance
 
 Read [SKILLS.md](SKILLS.md) and the relevant references in `.claude/skills/building-petsy-mobile/` when changing product flows, persistence, or architecture. They describe the current three-role app and distinguish implemented local behavior from the roadmap.
+
+## Token efficiency
+
+- Inspect only files relevant to the current task; prefer targeted symbol searches over reading entire directories.
+- Do not repeatedly read unchanged files. Keep responses concise and avoid printing complete source files.
+
+## Code editing
+
+- Prefer surgical patches and the smallest correct change over complete file replacements.
+- Preserve unrelated code and existing functionality. Avoid unnecessary refactoring, formatting, or dependency installation.
+- Never overwrite uncommitted user changes.
+
+## Development workflow
+
+- Inspect before editing, define the task scope, and implement only the requested changes.
+- Run focused validation and review Git diffs for accidental modifications.
+
+## Git safety
+
+- Check Git status before changing files and never discard existing work.
+- Investigate large diffs caused by line-ending conversions or formatting.
+- Do not commit, reset, clean, or force-push unless explicitly requested.
+
+## Response format
+
+Report only: files changed, changes implemented, validation results, and remaining issues.

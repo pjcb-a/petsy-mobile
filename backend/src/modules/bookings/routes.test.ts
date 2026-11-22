@@ -70,6 +70,11 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: (values[1] as string[]).filter((day) => occupancy.has(day) && occupancy.get(day) !== values[2]).map((day) => ({ date: day })) };
     if (sql.includes("from public.petsy_booking_occupancy") && sql.includes("order by"))
       return { rows: [...occupancy].map(([day]) => ({ sitter_id: sitterId, date: day })) };
+    if (sql.includes("select id from public.petsy_bookings"))
+      return { rows: bookings.filter((row) => row.owner_id === values[0] && row.sitter_id === values[1] &&
+        ["pending", "accepted"].includes(row.status) && row.details.serviceName === values[2] &&
+        row.details.timePreference === values[3] && JSON.stringify(row.details.dates) === values[4] &&
+        JSON.stringify(row.details.selectedPetIndices ?? []) === values[5]).map((row) => ({ id: row.id })) };
     if (sql.includes("insert into public.petsy_bookings")) {
       const row: Row = {
         id: randomUUID(), owner_id: values[0] as string, sitter_id: values[1] as string,
@@ -158,6 +163,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     });
     assert.equal(first.status, 201);
     const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number; pets: { name: string; imageUri?: string; photoPath?: string }[] } }).booking;
+    assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [1] })).status, 409);
+    assert.equal(bookings.length, 1);
     assert.equal(firstBooking.ownerName, "Nina Owner");
     assert.equal(firstBooking.ownerContact, `${owner1}@example.com`);
     assert.equal(firstBooking.petCount, 1);
@@ -179,6 +186,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual({ revision: sitterListBody.revision, count: sitterListBody.count }, { revision: "3", count: 2 });
     assert.deepEqual(await (await call("/v1/bookings/revision", "sitter")).json(), { revision: "3", count: 2 });
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner1", "PUT", { status: "accepted" })).status, 403);
+    assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner2", "PUT", { status: "cancelled" })).status, 403);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: "3", count: 1 });
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner2")).json(), { revision: "2", count: 1 });

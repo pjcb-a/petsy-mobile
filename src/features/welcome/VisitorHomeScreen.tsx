@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { useBusinessDirectory } from "@/features/businesses/BusinessDirectoryStore";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
@@ -18,23 +19,22 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 export function VisitorHomeScreen() {
-  const { role, isReady } = useRole();
+  const { user } = useAuth();
+  const { role } = useRole();
   const sitters = useSitters();
   const businesses = useBusinesses();
   const { isReady: sittersReady, error: sittersError, retryLoad: retrySitters } = useSitterDirectory();
   const { isReady: businessesReady, error: businessesError, retryLoad: retryBusinesses } = useBusinessDirectory();
   const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : "/choose-role";
-  if (!isReady) return <View style={styles.loading}><LoadingState label="Loading your workspace…" /></View>;
-
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push(role ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : "Sign in"}</Text></Pressable></View>
-      <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your role workspace is one tap away." : "Browse pet sitters and businesses. Create an account when you’re ready to request care."}</Text><Pressable accessibilityRole="button" onPress={() => router.push(role ? "/sitters" : "/sign-up")} style={styles.heroAction}><Text style={styles.heroActionText}>{role ? "Find pet sitters" : "Create an account"}</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
+      <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push(role || user ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text></Pressable></View>
+      <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your workspace is one tap away." : user ? "Browse local care, then finish setting up your account when you are ready." : "Browse pet sitters and businesses freely. Sign in when you want to request care or ask about a service."}</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.heroAction}><Text style={styles.heroActionText}>Explore sitters</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet sitters</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {!sittersReady ? <LoadingState compact label="Loading sitters…" /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <EmptyState compact icon="paw-outline" title="No sitters yet" description={isBackendConfigured ? "Sitter profiles will appear here when members publish them." : "Sitter profiles saved on this device will appear here."} />}
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet businesses</Text><Pressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {!businessesReady ? <LoadingState compact label="Loading businesses…" /> : businessesError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{businessesError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryBusinesses(); }}><Text style={styles.seeAllText}>Retry businesses</Text></Pressable></View> : businesses[0] ? <BusinessCard business={businesses[0]} /> : <EmptyState compact icon="storefront-outline" title="No businesses yet" description={isBackendConfigured ? "Business profiles will appear here when members publish them." : "Business profiles saved on this device will appear here."} />}
-      <Pressable accessibilityRole="button" onPress={() => router.push("/")} style={styles.landingLink}><Ionicons name="arrow-back" size={16} color={colors.primary} /><Text style={styles.seeAllText}>About Petsy</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/about")} style={styles.landingLink}><Ionicons name="information-circle-outline" size={16} color={colors.primary} /><Text style={styles.seeAllText}>About Petsy</Text></Pressable>
     </ScrollView>
     <AppTabBar active="home" mode="visitor" />
   </SafeAreaView>;
@@ -42,7 +42,6 @@ export function VisitorHomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center", paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: layout.floatingNavClearance },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   signIn: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md },

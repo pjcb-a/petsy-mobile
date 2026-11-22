@@ -10,6 +10,7 @@ import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
+import { registerBusinessInquiryRoutes } from "./modules/businesses/inquiries.js";
 import { registerOwnerRoutes } from "./modules/owners/routes.js";
 import { registerSitterRoutes } from "./modules/sitters/routes.js";
 
@@ -35,14 +36,15 @@ export function createApp({ config, pool, auth }: Dependencies) {
 
   registerHealthRoute(app, pool);
   const authenticate = createAuthenticate(supabase);
-  const publicReads = new Set(["/sitters", "/sitter-ratings", "/businesses", "/business-reviews"]);
+  const publicReads = new Set(["/sitters", "/sitter-ratings", "/businesses", "/business-reviews", "/sitter-availability", "/sitter-occupancy"]);
   app.use("/v1", (request, response, next) => {
-    if (request.method === "GET" && publicReads.has(request.path)) return next();
+    if (request.method === "GET" && publicReads.has(request.path) && !request.header("authorization")) return next();
     authenticate(request, response, next);
   });
   registerAccountRoutes(app, pool);
   registerOwnerRoutes(app, pool);
   registerBusinessRoutes(app, pool);
+  registerBusinessInquiryRoutes(app, pool);
   registerSitterRoutes(app, pool);
   registerBookingRoutes(app, pool);
 

@@ -4,6 +4,7 @@ import { ActivityIndicator, Text } from "react-native";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useRole } from "@/features/roles/RoleStore";
+import { validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors } from "@/styles/global";
 
 import { BusinessProfileForm } from "@/features/businesses/BusinessProfileForm";
@@ -12,10 +13,12 @@ import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
 
 export function ProfileSetupScreen() {
-  const { section, pet: petParam, returnTo } = useLocalSearchParams<{
+  const { section, pet: petParam, returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
     section?: string;
     pet?: string;
     returnTo?: string;
+    bookingSitterId?: string;
+    inquiryBusinessId?: string;
   }>();
   const { role, accountId, isReady: roleReady } = useRole();
   const {
@@ -62,8 +65,8 @@ export function ProfileSetupScreen() {
           This business belongs to another account.
         </Text>
         <PrimaryButton
-          label="Choose role"
-          onPress={() => router.replace("/choose-role")}
+          label="Open Settings"
+          onPress={() => router.replace("/settings")}
         />
       </Screen>
     );
@@ -89,6 +92,7 @@ export function ProfileSetupScreen() {
       mode={mode}
       selectedPetIndex={petIndex}
       returnTo={returnTo === "/sitters" ? returnTo : undefined}
+      intent={validMarketplaceIntent({ bookingSitterId, inquiryBusinessId })}
     />
   ) : role === "sitter" ? (
     <SitterProfileForm

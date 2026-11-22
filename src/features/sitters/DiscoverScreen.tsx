@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -36,6 +37,7 @@ function ListSeparator() {
 }
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
+  const { user } = useAuth();
   const { role } = useRole();
   const visitor = role === null;
   const [query, setQuery] = useState("");
@@ -88,9 +90,9 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             description={allSitters.length === 0
               ? isBackendConfigured ? "No sitter has published a listing yet." : "Sitter profiles created on this device will appear here."
               : "Try another area, pet type, or care need."}
-            actionLabel={allSitters.length === 0 ? visitor ? "Join as a sitter" : "Set up sitter profile" : "Clear search and filters"}
+            actionLabel={allSitters.length === 0 ? visitor ? user ? "Finish account setup" : "Create an account" : undefined : "Clear search and filters"}
             onAction={allSitters.length === 0
-              ? () => router.push(visitor ? "/sign-up" : "/choose-role")
+              ? visitor ? () => router.push(user ? "/choose-role" : "/sign-up") : undefined
               : () => {
                 setQuery("");
                 setPetType(null);
@@ -106,7 +108,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
               {visitor
-                ? "Browse sitter profiles. Sign in to request care and see live availability."
+                ? user ? "Browse sitter profiles and shared schedules. Finish account setup when you want to request care." : "Browse sitter profiles and shared schedules. Sign in only when you want to request care."
                 : isBackendConfigured
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
                 : "Browse sitter profiles and their care services."}

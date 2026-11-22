@@ -61,7 +61,7 @@ test("sitter availability writes require sitter role and are readable across acc
     body: JSON.stringify(body),
   });
   try {
-    assert.equal((await fetch(`${base}/v1/sitter-availability`)).status, 401);
+    assert.equal((await fetch(`${base}/v1/sitter-availability`)).status, 200);
     assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: ["2026-02-30"], range })).status, 422);
     assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: [date], range: { ...range, overnight: false } })).status, 422);
     assert.equal((await put("/v1/me/sitter/availability", "owner", { dates: [date], range })).status, 403);

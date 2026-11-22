@@ -1,5 +1,6 @@
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { RoleChoiceScreen } from "@/features/roles/RoleChoiceScreen";
 
 export default function ChooseRoleRoute() {
-  return <RoleChoiceScreen />;
+  return <RequireAuth><RoleChoiceScreen /></RequireAuth>;
 }

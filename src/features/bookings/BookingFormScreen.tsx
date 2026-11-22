@@ -60,7 +60,7 @@ export function BookingFormScreen({
     <Text style={styles.title}>Add a pet to request care</Text>
     <Text style={styles.subtitle}>Your account is ready. Add a pet profile so {sitter.name} knows who needs care.</Text>
     <View style={styles.addPetAction}>
-      <PrimaryButton label="Add a pet" onPress={() => router.push({ pathname: "/setup-profile", params: { section: "add-pet" } })} />
+      <PrimaryButton label="Add a pet" onPress={() => router.push({ pathname: "/setup-profile", params: { section: "add-pet", bookingSitterId: sitter.id } })} />
     </View>
     <Link href={{ pathname: "/sitters/[id]", params: { id: sitter.id } }} style={styles.link}>Back to sitter profile</Link>
   </Screen>;

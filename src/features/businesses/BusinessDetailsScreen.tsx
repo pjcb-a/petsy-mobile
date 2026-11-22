@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -7,7 +8,9 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { Screen } from "@/components/ui/Screen";
 import { isValidEmail } from "@/features/profiles/email";
-import { useProfiles } from "@/features/profiles/ProfileStore";
+import { hasCompleteOwnerProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { useAuth } from "@/features/auth/AuthStore";
+import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -20,11 +23,14 @@ import { categoryLabel, serviceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 
 export function BusinessDetailsScreen({ businessId }: { businessId: string | undefined }) {
+  const { user } = useAuth();
+  const [authOpen, setAuthOpen] = useState(false);
   const business = useBusinesses().find((item) => item.id === businessId);
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
   const { role, accountId } = useRole();
   const { owner } = useProfiles();
+  const returnToResults = () => router.canGoBack() ? router.back() : router.replace("/stores");
   if (!business && !directoryReady) return <Screen><LoadingState label="Loading business details…" /></Screen>;
   if (!business && directoryError) return <Screen>
     <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text>
@@ -32,14 +38,24 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
   </Screen>;
   if (!business) return <Screen>
     <Text style={styles.title}>Business unavailable</Text>
-    <PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} />
+    <PrimaryButton label="Back to Stores" onPress={returnToResults} />
   </Screen>;
   const rating = businessRatingSummary(reviews, business.id);
   const businessReviews = reviews.filter((review) => review.businessId === business.id);
   const reviewRestriction = businessReviewRestriction(business, accountId, businessReviews);
 
+  function startInquiry() {
+    if (!business) return;
+    if (!user) { setAuthOpen(true); return; }
+    const params = { inquiryBusinessId: business.id };
+    if (!role) router.push({ pathname: "/choose-role", params });
+    else if (role !== "owner") router.push({ pathname: "/settings", params });
+    else if (!hasCompleteOwnerProfile(owner)) router.push({ pathname: "/setup-profile", params });
+    else router.push({ pathname: "/stores/[id]/inquire", params: { id: business.id } });
+  }
+
   return <Screen>
-    <Pressable accessibilityRole="button" onPress={() => router.replace("/stores")} style={styles.back}>
+    <Pressable accessibilityRole="button" onPress={returnToResults} style={styles.back}>
       <Ionicons name="arrow-back" color={colors.primary} size={19} />
       <Text style={styles.backText}>Stores</Text>
     </Pressable>
@@ -68,6 +84,11 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
       })}
     </View>
     <View style={styles.section}>
+      {business.ownerAccountId === accountId
+        ? <Text style={styles.note}>You cannot inquire with your own business.</Text>
+        : <><PrimaryButton label="Ask about a service" onPress={startInquiry} /><Text style={styles.note}>Send a private inquiry. The business can reply using your profile email. This is not a booking or payment.</Text></>}
+    </View>
+    <View style={styles.section}>
       <Text style={styles.sectionTitle}>Ratings and reviews</Text>
       {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View>
         : !isReady ? <LoadingState label="Loading reviews…" compact />
@@ -77,14 +98,22 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
               <View style={styles.reviewHeader}><Text style={styles.reviewer}>{review.reviewerName}</Text><Text style={styles.stars}>{"★".repeat(review.score)}{"☆".repeat(5 - review.score)} · {review.score}/5</Text></View>
               <Text style={styles.body}>{review.comment}</Text>
             </View>)}
-            {role === null ? <PrimaryButton label="Sign in to review" onPress={() => router.push("/sign-in")} />
-              : role !== "owner" ? <PrimaryButton label="Choose pet owner role to review" onPress={() => router.push("/choose-role")} />
+            {role === null ? <PrimaryButton label={user ? "Finish account setup to review" : "Sign in to review"} onPress={() => router.push(user ? "/choose-role" : "/sign-in")} />
               : reviewRestriction === "own-business" ? <Text style={styles.note}>You cannot review your own business.</Text>
+              : role !== "owner" ? <View><Text style={styles.note}>Open your pet owner workspace to leave a review.</Text><Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Open workspace options</Text></Pressable></View>
               : reviewRestriction === "already-reviewed" ? <Text style={styles.note}>You have already reviewed this business.</Text>
                 : !isValidEmail(owner?.email ?? "") ? <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Add your email in Settings to review</Text></Pressable>
                   : <PrimaryButton label="Rate and review" onPress={() => router.push({ pathname: "/stores/[id]/review", params: { id: business.id } })} />}
           </>}
     </View>
+    <AuthPromptModal
+      visible={authOpen}
+      intent={{ inquiryBusinessId: business.id }}
+      title="Continue your inquiry"
+      detail="Sign in or create an account to ask this business about its services."
+      onClose={() => setAuthOpen(false)}
+      onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { inquiryBusinessId: business.id } }); }}
+    />
   </Screen>;
 }
 

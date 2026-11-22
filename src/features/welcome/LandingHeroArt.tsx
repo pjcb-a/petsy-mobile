@@ -5,7 +5,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
-export function LandingHeroArt() {
+export function LandingHeroArt({ large }: { large: boolean }) {
   const float = useSharedValue(0);
   const reduceMotion = useReducedMotion();
   const floatingStyle = useAnimatedStyle(() => ({ transform: [{ translateY: float.get() }] }));
@@ -15,20 +15,27 @@ export function LandingHeroArt() {
     return () => cancelAnimation(float);
   }, [float, reduceMotion]);
 
-  return <View style={styles.art}>
-    <View style={styles.blob} />
+  return <View style={[styles.art, large && styles.artLarge]}>
+    <View style={[styles.sun, large && styles.sunLarge]} />
+    <View style={styles.topLabel}><Ionicons name="sparkles" size={17} color={colors.warning} /><Text style={styles.topLabelText}>A GOOD DAY FOR PETS</Text></View>
     <Image source={require("../../../assets/branding/landing-dog.png")} resizeMode="contain" accessibilityLabel="Happy dog sitting with a raised paw" style={styles.dog} />
-    <Animated.View style={[styles.badge, floatingStyle]}><Ionicons name="location-outline" size={20} color={colors.primary} /><View><Text style={styles.badgeTitle}>Around Naga</Text><Text style={styles.badgeDetail}>Care close to home</Text></View></Animated.View>
-    <View style={styles.spark}><Ionicons name="sparkles" size={26} color={colors.warning} /></View>
+    <Animated.View style={[styles.badge, floatingStyle]}>
+      <View style={styles.badgeIcon}><Ionicons name="location-outline" size={19} color={colors.primary} /></View>
+      <View><Text style={styles.badgeTitle}>Around Naga</Text><Text style={styles.badgeDetail}>Care close to home</Text></View>
+    </Animated.View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  art: { width: "100%", height: 430, maxWidth: 560, alignSelf: "center", justifyContent: "flex-end" },
-  blob: { position: "absolute", top: "10%", right: "-15%", bottom: "2%", left: "7%", borderRadius: 220, backgroundColor: "#ffb627", transform: [{ rotate: "-18deg" }] },
-  dog: { width: "100%", height: "100%" },
-  badge: { position: "absolute", left: 0, bottom: 23, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.card, backgroundColor: colors.surface, shadowColor: colors.text, shadowOpacity: 0.12, shadowRadius: 12, elevation: 3 },
-  badgeTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 13 },
-  badgeDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11 },
-  spark: { position: "absolute", top: 26, left: 17 },
+  art: { width: "100%", height: 340, maxWidth: 560, alignSelf: "center", overflow: "hidden", borderRadius: 32, backgroundColor: "#E7F2EF" },
+  artLarge: { width: "46%", height: 520 },
+  sun: { position: "absolute", width: 280, height: 280, right: -16, bottom: -44, borderRadius: radius.pill, backgroundColor: "#FBC75C" },
+  sunLarge: { width: 410, height: 410, right: -52, bottom: -80 },
+  topLabel: { position: "absolute", top: spacing.xl, left: spacing.xl, flexDirection: "row", alignItems: "center", gap: spacing.sm, zIndex: 1 },
+  topLabelText: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 10, letterSpacing: 1.3 },
+  dog: { position: "absolute", bottom: 0, width: "100%", height: "95%" },
+  badge: { position: "absolute", left: spacing.lg, bottom: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm, paddingRight: spacing.lg, borderRadius: radius.card, backgroundColor: colors.surface, shadowColor: colors.text, shadowOpacity: 0.12, shadowRadius: 12, elevation: 3 },
+  badgeIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: radius.input, backgroundColor: colors.primarySoft },
+  badgeTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 12 },
+  badgeDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 10 },
 });

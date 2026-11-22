@@ -132,7 +132,8 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
                from public.petsy_pets pet where pet.owner_id = profile.account_id), '[]'::jsonb) as pets
            from public.petsy_owner_profiles profile
            join public.petsy_accounts account on account.id = profile.account_id
-           where profile.account_id = $1 and account.active_role = 'owner'`,
+           where profile.account_id = $1 and account.active_role = 'owner'
+           for update of profile`,
           [userId],
         );
         if (!owner.rows[0]) throw new BookingError(403, "Complete your owner profile before requesting care.");
@@ -157,6 +158,18 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
         if (typeof checked === "string") throw new BookingError(409, checked);
         if (await occupied(client, sitterId, checked.occupied))
           throw new BookingError(409, "Those care dates are already booked.");
+        const duplicate = await client.query<{ id: string }>(
+          `select id from public.petsy_bookings
+           where owner_id = $1 and sitter_id = $2 and status in ('pending', 'accepted')
+             and details->>'serviceName' = $3 and details->>'timePreference' = $4
+             and details->'dates' = $5::jsonb
+             and coalesce(details->'selectedPetIndices', '[]'::jsonb) = $6::jsonb
+           limit 1`,
+          [userId, sitterId, input.serviceName, input.timePreference,
+            JSON.stringify(dates), JSON.stringify(input.selectedPetIndices ?? [])],
+        );
+        if (duplicate.rows.length)
+          throw new BookingError(409, "You already sent this request. Check your bookings before trying again.");
         const details: BookingDetails = {
           ...input, dates,
           sitterName: profile.name,
