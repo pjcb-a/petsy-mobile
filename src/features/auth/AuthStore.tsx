@@ -92,7 +92,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       password,
       options: { emailRedirectTo: getAuthRedirectUrl() },
     });
-    if (signUpError) throw new Error(signUpError.message);
+    if (signUpError) {
+      const message = signUpError.message.toLowerCase();
+      if (message.includes("confirmation email") || message.includes("send email") || message.includes("smtp")) {
+        throw new Error("Account creation could not send a confirmation email. Check Petsy's Supabase SMTP settings and credentials, then try again.");
+      }
+      throw new Error(signUpError.message);
+    }
     if (data.session) setSession(data.session);
     setError(null);
     return data.session !== null;
@@ -106,6 +112,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (params.code) {
       const { error: exchangeError } = await getSupabase().auth.exchangeCodeForSession(params.code);
       if (exchangeError) throw new Error(exchangeError.message);
+    } else if (params.token_hash && params.type === "signup") {
+      const { error: verificationError } = await getSupabase().auth.verifyOtp({
+        token_hash: params.token_hash,
+        type: "signup",
+      });
+      if (verificationError) throw new Error(verificationError.message);
     } else if (params.access_token && params.refresh_token) {
       const { error: sessionError } = await getSupabase().auth.setSession({
         access_token: params.access_token,
