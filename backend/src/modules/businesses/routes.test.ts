@@ -18,6 +18,7 @@ const config: BackendConfig = {
 
 test("business API derives ownership and review identity from the verified session", async () => {
   const calls: { sql: string; values?: unknown[] }[] = [];
+  const emailEvents: string[] = [];
   let businessRow: { account_id: string; name: string; description: string; address: string;
     image_paths: string[] | null; services: Record<string, unknown>[] } = { account_id: businessOwnerId, name: "Paws and Co.",
     description: "Pet grooming and supplies.", address: "Naga City",
@@ -32,6 +33,11 @@ test("business API derives ownership and review identity from the verified sessi
   const pool = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("from auth.users")) return { rows: [{ email: `${values?.[0]}@example.com` }] };
+      if (sql.includes("insert into public.petsy_email_outbox")) {
+        emailEvents.push(values?.[0] as string);
+        return { rows: [] };
+      }
       if (sql.includes("insert into public.petsy_businesses")) {
         if (values?.[0] !== businessOwnerId) return { rows: [] };
         businessRow = { ...businessRow, image_paths: JSON.parse(values[4] as string),
@@ -45,6 +51,10 @@ test("business API derives ownership and review identity from the verified sessi
       return { rows: [] };
     },
   } as unknown as pg.Pool;
+  (pool as unknown as { connect: () => Promise<unknown> }).connect = async () => ({
+    query: pool.query.bind(pool),
+    release: () => undefined,
+  });
   const auth = { auth: { getUser: async (token: string) => ({
     data: { user: token === "owner" ? { id: ownerId } : token === "business" ? { id: businessOwnerId } : null },
     error: token === "owner" || token === "business" ? null : new Error("Invalid"),
@@ -94,6 +104,7 @@ test("business API derives ownership and review identity from the verified sessi
     const saved = await review.json() as { review: { reviewerName: string; reviewerEmail?: string } };
     assert.equal(saved.review.reviewerName, "Nina");
     assert.equal("reviewerEmail" in saved.review, false);
+    assert.ok(emailEvents.includes(`business-review:${reviewRow.id}`));
     const write = calls.find((call) => call.sql.includes("insert into public.petsy_business_reviews"));
     assert.deepEqual(write?.values, [businessOwnerId, ownerId, 5, "Helpful staff"]);
     const feed = await fetch(`${base}/v1/business-reviews`, { headers: { Authorization: "Bearer business" } });

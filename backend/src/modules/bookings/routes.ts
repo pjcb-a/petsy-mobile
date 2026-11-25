@@ -3,6 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
+import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
   validateBookingAgainstSitter, type BookingDetails, type DateOverride,
@@ -73,7 +74,7 @@ function toBooking(row: BookingRow, viewerId: string) {
   };
 }
 
-export function registerBookingRoutes(app: Express, pool: pg.Pool) {
+export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
   app.get("/v1/bookings/revision", async (_request, response) => {
     const userId = response.locals.userId as string;
     // Sequence values are assigned before commit; a later commit can have a lower value.
@@ -187,8 +188,25 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
            values ($1, $2, 'pending', $3::jsonb) returning ${columns}`,
           [userId, sitterId, JSON.stringify(details)],
         );
+        await enqueueForAccount(client, notifications, sitterId, {
+          eventKey: `booking:${saved.rows[0].id}:request`,
+          subject: "New Petsy booking request",
+          heading: "You received a booking request",
+          message: `${details.ownerName} sent a request for ${details.serviceName}.`,
+          buttonLabel: "Review request",
+          path: "/sitters/inbox",
+        });
+        await enqueueForAccount(client, notifications, userId, {
+          eventKey: `booking:${saved.rows[0].id}:request-sent`,
+          subject: "Your Petsy booking request was sent",
+          heading: "Your request was sent",
+          message: `Your request for ${details.serviceName} was sent to ${details.sitterName}.`,
+          buttonLabel: "View booking",
+          path: `/bookings/status/${saved.rows[0].id}`,
+        });
         return saved.rows[0];
       });
+      await notifications.flush();
       response.status(201).json({ booking: toBooking(row, userId) });
     } catch (error) { replyError(response, error); }
   });
@@ -250,10 +268,57 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
            where id = $1 returning ${columns}`,
           [id, status],
         );
+        const recipientId = status === "accepted" || status === "declined" ? current.owner_id : current.sitter_id;
+        const statusContent = status === "accepted"
+          ? {
+            subject: "Your Petsy booking request was accepted",
+            heading: "Your request was accepted",
+            message: `${current.details.sitterName} accepted your request for ${current.details.serviceName}.`,
+            buttonLabel: "View booking",
+            path: `/bookings/status/${id}`,
+          }
+          : status === "declined"
+            ? {
+              subject: "Your Petsy booking request was declined",
+              heading: "Your request was declined",
+              message: `${current.details.sitterName} declined your request for ${current.details.serviceName}.`,
+              buttonLabel: "View bookings",
+              path: "/bookings",
+            }
+            : status === "cancelled"
+              ? {
+                subject: "A Petsy booking was cancelled",
+                heading: "A booking was cancelled",
+                message: `${current.details.ownerName} cancelled the booking for ${current.details.serviceName}.`,
+                buttonLabel: "View inbox",
+                path: "/sitters/inbox",
+              }
+              : {
+                subject: "Petsy booking marked complete",
+                heading: "A booking was marked complete",
+                message: `The booking for ${current.details.serviceName} with ${current.details.ownerName} was marked complete.`,
+                buttonLabel: "View inbox",
+                path: "/sitters/inbox",
+              };
+        await enqueueForAccount(client, notifications, recipientId, {
+          eventKey: `booking:${id}:status:${status}`,
+          ...statusContent,
+        });
+        if (status === "completed") {
+          await enqueueForAccount(client, notifications, current.owner_id, {
+            eventKey: `booking:${id}:review-prompt`,
+            subject: "How did your Petsy booking go?",
+            heading: "Share a review",
+            message: `Your booking for ${current.details.serviceName} is complete. Let the sitter know how it went.`,
+            buttonLabel: "Rate your sitter",
+            path: `/bookings/rate/${id}`,
+          });
+        }
         if (status === "cancelled" && current.status === "accepted")
           await client.query("delete from public.petsy_booking_occupancy where booking_id = $1", [id]);
         return updated.rows[0];
       });
+      await notifications.flush();
       response.json({ booking: toBooking(row, userId) });
     } catch (error) { replyError(response, error); }
   });
@@ -266,16 +331,29 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
       return;
     }
     const userId = response.locals.userId as string;
-    const result = await pool.query<BookingRow>(
-      `update public.petsy_bookings set rating_score = $3, rating_comment = $4,
-         rated_at = now(), updated_at = now(), revision = nextval('public.petsy_booking_revision_seq')
-       where id = $1 and owner_id = $2 and status = 'completed' and rating_score is null
-         and exists (select 1 from public.petsy_accounts account
-                     where account.id = $2 and account.active_role = 'owner')
-       returning ${columns}`,
-      [id, userId, parsed.data.score, parsed.data.comment],
-    );
-    if (!result.rows[0]) {
+    const saved = await inTransaction(pool, async (client) => {
+      const result = await client.query<BookingRow>(
+        `update public.petsy_bookings set rating_score = $3, rating_comment = $4,
+           rated_at = now(), updated_at = now(), revision = nextval('public.petsy_booking_revision_seq')
+         where id = $1 and owner_id = $2 and status = 'completed' and rating_score is null
+           and exists (select 1 from public.petsy_accounts account
+                       where account.id = $2 and account.active_role = 'owner')
+         returning ${columns}`,
+        [id, userId, parsed.data.score, parsed.data.comment],
+      );
+      if (result.rows[0]) {
+        await enqueueForAccount(client, notifications, result.rows[0].sitter_id, {
+          eventKey: `booking:${id}:sitter-review`,
+          subject: "You received a new Petsy review",
+          heading: "A pet owner reviewed your care",
+          message: `${result.rows[0].details.ownerName} left a ${parsed.data.score}-star rating.`,
+          buttonLabel: "Open sitter workspace",
+          path: "/sitters/home",
+        });
+      }
+      return result.rows[0];
+    });
+    if (!saved) {
       const found = await pool.query<Pick<BookingRow, "owner_id" | "status" | "rating_score"> & { active_role: string | null }>(
         `select booking.owner_id, booking.status, booking.rating_score, account.active_role
          from public.petsy_bookings booking join public.petsy_accounts account on account.id = booking.owner_id
@@ -290,6 +368,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool) {
       });
       return;
     }
-    response.status(201).json({ booking: toBooking(result.rows[0], userId) });
+    await notifications.flush();
+    response.status(201).json({ booking: toBooking(saved, userId) });
   });
 }

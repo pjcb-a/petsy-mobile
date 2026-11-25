@@ -59,6 +59,7 @@ test("API requires a verified token and writes owner data in one transaction", a
     assert.equal(health.status, 200);
     assert.deepEqual(await health.json(), { status: "ok" });
     assert.ok(queries.some((sql) => sql.includes("petsy_business_inquiries")));
+    assert.ok(queries.some((sql) => sql.includes("petsy_email_outbox")));
     schemaReady = false;
     const missingMigration = await fetch(`${base}/health`);
     assert.equal(missingMigration.status, 503);

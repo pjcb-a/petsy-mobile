@@ -19,6 +19,7 @@ const config: BackendConfig = {
 
 test("business inquiries require an owner session and reach only the business inbox", async () => {
   const writes: unknown[][] = [];
+  const emailEvents: string[] = [];
   const row = {
     id: "d44576f1-0371-45a8-865e-829ee990174e",
     business_owner_id: businessOwnerId,
@@ -30,6 +31,8 @@ test("business inquiries require an owner session and reach only the business in
   };
   const pool = {
     query: async (sql: string, values?: unknown[]) => {
+      if (sql.includes("from auth.users")) return { rows: [{ email: `${values?.[0]}@example.com` }] };
+      if (sql.includes("insert into public.petsy_email_outbox")) { emailEvents.push(values?.[0] as string); return { rows: [] }; }
       if (sql.includes("select active_role")) return { rows: [{ active_role: values?.[0] === ownerId ? "owner" : "pet-business" }] };
       if (sql.includes("select name, email from public.petsy_owner_profiles")) return { rows: [{ name: "Nina", email: "nina@example.com" }] };
       if (sql.includes("select name, services from public.petsy_businesses")) return { rows: [{ name: "Paws and Co.", services: [{ id: "grooming", name: "Grooming" }] }] };
@@ -40,6 +43,10 @@ test("business inquiries require an owner session and reach only the business in
       return { rows: [] };
     },
   } as unknown as pg.Pool;
+  (pool as unknown as { connect: () => Promise<unknown> }).connect = async () => ({
+    query: pool.query.bind(pool),
+    release: () => undefined,
+  });
   const auth = { auth: { getUser: async (token: string) => ({
     data: { user: token === "owner" ? { id: ownerId } : token === "business" ? { id: businessOwnerId } : null },
     error: token === "owner" || token === "business" ? null : new Error("Invalid"),
@@ -58,6 +65,8 @@ test("business inquiries require an owner session and reach only the business in
     const sent = await post("owner", { serviceId: "grooming", message: "Can you groom my small dog next week?", senderId: businessOwnerId });
     assert.equal(sent.status, 201);
     assert.deepEqual(writes, [[businessOwnerId, ownerId, "grooming", "Grooming", "Can you groom my small dog next week?"]]);
+    assert.ok(emailEvents.includes(`inquiry:${row.id}:business`));
+    assert.ok(emailEvents.includes(`inquiry:${row.id}:owner`));
     assert.equal((await sent.json() as { inquiry: { businessId: string } }).inquiry.businessId, businessId);
 
     assert.equal((await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer owner" } })).status, 403);

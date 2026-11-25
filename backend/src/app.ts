@@ -6,6 +6,7 @@ import type pg from "pg";
 import { createAuthenticate } from "./infrastructure/auth.js";
 import { readConfig, type BackendConfig } from "./infrastructure/config.js";
 import { createPool } from "./infrastructure/db.js";
+import { EmailNotifications } from "./infrastructure/emailNotifications.js";
 import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
@@ -25,6 +26,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   });
   const app = express();
+  const notifications = new EmailNotifications(pool, config);
   app.disable("x-powered-by");
   app.use(cors({
     origin(origin, callback) {
@@ -43,10 +45,10 @@ export function createApp({ config, pool, auth }: Dependencies) {
   });
   registerAccountRoutes(app, pool);
   registerOwnerRoutes(app, pool);
-  registerBusinessRoutes(app, pool);
-  registerBusinessInquiryRoutes(app, pool);
+  registerBusinessRoutes(app, pool, notifications);
+  registerBusinessInquiryRoutes(app, pool, notifications);
   registerSitterRoutes(app, pool);
-  registerBookingRoutes(app, pool);
+  registerBookingRoutes(app, pool, notifications);
 
   const onError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
     if (error instanceof Error && error.message === "Origin is not allowed") {

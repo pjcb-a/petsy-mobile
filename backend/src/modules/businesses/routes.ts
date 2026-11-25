@@ -2,6 +2,9 @@ import type { Express } from "express";
 import type pg from "pg";
 import { z } from "zod";
 
+import { inTransaction } from "../../infrastructure/db.js";
+import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
+
 import { businessSchema, reviewSchema, type BusinessInput } from "./schema.js";
 
 type BusinessRow = {
@@ -47,7 +50,7 @@ const toReview = (row: ReviewRow, viewerId: string) => ({
 
 const businessColumns = "account_id, name, description, address, image_paths, services";
 
-export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
+export function registerBusinessRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
   app.get("/v1/businesses", async (_request, response) => {
     const result = await pool.query<BusinessRow>(
       `select ${businessColumns} from public.petsy_businesses order by updated_at desc, account_id`,
@@ -129,19 +132,32 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
       response.status(403).json({ error: "You cannot review your own business." });
       return;
     }
-    const result = await pool.query<ReviewRow>(
-      `insert into public.petsy_business_reviews
-         (business_owner_id, reviewer_id, reviewer_name, score, comment)
-       select business.account_id, owner.account_id, owner.name, $3, $4
-       from public.petsy_businesses business
-       join public.petsy_owner_profiles owner on owner.account_id = $2
-       join public.petsy_accounts account on account.id = owner.account_id
-       where business.account_id = $1 and account.active_role = 'owner'
-       on conflict (business_owner_id, reviewer_id) do nothing
-       returning id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at`,
-      [ownerId, reviewerId, parsed.data.score, parsed.data.comment],
-    );
-    if (!result.rows[0]) {
+    const saved = await inTransaction(pool, async (client) => {
+      const result = await client.query<ReviewRow>(
+        `insert into public.petsy_business_reviews
+           (business_owner_id, reviewer_id, reviewer_name, score, comment)
+         select business.account_id, owner.account_id, owner.name, $3, $4
+         from public.petsy_businesses business
+         join public.petsy_owner_profiles owner on owner.account_id = $2
+         join public.petsy_accounts account on account.id = owner.account_id
+         where business.account_id = $1 and account.active_role = 'owner'
+         on conflict (business_owner_id, reviewer_id) do nothing
+         returning id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at`,
+        [ownerId, reviewerId, parsed.data.score, parsed.data.comment],
+      );
+      if (result.rows[0]) {
+        await enqueueForAccount(client, notifications, ownerId, {
+          eventKey: `business-review:${result.rows[0].id}`,
+          subject: "You received a new Petsy business review",
+          heading: "A customer reviewed your business",
+          message: `${result.rows[0].reviewer_name} left a ${parsed.data.score}-star review.`,
+          buttonLabel: "Open business workspace",
+          path: "/business/home",
+        });
+      }
+      return result.rows[0];
+    });
+    if (!saved) {
       const state = await pool.query<{ business_exists: boolean; owner_ready: boolean; reviewed: boolean }>(
         `select exists(select 1 from public.petsy_businesses where account_id = $1) as business_exists,
           exists(select 1 from public.petsy_owner_profiles owner
@@ -159,6 +175,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
       });
       return;
     }
-    response.status(201).json({ review: toReview(result.rows[0], reviewerId) });
+    await notifications.flush();
+    response.status(201).json({ review: toReview(saved, reviewerId) });
   });
 }
