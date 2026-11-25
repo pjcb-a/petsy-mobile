@@ -21,7 +21,7 @@ For email confirmation, configure Supabase Auth to use your custom SMTP provider
 
 The app passes the callback URL to Supabase during sign-up. Use normal email/password sign-up rather than the Admin Invite User action.
 
-Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply all nine SQL migrations in `backend/migrations/` before running the API. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
+Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply all ten SQL migrations in `backend/migrations/` before running the API. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
 
 ## Run the app
 

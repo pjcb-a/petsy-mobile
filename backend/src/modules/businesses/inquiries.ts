@@ -2,6 +2,9 @@ import type { Express } from "express";
 import type pg from "pg";
 import { z } from "zod";
 
+import { inTransaction } from "../../infrastructure/db.js";
+import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
+
 const inquirySchema = z.object({
   serviceId: z.string().min(1).max(100),
   message: z.string().trim().min(10).max(1000),
@@ -42,7 +45,7 @@ function toInquiry(row: InquiryRow) {
   };
 }
 
-export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
+export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
   app.post("/v1/businesses/:id/inquiries", async (request, response) => {
     const parsed = inquirySchema.safeParse(request.body);
     if (!parsed.success) {
@@ -79,22 +82,45 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
       response.status(404).json({ error: "That business service is unavailable." });
       return;
     }
-    const saved = await pool.query<InquiryRow>(
-      `insert into public.petsy_business_inquiries
-         (business_owner_id, sender_id, service_id, service_name, message)
-       select business.account_id, owner.account_id, $3, $4, $5
-       from public.petsy_accounts account
-       join public.petsy_owner_profiles owner on owner.account_id = account.id
-       join public.petsy_businesses business on business.account_id = $1
-       where account.id = $2 and account.active_role = 'owner'
-       returning id, business_owner_id, sender_id, service_id, service_name, message, created_at`,
-      [businessOwnerId, senderId, service.id, service.name, parsed.data.message],
-    );
-    if (!saved.rows[0]) {
+    const savedRow = await inTransaction(pool, async (client) => {
+      const saved = await client.query<InquiryRow>(
+        `insert into public.petsy_business_inquiries
+           (business_owner_id, sender_id, service_id, service_name, message)
+         select business.account_id, owner.account_id, $3, $4, $5
+         from public.petsy_accounts account
+         join public.petsy_owner_profiles owner on owner.account_id = account.id
+         join public.petsy_businesses business on business.account_id = $1
+         where account.id = $2 and account.active_role = 'owner'
+         returning id, business_owner_id, sender_id, service_id, service_name, message, created_at`,
+        [businessOwnerId, senderId, service.id, service.name, parsed.data.message],
+      );
+      const row = saved.rows[0];
+      if (row) {
+        await enqueueForAccount(client, notifications, businessOwnerId, {
+          eventKey: `inquiry:${row.id}:business`,
+          subject: "New Petsy business inquiry",
+          heading: "You received a service inquiry",
+          message: `${sender.rows[0].name} asked about ${service.name} at ${business.rows[0].name}.`,
+          buttonLabel: "View inquiry",
+          path: "/business/inquiries",
+        });
+        await enqueueForAccount(client, notifications, senderId, {
+          eventKey: `inquiry:${row.id}:owner`,
+          subject: "Your Petsy inquiry was sent",
+          heading: "Your inquiry was sent",
+          message: `Your question about ${service.name} was sent to ${business.rows[0].name}.`,
+          buttonLabel: "View sent inquiries",
+          path: "/inquiries",
+        });
+      }
+      return row;
+    });
+    if (!savedRow) {
       response.status(403).json({ error: "Open your pet owner workspace and complete your profile before sending." });
       return;
     }
-    response.status(201).json({ inquiry: toInquiry({ ...saved.rows[0], business_name: business.rows[0].name }) });
+    await notifications.flush();
+    response.status(201).json({ inquiry: toInquiry({ ...savedRow, business_name: business.rows[0].name }) });
   });
 
   app.get("/v1/me/business/inquiries", async (_request, response) => {
