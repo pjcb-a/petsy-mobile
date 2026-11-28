@@ -5,6 +5,7 @@ const categories = [
   "boarding-daycare", "training-behavior", "breeding-adoption", "other-pet-services",
 ] as const;
 const imagePath = z.string().regex(/^[0-9a-f-]{36}\/[a-z0-9-]{10,64}\.(jpg|png|webp|heic)$/);
+const logoPath = z.string().regex(/^business\/[0-9a-f-]{36}\/[a-z0-9-]{10,64}\.(jpg|png|webp|heic)$/);
 
 const serviceSchema = z.object({
   id: z.string().min(1).max(100),
@@ -21,6 +22,7 @@ export const businessSchema = z.object({
   address: z.string().trim().min(5).max(200),
   imageUris: z.array(z.string()).length(0),
   imagePaths: z.array(imagePath).max(8).default([]),
+  logoPath: logoPath.nullish(),
   services: z.array(serviceSchema).min(1).max(10),
 }).refine((business) => new Set(business.services.map((service) => service.id)).size === business.services.length, {
   message: "Service IDs must be unique.",

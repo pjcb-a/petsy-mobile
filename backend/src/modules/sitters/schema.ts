@@ -67,10 +67,13 @@ const listing = z.object({
     context.addIssue({ code: "custom", message: "Overnight care needs a stay limit." });
 });
 
+const photoPath = z.string().regex(/^sitter\/[0-9a-f-]{36}\/[a-z0-9-]{10,64}\.(jpg|png|webp|heic)$/);
+
 export const sitterSchema = z.object({
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
+  photoPath: photoPath.nullish(),
   schedule,
   listing,
 });

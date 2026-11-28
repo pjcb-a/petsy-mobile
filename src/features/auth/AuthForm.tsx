@@ -12,13 +12,15 @@ import type { MarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { useAuth } from "./AuthStore";
 import { clearAuthIntent, rememberAuthIntent } from "./authRedirect";
 
-export function AuthForm({ initialMode = "signin", onAuthenticated, intent }: {
+export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange, intent }: {
   initialMode?: "signin" | "signup";
-  onAuthenticated: () => void;
+  onAuthenticated: (createdAccount: boolean) => void;
+  onModeChange?: (creating: boolean) => void;
   intent?: MarketplaceIntent;
 }) {
   const { isReady, error: sessionError, signIn, signUp } = useAuth();
   const [creating, setCreating] = useState(initialMode === "signup");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -32,13 +34,13 @@ export function AuthForm({ initialMode = "signin", onAuthenticated, intent }: {
       if (creating) {
         await clearAuthIntent().catch(() => undefined);
         if (intent) await rememberAuthIntent(intent).catch(() => undefined);
-        const signedIn = await signUp(email.trim(), password);
-        if (signedIn) { await clearAuthIntent().catch(() => undefined); onAuthenticated(); }
+        const signedIn = await signUp(email.trim(), password, name);
+        if (signedIn) { await clearAuthIntent().catch(() => undefined); onAuthenticated(true); }
         else setFeedback({ text: "Check your email to confirm your account, then return to Petsy and sign in.", kind: "success" });
       } else {
         await signIn(email.trim(), password);
         await clearAuthIntent().catch(() => undefined);
-        onAuthenticated();
+        onAuthenticated(false);
       }
     } catch (cause) {
       if (creating) await clearAuthIntent().catch(() => undefined);
@@ -50,18 +52,19 @@ export function AuthForm({ initialMode = "signin", onAuthenticated, intent }: {
 
   return <View style={styles.form}>
     <View style={styles.tabs}>
-      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></MotionPressable>
-      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
+      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); onModeChange?.(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></MotionPressable>
+      <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); onModeChange?.(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
     </View>
     <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
     <Text style={styles.help}>{creating ? "Join Petsy, then set up your pet owner or provider workspace." : "Sign in to continue your request or open your workspace."}</Text>
     {!isReady ? <LoadingState label="Checking your session…" compact /> : null}
     {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
     <View style={styles.fields}>
+      {creating ? <View style={styles.field}><Text style={styles.label}>Your name</Text><TextInput accessibilityLabel="Your name" autoComplete="name" onChangeText={setName} placeholder="Your full name" placeholderTextColor={colors.textMuted} style={styles.input} value={name} /></View> : null}
       <View style={styles.field}><Text style={styles.label}>Email</Text><TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.textMuted} style={styles.input} value={email} /></View>
       <View style={styles.field}><Text style={styles.label}>Password</Text><TextInput accessibilityLabel="Password" autoComplete={creating ? "new-password" : "current-password"} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor={colors.textMuted} secureTextEntry style={styles.input} value={password} /></View>
       {feedback ? <MotionReveal style={[styles.feedback, feedback.kind === "success" ? styles.successFeedback : styles.errorFeedback]}><Ionicons name={feedback.kind === "success" ? "mail-outline" : "alert-circle-outline"} size={20} color={feedback.kind === "success" ? colors.success : colors.error} /><Text accessibilityRole="alert" style={[styles.feedbackText, feedback.kind === "success" ? styles.successText : styles.errorText]}>{feedback.text}</Text></MotionReveal> : null}
-      <PrimaryButton busy={busy} disabled={!isReady || !email.trim() || !password} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
+      <PrimaryButton busy={busy} disabled={!isReady || !email.trim() || !password || (creating && (name.trim().length < 2 || name.trim().length > 80))} label={busy ? "Please wait…" : creating ? "Create account" : "Sign in"} onPress={() => { void submit(); }} />
     </View>
   </View>;
 }

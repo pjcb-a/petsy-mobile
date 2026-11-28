@@ -4,6 +4,7 @@ import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MotionPressable } from "@/components/ui/MotionPressable";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { useBusinessReviews } from "@/features/businesses/BusinessReviewsStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -56,6 +57,7 @@ export const BusinessCard = memo(function BusinessCard({
         </View>
       ) : null}
       <View style={styles.topRow}>
+        <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={52} />
         <View style={styles.copy}>
           <Text style={styles.type}>PET BUSINESS</Text>
           <Text style={styles.name}>{business.name}</Text>

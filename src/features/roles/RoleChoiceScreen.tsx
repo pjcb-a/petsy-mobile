@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { BrandMark } from "@/components/branding/BrandMark";
+import { AuthBackButton } from "@/features/auth/AuthBackButton";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { Screen } from "@/components/ui/Screen";
@@ -55,15 +56,12 @@ export function RoleChoiceScreen() {
         return;
       }
       if (nextRole === "owner" && returnTo === "/sitters") {
-        if (hasCompleteOwnerProfile(owner)) router.replace("/sitters");
-        else router.replace({ pathname: "/setup-profile", params: { returnTo: "/sitters" } });
+        router.replace("/sitters");
         return;
       }
       router.replace(
         nextRole === "owner"
-          ? hasCompleteOwnerProfile(owner)
-            ? "/home"
-            : "/setup-profile"
+          ? "/home"
           : nextRole === "sitter"
             ? hasCompleteSitterProfile(sitter)
               ? "/sitters/home"
@@ -87,15 +85,14 @@ export function RoleChoiceScreen() {
         ? marketplaceDestination(intent)
         : { pathname: "/setup-profile", params: intent }} />;
     }
-    if (role === "owner") return <Redirect href={hasCompleteOwnerProfile(owner)
-      ? (returnTo === "/sitters" ? "/sitters" : "/home")
-      : returnTo === "/sitters" ? { pathname: "/setup-profile", params: { returnTo: "/sitters" } } : "/setup-profile"} />;
+    if (role === "owner") return <Redirect href={returnTo === "/sitters" ? "/sitters" : "/home"} />;
     if (role === "sitter") return <Redirect href={hasCompleteSitterProfile(sitter) ? "/sitters/home" : "/setup-profile"} />;
     return <Redirect href={hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId ? "/business/home" : "/setup-profile"} />;
   }
 
   return (
     <Screen>
+      <AuthBackButton fallback="/" label="Back to Petsy" useHistory={false} />
       <BrandMark />
       <Text style={styles.eyebrow}>WELCOME TO PETSY</Text>
       <Text style={styles.title}>{continuingAction ? "Continue as a pet owner" : "How will you use Petsy?"}</Text>

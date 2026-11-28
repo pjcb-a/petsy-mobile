@@ -9,6 +9,7 @@ import { RatingBadge } from "@/components/ui/RatingBadge";
 import { Screen } from "@/components/ui/Screen";
 import { isValidEmail } from "@/features/profiles/email";
 import { hasCompleteOwnerProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { useAuth } from "@/features/auth/AuthStore";
 import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
 import { useRole } from "@/features/roles/RoleStore";
@@ -60,6 +61,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
       <Text style={styles.backText}>Stores</Text>
     </Pressable>
     <Text style={styles.type}>PET BUSINESS</Text>
+    <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={88} />
     <Text style={styles.title}>{business.name}</Text>
     <View style={styles.location}><Ionicons name="location-outline" color={colors.primary} size={19} /><Text style={styles.locationText}>{business.address}</Text></View>
     <BusinessImages imageUris={business.imageUris} label={business.name} />

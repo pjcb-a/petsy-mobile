@@ -22,6 +22,7 @@ import { capacityLabel, experienceLabel, formatPeso } from "./model";
 import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { sitterLocation, useSitters } from "./useSitters";
 
 export function SitterProfileScreen({
@@ -95,15 +96,7 @@ export function SitterProfileScreen({
       </Pressable>
 
       <View style={styles.identityCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.initials}>{sitter.initials}</Text>
-          <Ionicons
-            color={colors.text}
-            name="paw"
-            size={17}
-            style={styles.avatarPaw}
-          />
-        </View>
+        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={80} />
         <Text style={styles.title}>{sitter.name}</Text>
         <SitterRating
           rating={rating}

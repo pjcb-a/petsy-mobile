@@ -7,6 +7,7 @@ import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { useProfiles } from "@/features/profiles/ProfileStore";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
@@ -21,6 +22,7 @@ export function BusinessHomeScreen() {
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.eyebrow}>PET BUSINESS SPACE</Text>
+      <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={88} />
       <Text style={styles.title}>{business.name}</Text>
       <Text style={styles.location}><Ionicons name="location-outline" size={16} color={colors.primary} /> {business.address}</Text>
       <View style={styles.badges}>

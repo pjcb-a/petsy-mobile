@@ -19,11 +19,11 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
       response.json({ owner: null });
       return;
     }
-    response.json({ owner: { ...owner, petCount: owner.pets.length } });
+    response.json({ owner: { ...owner, email: response.locals.userEmail, petCount: owner.pets.length } });
   });
 
   app.put("/v1/me/owner", async (request, response) => {
-    const parsed = ownerSchema.safeParse(request.body);
+    const parsed = ownerSchema.safeParse({ ...request.body, email: response.locals.userEmail });
     if (!parsed.success) {
       response.status(422).json({ error: "Complete the owner and pet profiles", issues: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) });
       return;

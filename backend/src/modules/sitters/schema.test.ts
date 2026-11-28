@@ -6,6 +6,8 @@ import { validSitter } from "../../testing/sitter-fixture.js";
 
 test("sitter profile requires complete times, valid ranges, and consistent services", () => {
   assert.equal(sitterSchema.safeParse(validSitter).success, true);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, photoPath: "sitter/b22576f1-0371-45a8-865e-829ee990174e/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg" }).success, true);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, photoPath: "other/file.jpg" }).success, false);
   assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: {
     mode: "custom", dates: ["2026-11-02"], weekdays: [],
     dateRanges: { "2026-11-02": { start: "20:00", end: "08:00", overnight: true } },

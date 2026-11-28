@@ -23,6 +23,9 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
              where attrelid = to_regclass('public.petsy_businesses')
                and attname = 'image_paths' and not attisdropped)
            and exists (select 1 from pg_attribute
+             where attrelid = to_regclass('public.petsy_businesses')
+               and attname = 'logo_path' and not attisdropped)
+           and exists (select 1 from pg_attribute
              where attrelid = to_regclass('public.petsy_business_inquiries')
                and attname = 'handled_at' and not attisdropped) as ready`,
       );

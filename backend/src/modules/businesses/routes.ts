@@ -13,6 +13,7 @@ type BusinessRow = {
   description: string;
   address: string;
   image_paths: string[] | null;
+  logo_path: string | null;
   services: BusinessInput["services"];
 };
 
@@ -35,6 +36,7 @@ const toBusiness = (row: BusinessRow) => ({
   address: row.address,
   imageUris: [] as string[],
   imagePaths: row.image_paths ?? null,
+  logoPath: row.logo_path,
   services: row.services.map((service) => ({ ...service, imageUris: [] as string[],
     imagePaths: service.imagePaths ?? null })),
 });
@@ -48,7 +50,7 @@ const toReview = (row: ReviewRow, viewerId: string) => ({
   createdAt: new Date(row.created_at).toISOString(),
 });
 
-const businessColumns = "account_id, name, description, address, image_paths, services";
+const businessColumns = "account_id, name, description, address, image_paths, logo_path, services";
 
 export function registerBusinessRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
   app.get("/v1/businesses", async (_request, response) => {
@@ -84,20 +86,24 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
       ...business.imagePaths,
       ...business.services.flatMap((service) => service.imagePaths),
     ];
-    if (allPaths.some((path) => !path.startsWith(`${accountId}/`))) {
+    if (allPaths.some((path) => !path.startsWith(`${accountId}/`)) ||
+      (business.logoPath && !business.logoPath.startsWith(`business/${accountId}/`))) {
       response.status(422).json({ error: "Business images must belong to your account." });
       return;
     }
     const result = await pool.query<BusinessRow>(
-      `insert into public.petsy_businesses (account_id, name, description, address, image_paths, services)
-       select id, $2, $3, $4, $5::jsonb, $6::jsonb from public.petsy_accounts
+      `insert into public.petsy_businesses (account_id, name, description, address, image_paths, logo_path, services)
+       select id, $2, $3, $4, $5::jsonb, $6, $7::jsonb from public.petsy_accounts
        where id = $1 and active_role = 'pet-business'
        on conflict (account_id) do update set name = excluded.name,
          description = excluded.description, address = excluded.address,
-         image_paths = excluded.image_paths, services = excluded.services, updated_at = now()
+         image_paths = excluded.image_paths,
+         logo_path = case when $8::boolean then excluded.logo_path else public.petsy_businesses.logo_path end,
+         services = excluded.services, updated_at = now()
        returning ${businessColumns}`,
       [accountId, business.name, business.description, business.address,
-        JSON.stringify(business.imagePaths), JSON.stringify(business.services)],
+        JSON.stringify(business.imagePaths), business.logoPath ?? null, JSON.stringify(business.services),
+        business.logoPath !== undefined],
     );
     if (!result.rows[0]) {
       response.status(403).json({ error: "Choose the pet-business role before saving." });

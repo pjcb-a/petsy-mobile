@@ -15,6 +15,7 @@ export function createAuthenticate(auth: SupabaseClient): RequestHandler {
         return;
       }
       response.locals.userId = data.user.id;
+      response.locals.userEmail = data.user.email;
       next();
     } catch (error) {
       next(error);

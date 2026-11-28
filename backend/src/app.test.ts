@@ -47,7 +47,7 @@ test("API requires a verified token and writes owner data in one transaction", a
   const auth = {
     auth: {
       getUser: async (token: string) => token === "valid"
-        ? { data: { user: { id: accountId } }, error: null }
+        ? { data: { user: { id: accountId, email: "nina@example.com" } }, error: null }
         : { data: { user: null }, error: new Error("invalid") },
     },
   } as unknown as SupabaseClient;
@@ -155,13 +155,16 @@ test("API requires a verified token and writes owner data in one transaction", a
     assert.equal(otherAccountPhoto.status, 422);
     assert.equal(connects, 0);
     const withPhoto = { ...owner, pets: [{ ...owner.pets[0], photoPath: `${accountId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg` }] };
+    const spoofedEmail = { ...withPhoto, email: "someone-else@example.com" };
     const saved = await fetch(`${base}/v1/me/owner`, {
       method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
-      body: JSON.stringify(withPhoto),
+      body: JSON.stringify(spoofedEmail),
     });
     assert.equal(saved.status, 200);
-    assert.equal((await saved.json() as { owner: { pets: { photoPath?: string }[] } }).owner.pets[0].photoPath, withPhoto.pets[0].photoPath);
+    const savedOwner = (await saved.json() as { owner: { email: string; pets: { photoPath?: string }[] } }).owner;
+    assert.equal(savedOwner.email, "nina@example.com");
+    assert.equal(savedOwner.pets[0].photoPath, withPhoto.pets[0].photoPath);
     assert.equal(connects, 1);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));

@@ -12,6 +12,7 @@ import { capacityLabel, formatPeso } from "@/features/sitters/model";
 import { sitterLocation, useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 
 export function SitterHomeScreen() {
   const { activeSitterId } = useRole();
@@ -41,15 +42,7 @@ export function SitterHomeScreen() {
 
         <View style={styles.identityCard}>
           <View style={styles.identityTop}>
-            <View style={styles.avatar}>
-              <Text style={styles.initials}>{sitter.initials}</Text>
-              <Ionicons
-                name="paw"
-                color={colors.text}
-                size={14}
-                style={styles.paw}
-              />
-            </View>
+            <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={56} />
             <Text style={styles.name}>{sitter.name}</Text>
             <Pressable
               accessibilityLabel="Edit public listing"
