@@ -20,7 +20,7 @@ export function BusinessInquiriesScreen({ mode }: { mode: "owner" | "business" }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const { noteInquiryHandled, refresh: refreshNotifications } = useNotifications();
+  const { markBusinessInquiriesRead, noteInquiryHandled, refresh: refreshNotifications } = useNotifications();
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -28,13 +28,17 @@ export function BusinessInquiriesScreen({ mode }: { mode: "owner" | "business" }
       const path = mode === "owner" ? "/v1/me/owner/inquiries" : "/v1/me/business/inquiries";
       const result = await apiRequest<{ inquiries: BusinessInquiry[] }>(path);
       setInquiries(result.inquiries);
-      if (mode === "business") void refreshNotifications();
+      if (mode === "business") {
+        try { await markBusinessInquiriesRead(result.inquiries.map((inquiry) => inquiry.id)); }
+        catch { setError("Inquiries loaded, but their notifications could not be marked read. Try again."); }
+        void refreshNotifications();
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Inquiries could not be loaded. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [mode, refreshNotifications]);
+  }, [mode, markBusinessInquiriesRead, refreshNotifications]);
 
   useEffect(() => {
     const timer = setTimeout(() => { void load(); }, 0);

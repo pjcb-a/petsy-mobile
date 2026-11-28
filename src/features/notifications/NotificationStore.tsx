@@ -27,6 +27,7 @@ type NotificationStoreValue = NotificationResponse & {
   refresh: () => Promise<void>;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  markBusinessInquiriesRead: (inquiryIds: string[]) => Promise<void>;
   noteInquiryHandled: (pendingCount: number) => void;
 };
 
@@ -117,6 +118,23 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     } } : current);
   }, [key]);
 
+  const markBusinessInquiriesRead = useCallback(async (inquiryIds: string[]) => {
+    if (!key || role !== "pet-business" || inquiryIds.length === 0) return;
+    const result = await apiRequest<{ unreadCount: number }>("/v1/me/notifications/business-inquiries/read", {
+      method: "PUT", body: JSON.stringify({ inquiryIds }),
+    });
+    if (key !== currentKey.current) return;
+    refreshVersion.current++;
+    const readAt = new Date().toISOString();
+    const visibleIds = new Set(inquiryIds);
+    setLoaded((current) => current?.key === key ? { key, data: {
+      ...current.data,
+      unreadCount: result.unreadCount,
+      notifications: current.data.notifications.map((item) => item.kind === "business_inquiry" && visibleIds.has(item.referenceId) && !item.readAt
+        ? { ...item, readAt } : item),
+    } } : current);
+  }, [key, role]);
+
   const noteInquiryHandled = useCallback((pendingCount: number) => {
     if (key !== currentKey.current) return;
     refreshVersion.current++;
@@ -131,8 +149,8 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     : role === "pet-business" ? data.pendingBusinessCount : 0;
   const value = useMemo(() => ({
     ...data, pendingRequestCount, isReady: !isBackendConfigured || !key || loaded?.key === key,
-    error, refresh, markRead, markAllRead, noteInquiryHandled,
-  }), [data, pendingRequestCount, key, loaded, error, refresh, markRead, markAllRead, noteInquiryHandled]);
+    error, refresh, markRead, markAllRead, markBusinessInquiriesRead, noteInquiryHandled,
+  }), [data, pendingRequestCount, key, loaded, error, refresh, markRead, markAllRead, markBusinessInquiriesRead, noteInquiryHandled]);
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 }
 

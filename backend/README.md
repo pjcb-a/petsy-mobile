@@ -74,6 +74,7 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 | `GET /v1/me/notifications` | Read recent notifications, unread total, and pending business inquiry count for the active workspace |
 | `PUT /v1/me/notifications/:id/read` | Mark one owned, active-workspace notification read |
 | `PUT /v1/me/notifications/read-all` | Mark all owned, active-workspace notifications read |
+| `PUT /v1/me/notifications/business-inquiries/read` | Mark notifications for loaded business inquiries read when the inbox opens |
 | `GET /v1/business-reviews` | List reviews without reviewer email addresses or other reviewers' account IDs |
 | `POST /v1/businesses/:id/reviews` | Submit one review as an owner with a completed profile |
 | `GET /v1/me/sitter` | Read the signed-in account's sitter profile |
