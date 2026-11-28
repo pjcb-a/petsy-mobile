@@ -31,7 +31,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
   const { role, accountId } = useRole();
   const { owner } = useProfiles();
-  const returnToResults = () => router.canGoBack() ? router.back() : router.replace("/stores");
+  const returnToResults = () => router.dismissTo("/stores");
   if (!business && !directoryReady) return <Screen><LoadingState label="Loading business details…" /></Screen>;
   if (!business && directoryError) return <Screen>
     <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text>

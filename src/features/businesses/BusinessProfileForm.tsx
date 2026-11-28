@@ -164,7 +164,7 @@ export function BusinessProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.replace(initial ? "/business/home" : "/settings")
+          router.dismissTo(initial ? "/business/home" : "/settings")
         }
         style={styles.back}
       >

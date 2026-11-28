@@ -354,10 +354,10 @@ export function OwnerProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() => {
-          if (mode === "add-pet" && intent && hasMarketplaceIntent(intent)) router.replace(marketplaceDestination(intent));
-          else if (mode === "pet" || mode === "add-pet") router.replace("/pets");
+          if (mode === "add-pet" && intent && hasMarketplaceIntent(intent)) router.dismissTo(marketplaceDestination(intent));
+          else if (mode === "pet" || mode === "add-pet") router.dismissTo("/pets");
           else if (step === 0)
-            router.replace("/settings");
+            router.dismissTo("/settings");
           else {
             setStep(step - 1);
             setErrors({});
@@ -368,7 +368,9 @@ export function OwnerProfileForm({
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>
-          {mode === "pet" || mode === "add-pet"
+          {mode === "add-pet" && intent && hasMarketplaceIntent(intent)
+            ? "Care request"
+            : mode === "pet" || mode === "add-pet"
             ? "Manage pets"
             : mode === "owner" && step === 0
               ? "Settings"

@@ -442,7 +442,7 @@ function ReadySitterProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.replace(editing ? "/sitters/home" : "/settings")
+          router.dismissTo(editing ? "/sitters/home" : "/settings")
         }
         style={styles.back}
       >
