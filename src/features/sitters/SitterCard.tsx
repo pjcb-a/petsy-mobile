@@ -18,6 +18,7 @@ import { SitterRating, sitterRatingLabel } from "./SitterRating";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { sitterLocation } from "./useSitters";
 import { useSitterDirectory } from "./SitterDirectoryStore";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 
 export const SitterCard = memo(function SitterCard({
   sitter,
@@ -49,15 +50,7 @@ export const SitterCard = memo(function SitterCard({
       style={styles.card}
     >
       <View style={styles.topRow}>
-        <View style={styles.avatar}>
-          <Text style={styles.initials}>{sitter.initials}</Text>
-          <Ionicons
-            color={colors.text}
-            name="paw"
-            size={13}
-            style={styles.paw}
-          />
-        </View>
+        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={54} />
         <View style={styles.identity}>
           <Text style={styles.type}>PET SITTER</Text>
           <Text numberOfLines={1} style={styles.name}>

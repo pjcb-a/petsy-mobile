@@ -5,5 +5,5 @@ import { RoleGate } from "@/features/roles/RoleGate";
 
 export default function BusinessInquiryRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <RoleGate forRole="owner" intent={{ inquiryBusinessId: id }}><BusinessInquiryFormScreen businessId={id} /></RoleGate>;
+  return <RoleGate forRole="owner" intent={{ inquiryBusinessId: id }} requireComplete><BusinessInquiryFormScreen businessId={id} /></RoleGate>;
 }

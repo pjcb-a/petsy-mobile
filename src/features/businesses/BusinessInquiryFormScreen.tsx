@@ -8,6 +8,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { useRole } from "@/features/roles/RoleStore";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { apiRequest } from "@/lib/api";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -69,6 +70,7 @@ export function BusinessInquiryFormScreen({ businessId }: { businessId: string |
   return <Screen>
     <Pressable accessibilityRole="button" onPress={back} style={styles.back}><Ionicons name="arrow-back" color={colors.primary} size={19} /><Text style={styles.backText}>Business details</Text></Pressable>
     <Text style={styles.eyebrow}>BUSINESS INQUIRY</Text>
+    <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={56} />
     <Text style={styles.title}>Ask {business.name}</Text>
     <Text style={styles.body}>Choose a service and tell the business what you need. They can reply using the email in your pet owner profile.</Text>
     <View style={styles.card}>

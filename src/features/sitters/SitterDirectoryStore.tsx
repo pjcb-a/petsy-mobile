@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { hasCompleteSitterProfile, useProfiles, type SitterProfile } from "@/features/profiles/ProfileStore";
+import { hasCompleteSitterProfile, resolveSitterImage, useProfiles, type SitterProfile } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest, publicApiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
@@ -27,6 +27,7 @@ function toListing(profile: SitterProfile, id: string): Sitter {
   return {
     id,
     name: profile.name,
+    imageUri: profile.imageUri,
     initials: profile.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
     area: profile.address,
     city: "",
@@ -68,7 +69,8 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
         read<{ sitters: SavedSitter[] }>("/v1/sitters"),
         read<{ ratings: SavedRating[] }>("/v1/sitter-ratings"),
       ]);
-      setRemote(result.sitters);
+      const resolved = await Promise.all(result.sitters.map(async (item) => ({ ...item, profile: await resolveSitterImage(item.profile) ?? item.profile })));
+      setRemote(resolved);
       setRatings(Object.fromEntries(ratingResult.ratings.map((rating) => [
         rating.sitterId === `sitter-${accountId}` ? CURRENT_SITTER_ID : rating.sitterId,
         { average: rating.average, count: rating.count },

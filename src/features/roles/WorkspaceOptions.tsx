@@ -41,7 +41,7 @@ export function WorkspaceOptions({ providersOnly = false, intent = {} }: { provi
       setPending(null);
       if (choice === "owner" && (intent.bookingSitterId || intent.inquiryBusinessId))
         router.replace(complete(choice) ? marketplaceDestination(intent) : { pathname: "/setup-profile", params: intent });
-      else router.replace(complete(choice) ? workspaces[choice].home : "/setup-profile");
+      else router.replace(choice === "owner" || complete(choice) ? workspaces[choice].home : "/setup-profile");
     } catch {
       setError("This workspace could not be opened. Please try again.");
     } finally {

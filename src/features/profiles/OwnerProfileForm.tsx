@@ -57,6 +57,7 @@ function Field({
   placeholder,
   multiline = false,
   emailField = false,
+  readOnly = false,
   error,
 }: {
   label: string;
@@ -65,15 +66,17 @@ function Field({
   placeholder: string;
   multiline?: boolean;
   emailField?: boolean;
+  readOnly?: boolean;
   error?: string;
 }) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        accessibilityLabel={label}
+        accessibilityLabel={readOnly ? `${label}, read only` : label}
         value={value}
         onChangeText={onChange}
+        editable={!readOnly}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
@@ -81,7 +84,7 @@ function Field({
         autoCapitalize={emailField ? "none" : undefined}
         autoComplete={emailField ? "email" : undefined}
         textAlignVertical={multiline ? "top" : "center"}
-        style={[styles.input, multiline && styles.multiline]}
+        style={[styles.input, multiline && styles.multiline, readOnly && styles.readOnlyInput]}
       />
       {error && (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -131,6 +134,8 @@ function hasErrors(errors: Errors) {
 
 export function OwnerProfileForm({
   initial,
+  registeredEmail,
+  registeredName,
   save,
   mode = "setup",
   selectedPetIndex = 0,
@@ -138,6 +143,8 @@ export function OwnerProfileForm({
   intent,
 }: {
   initial: OwnerProfile | null;
+  registeredEmail: string;
+  registeredName: string;
   save: (value: OwnerProfile) => Promise<void>;
   mode?: "setup" | "owner" | "pet" | "add-pet";
   selectedPetIndex?: number;
@@ -145,8 +152,8 @@ export function OwnerProfileForm({
   intent?: MarketplaceIntent;
 }) {
   const { showFeedback } = useFeedback();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [email, setEmail] = useState(initial?.email ?? "");
+  const [name, setName] = useState(initial?.name || registeredName);
+  const email = registeredEmail;
   const [address, setAddress] = useState(initial?.address ?? "");
   const [petCount] = useState(
     mode === "add-pet"
@@ -389,7 +396,7 @@ export function OwnerProfileForm({
       <Text style={styles.subtitle}>
         {step === 0
           ? mode === "owner"
-            ? "Update your name, email, and address."
+            ? "Update your name and address."
             : petCount > 0
               ? "Review your details, then finish the pet profiles already started."
               : "Add your details now. You can create pet profiles from your home screen later."
@@ -431,12 +438,10 @@ export function OwnerProfileForm({
           <Field
             label="Email"
             value={email}
-            onChange={(value) => {
-              setEmail(value);
-              clearError("email");
-            }}
+            onChange={() => undefined}
             placeholder="you@example.com"
             emailField
+            readOnly
             error={errors.email}
           />
           <Field
@@ -777,6 +782,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   multiline: { minHeight: 96 },
+  readOnlyInput: { backgroundColor: colors.surfaceMuted, color: colors.textMuted },
   counter: {
     alignSelf: "flex-start",
     flexDirection: "row",

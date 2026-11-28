@@ -45,6 +45,10 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       return;
     }
     const accountId = response.locals.userId as string;
+    if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
+      response.status(422).json({ error: "Sitter picture must belong to your account." });
+      return;
+    }
     const result = await inTransaction(pool, async (client) => {
       const existing = await client.query<SitterRow>(
         "select account_id, profile from public.petsy_sitter_profiles where account_id = $1 for update",
@@ -58,13 +62,16 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
         );
         if (occupied.rows.length) return { status: 409, sitter: null };
       }
+      const profile = { ...parsed.data,
+        photoPath: parsed.data.photoPath === undefined
+          ? existing.rows[0]?.profile.photoPath ?? null : parsed.data.photoPath };
       const saved = await client.query<SitterRow>(
       `insert into public.petsy_sitter_profiles (account_id, profile)
        select id, $2::jsonb from public.petsy_accounts
        where id = $1 and active_role = 'sitter'
        on conflict (account_id) do update set profile = excluded.profile, updated_at = now()
        returning account_id, profile`,
-      [accountId, JSON.stringify(parsed.data)],
+      [accountId, JSON.stringify(profile)],
       );
       return { status: saved.rows[0] ? 200 : 403, sitter: saved.rows[0]?.profile ?? null };
     });

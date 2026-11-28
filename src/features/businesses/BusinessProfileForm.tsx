@@ -8,6 +8,7 @@ import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { Screen } from "@/components/ui/Screen";
 import { PetSelectField } from "@/features/profiles/PetSelectField";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
+import { ProfileImageField } from "@/features/profiles/ProfileImage";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
@@ -46,6 +47,8 @@ export function BusinessProfileForm({
   const [name, setName] = useState(source?.name ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
   const [address, setAddress] = useState(source?.address ?? "");
+  const [logoUri, setLogoUri] = useState(source?.logoUri ?? null);
+  const [logoPath, setLogoPath] = useState(source?.logoPath ?? null);
   const [imageUris, setImageUris] = useState(source?.imageUris ?? []);
   const [services, setServices] = useState<BusinessService[]>(
     source?.services.map((service) => ({
@@ -107,7 +110,7 @@ export function BusinessProfileForm({
   }
 
   async function submit() {
-    if (savingRef.current) return;
+    if (savingRef.current || picking) return;
     const nextErrors: Errors = {};
     if (name.trim().length < 2 || name.trim().length > 80)
       nextErrors.name = "Enter a business name (2–80 characters).";
@@ -137,6 +140,8 @@ export function BusinessProfileForm({
         name: name.trim(),
         description: description.trim(),
         address: address.trim(),
+        logoUri,
+        logoPath,
         imageUris,
         services: services.map((service) => ({
           ...service,
@@ -181,6 +186,25 @@ export function BusinessProfileForm({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Business details</Text>
+        <ProfileImageField
+          label="Business logo or profile picture"
+          uri={logoUri}
+          name={name}
+          kind="business"
+          picking={picking === "logo"}
+          disabled={saving || Boolean(picking)}
+          onPick={() => { void (async () => {
+            setPicking("logo");
+            setSaveError(null);
+            try {
+              const selected = await pickProfileImage("business-logo-photos", false);
+              if (selected) { setLogoUri(selected); setLogoPath(null); }
+            } catch (cause) {
+              setSaveError(cause instanceof Error ? cause.message : "The picture could not be added. Please try again.");
+            } finally { setPicking(null); }
+          })(); }}
+          onRemove={() => { setLogoUri(null); setLogoPath(null); }}
+        />
         <Field
           label="Business name"
           value={name}

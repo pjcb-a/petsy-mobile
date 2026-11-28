@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { OwnerProfile } from "@/features/profiles/ProfileStore";
+import { useAuth } from "@/features/auth/AuthStore";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -19,6 +20,7 @@ export function OwnerProfileSettings({
 }: {
   profile: OwnerProfile | null;
 }) {
+  const { user } = useAuth();
   return (
     <>
       <Text style={styles.sectionTitle}>Your profile</Text>
@@ -41,7 +43,7 @@ export function OwnerProfileSettings({
         {profile ? (
           <>
             <Detail label="Name" value={profile.name} />
-            <Detail label="Email" value={profile.email || "Not set"} />
+            <Detail label="Email" value={user?.email || "Not set"} />
             <Detail label="Address or neighborhood" value={profile.address} />
           </>
         ) : (

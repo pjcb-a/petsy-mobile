@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -25,6 +25,8 @@ import type { CareService } from "@/features/sitters/model";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { pickProfileImage } from "./pickProfileImage";
+import { ProfileImageField } from "./ProfileImage";
 
 import { PetSelectField, type PetOption } from "./PetSelectField";
 import {
@@ -101,9 +103,11 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
 
 export function SitterProfileForm({
   initial,
+  registeredName,
   save,
 }: {
   initial: SitterProfile | null;
+  registeredName: string;
   save: (profile: SitterProfile) => Promise<void>;
 }) {
   const {
@@ -140,6 +144,7 @@ export function SitterProfileForm({
   return (
     <ReadySitterProfileForm
       initial={initial}
+      registeredName={registeredName}
       save={save}
       getSavedRange={(date) => getRanges(CURRENT_SITTER_ID, date)[0]}
       isDateClosed={(date) => isDateClosed(CURRENT_SITTER_ID, date)}
@@ -150,12 +155,14 @@ export function SitterProfileForm({
 
 function ReadySitterProfileForm({
   initial,
+  registeredName,
   save,
   getSavedRange,
   isDateClosed,
   setDateRanges,
 }: {
   initial: SitterProfile | null;
+  registeredName: string;
   save: (profile: SitterProfile) => Promise<void>;
   getSavedRange: (date: string) => TimeRange | undefined;
   isDateClosed: (date: string) => boolean;
@@ -182,9 +189,12 @@ function ReadySitterProfileForm({
         },
       }
     : { ...emptySchedule, mode: "weekly", weeklyRanges: {} };
-  const [name, setName] = useState(source?.name ?? "");
+  const [name, setName] = useState(source?.name || registeredName);
   const [address, setAddress] = useState(source?.address ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
+  const [imageUri, setImageUri] = useState(source?.imageUri ?? null);
+  const [photoPath, setPhotoPath] = useState(source?.photoPath ?? null);
+  const [pickingImage, setPickingImage] = useState(false);
   const careApproach = source?.listing?.careApproach ?? "";
   const [experienceYears, setExperienceYears] = useState(
     source?.listing
@@ -227,6 +237,7 @@ function ReadySitterProfileForm({
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const editing = !!initial?.listing;
   const savedExperience = source?.listing
@@ -305,6 +316,7 @@ function ReadySitterProfileForm({
   }
 
   async function submit() {
+    if (savingRef.current || pickingImage) return;
     const nextErrors: Record<string, string> = {};
     if (name.trim().length < 2 || name.trim().length > 80)
       nextErrors.name = "Enter a name between 2 and 80 characters.";
@@ -387,6 +399,7 @@ function ReadySitterProfileForm({
       setSaveError("Please review your listing details and try again.");
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setSaveError(null);
     try {
@@ -394,6 +407,8 @@ function ReadySitterProfileForm({
         name: name.trim(),
         address: address.trim(),
         description: description.trim(),
+        imageUri,
+        photoPath,
         schedule,
         listing,
       });
@@ -417,6 +432,7 @@ function ReadySitterProfileForm({
         "Your listing or its availability could not be fully saved. Please try again.",
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -449,6 +465,25 @@ function ReadySitterProfileForm({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>About you</Text>
+        <ProfileImageField
+          label="Profile picture"
+          uri={imageUri}
+          name={name}
+          kind="sitter"
+          picking={pickingImage}
+          disabled={saving}
+          onPick={() => { void (async () => {
+            setPickingImage(true);
+            setSaveError(null);
+            try {
+              const selected = await pickProfileImage("sitter-photos");
+              if (selected) { setImageUri(selected); setPhotoPath(null); }
+            } catch (cause) {
+              setSaveError(cause instanceof Error ? cause.message : "The picture could not be added. Please try again.");
+            } finally { setPickingImage(false); }
+          })(); }}
+          onRemove={() => { setImageUri(null); setPhotoPath(null); }}
+        />
         <Field
           label="Your name"
           value={name}

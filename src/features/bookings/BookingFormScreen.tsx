@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { Link, router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -89,9 +90,7 @@ export function BookingFormScreen({
       </Text>
 
       <View style={styles.sitterCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.initials}>{sitter.initials}</Text>
-        </View>
+        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={44} />
         <View style={styles.sitterCopy}>
           <Text style={styles.sitterLabel}>Planning with</Text>
           <Text style={styles.sitterName}>{sitter.name}</Text>

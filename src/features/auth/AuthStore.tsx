@@ -13,7 +13,7 @@ type AuthValue = {
   isReady: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<boolean>;
+  signUp: (email: string, password: string, name: string) => Promise<boolean>;
   handleAuthCallback: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -86,11 +86,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setError(null);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string) => {
+  const signUp = useCallback(async (email: string, password: string, name: string) => {
     const { data, error: signUpError } = await getSupabase().auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: getAuthRedirectUrl() },
+      options: { emailRedirectTo: getAuthRedirectUrl(), data: { full_name: name.trim() } },
     });
     if (signUpError) throw new Error(signUpError.message);
     if (data.session) setSession(data.session);

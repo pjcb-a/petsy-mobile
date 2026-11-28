@@ -7,7 +7,7 @@ import { apiRequest, publicApiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 import type { BusinessProfile } from "./model";
-import { resolveBusinessImages } from "./businessImageStorage";
+import { resolveBusinessImages, resolveBusinessLogo } from "./businessImageStorage";
 
 type DirectoryValue = {
   businesses: BusinessProfile[];
@@ -39,13 +39,13 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
         ? await apiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses")
         : await publicApiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses");
       if (!accountId) {
-        setRemote(result.businesses);
+        setRemote(await Promise.all(result.businesses.map(resolveBusinessLogo)));
         setIsReady(true);
         return;
       }
       const resolved = await Promise.allSettled(result.businesses.map(resolveBusinessImages));
-      setRemote(result.businesses.map((item, index) =>
-        resolved[index].status === "fulfilled" ? resolved[index].value ?? item : item));
+      setRemote(await Promise.all(result.businesses.map((item, index) =>
+        resolved[index].status === "fulfilled" ? resolved[index].value ?? item : resolveBusinessLogo(item))));
       setIsReady(true);
     } catch {
       setError("Businesses could not be loaded. Please try again.");

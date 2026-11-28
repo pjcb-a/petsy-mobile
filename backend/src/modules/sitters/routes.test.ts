@@ -49,6 +49,11 @@ test("sitter route saves only for the verified sitter account and returns direct
       body: JSON.stringify({ name: "Incomplete" }) });
     assert.equal(invalid.status, 422);
     assert.equal(writes.length, 0);
+    const otherPhoto = "sitter/c33576f1-0371-45a8-865e-829ee990174e/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg";
+    const wrongPhoto = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, photoPath: otherPhoto }) });
+    assert.equal(wrongPhoto.status, 422);
     const wrongRole = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
       body: JSON.stringify(validSitter) });
@@ -57,6 +62,12 @@ test("sitter route saves only for the verified sitter account and returns direct
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
       body: JSON.stringify(validSitter) });
     assert.equal(saved.status, 200);
+    const ownPhoto = `sitter/${sitterId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`;
+    const savedPhoto = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, photoPath: ownPhoto }) });
+    assert.equal(savedPhoto.status, 200);
+    assert.equal(JSON.parse(writes.at(-1)?.[1] as string).photoPath, ownPhoto);
     assert.equal(writes[0]?.[0], "c33576f1-0371-45a8-865e-829ee990174e");
     assert.equal(writes[1]?.[0], sitterId);
     booked = true;

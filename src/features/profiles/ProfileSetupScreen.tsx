@@ -3,6 +3,7 @@ import { ActivityIndicator, Text } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors } from "@/styles/global";
@@ -21,6 +22,9 @@ export function ProfileSetupScreen() {
     inquiryBusinessId?: string;
   }>();
   const { role, accountId, isReady: roleReady } = useRole();
+  const { user, isReady: authReady } = useAuth();
+  const metadata = user?.user_metadata;
+  const registeredName = typeof metadata?.full_name === "string" ? metadata.full_name : typeof metadata?.name === "string" ? metadata.name : "";
   const {
     owner,
     sitter,
@@ -32,7 +36,7 @@ export function ProfileSetupScreen() {
     saveBusiness,
     retryLoad,
   } = useProfiles();
-  if (!roleReady || !isReady) {
+  if (!authReady || !user || !roleReady || !isReady) {
     return (
       <Screen>
         {error ? (
@@ -86,8 +90,10 @@ export function ProfileSetupScreen() {
           : "setup";
   return role === "owner" ? (
     <OwnerProfileForm
-      key={`owner-${mode}-${petIndex}`}
+      key={`owner-${user.id}-${mode}-${petIndex}`}
       initial={owner}
+      registeredEmail={user.email ?? ""}
+      registeredName={registeredName}
       save={saveOwner}
       mode={mode}
       selectedPetIndex={petIndex}
@@ -96,8 +102,9 @@ export function ProfileSetupScreen() {
     />
   ) : role === "sitter" ? (
     <SitterProfileForm
-      key="sitter"
+      key={`sitter-${user.id}`}
       initial={sitter}
+      registeredName={registeredName}
       save={saveSitter}
     />
   ) : (

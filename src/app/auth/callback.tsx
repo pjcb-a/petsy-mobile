@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/branding/BrandMark";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAuth } from "@/features/auth/AuthStore";
+import { AuthBackButton } from "@/features/auth/AuthBackButton";
 import { consumeAuthIntent } from "@/features/auth/authRedirect";
 import { hasMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -30,7 +31,7 @@ export default function AuthCallbackRoute() {
       try {
         await handleAuthCallback(url);
         const intent = await consumeAuthIntent().catch(() => ({}));
-        if (active) router.replace(hasMarketplaceIntent(intent) ? { pathname: "/choose-role", params: intent } : "/");
+        if (active) router.replace(hasMarketplaceIntent(intent) ? { pathname: "/choose-role", params: intent } : "/choose-role");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not confirm your account.");
       }
@@ -48,6 +49,7 @@ export default function AuthCallbackRoute() {
   }, [handleAuthCallback]);
 
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <View style={styles.back}><AuthBackButton fallback="/sign-in" label="Back to sign in" useHistory={false} /></View>
     <View style={styles.card}>
       <BrandMark />
       <View style={[styles.statusIcon, error && styles.errorIcon]}>
@@ -62,6 +64,7 @@ export default function AuthCallbackRoute() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, backgroundColor: colors.background },
+  back: { position: "absolute", top: spacing.xl, left: spacing.xl },
   card: { width: "100%", maxWidth: 480, alignItems: "center", padding: spacing.xxl, gap: spacing.md, borderRadius: radius.modal, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   statusIcon: { width: 60, height: 60, alignItems: "center", justifyContent: "center", marginTop: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
   errorIcon: { backgroundColor: colors.errorSoft },

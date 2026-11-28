@@ -9,6 +9,7 @@ export type Sitter = {
   id: string;
   name: string;
   initials: string;
+  imageUri?: string | null;
   area: string;
   city: string;
   petTypes: string[];

@@ -31,16 +31,18 @@ const roleLabels: Record<AppRole, string> = {
 export function RoleGate({
   forRole,
   intent,
+  requireComplete = forRole !== "owner",
   children,
-}: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent }>) {
-  return <RequireAuth intent={intent}><ReadyRoleGate forRole={forRole} intent={intent}>{children}</ReadyRoleGate></RequireAuth>;
+}: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete?: boolean }>) {
+  return <RequireAuth intent={intent}><ReadyRoleGate forRole={forRole} intent={intent} requireComplete={requireComplete}>{children}</ReadyRoleGate></RequireAuth>;
 }
 
 function ReadyRoleGate({
   forRole,
   intent,
+  requireComplete,
   children,
-}: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent }>) {
+}: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete: boolean }>) {
   const { role, accountId, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
@@ -87,7 +89,7 @@ function ReadyRoleGate({
     return <ForbiddenState description="This business profile belongs to another account." />;
   if (
     forRole === "owner"
-      ? !hasCompleteOwnerProfile(owner)
+      ? requireComplete && !hasCompleteOwnerProfile(owner)
       : forRole === "sitter"
         ? !hasCompleteSitterProfile(sitter)
         : !hasCompleteBusinessProfile(business)

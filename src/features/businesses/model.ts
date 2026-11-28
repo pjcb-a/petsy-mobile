@@ -16,6 +16,8 @@ export type BusinessProfileInput = {
   name: string;
   description: string;
   address: string;
+  logoUri?: string | null;
+  logoPath?: string | null;
   imageUris: string[];
   imagePaths?: string[] | null;
   services: BusinessService[];
@@ -34,6 +36,8 @@ export function isBusinessProfile(value: unknown): value is BusinessProfile {
       typeof business.name !== "string" || business.name.trim().length < 2 || business.name.length > 80 ||
       typeof business.description !== "string" || business.description.trim().length < 10 || business.description.length > 500 ||
       typeof business.address !== "string" || business.address.trim().length < 5 || business.address.length > 200 ||
+      (business.logoUri !== undefined && business.logoUri !== null && typeof business.logoUri !== "string") ||
+      (business.logoPath !== undefined && business.logoPath !== null && typeof business.logoPath !== "string") ||
       !isImages(business.imageUris) || !isImagePaths(business.imagePaths) || !Array.isArray(business.services) ||
       business.services.length < 1 || business.services.length > 10) return false;
   const serviceIds = new Set<string>();
