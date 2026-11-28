@@ -5,6 +5,7 @@ export type BusinessInquiry = {
   serviceName: string;
   message: string;
   createdAt: string;
+  handledAt?: string | null;
   businessName?: string;
   senderName?: string;
   senderEmail?: string;

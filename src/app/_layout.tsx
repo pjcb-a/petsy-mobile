@@ -11,6 +11,7 @@ import { FeedbackProvider } from "@/components/ui/FeedbackProvider";
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
 import { AuthProvider, useAuth } from "@/features/auth/AuthStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
+import { NotificationProvider } from "@/features/notifications/NotificationStore";
 import { BusinessDirectoryProvider } from "@/features/businesses/BusinessDirectoryStore";
 import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { ProfileProvider } from "@/features/profiles/ProfileStore";
@@ -58,12 +59,14 @@ function AccountWorkspace() {
             <SitterDirectoryProvider>
               <AvailabilityProvider>
                 <BookingProvider>
+                  <NotificationProvider>
                   <BusinessDirectoryProvider>
                     <BusinessReviewsProvider>
                       <StatusBar style="dark" />
                       <Stack screenOptions={{ headerShown: false }} />
                     </BusinessReviewsProvider>
                   </BusinessDirectoryProvider>
+                  </NotificationProvider>
                 </BookingProvider>
               </AvailabilityProvider>
             </SitterDirectoryProvider>

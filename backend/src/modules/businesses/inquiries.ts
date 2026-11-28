@@ -16,6 +16,7 @@ type InquiryRow = {
   service_name: string;
   message: string;
   created_at: Date | string;
+  handled_at?: Date | string | null;
   business_name?: string;
   sender_name?: string;
   sender_email?: string;
@@ -36,6 +37,7 @@ function toInquiry(row: InquiryRow) {
     serviceName: row.service_name,
     message: row.message,
     createdAt: new Date(row.created_at).toISOString(),
+    ...(row.handled_at !== undefined ? { handledAt: row.handled_at ? new Date(row.handled_at).toISOString() : null } : {}),
     ...(row.business_name ? { businessName: row.business_name } : {}),
     ...(row.sender_name ? { senderName: row.sender_name } : {}),
     ...(row.sender_email ? { senderEmail: row.sender_email } : {}),
@@ -105,7 +107,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
     }
     const result = await pool.query<InquiryRow>(
       `select inquiry.id, inquiry.business_owner_id, inquiry.sender_id, inquiry.service_id,
-              inquiry.service_name, inquiry.message, inquiry.created_at,
+              inquiry.service_name, inquiry.message, inquiry.created_at, inquiry.handled_at,
               sender.name as sender_name, sender.email as sender_email
        from public.petsy_business_inquiries inquiry
        join public.petsy_owner_profiles sender on sender.account_id = inquiry.sender_id
@@ -124,7 +126,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
     }
     const result = await pool.query<InquiryRow>(
       `select inquiry.id, inquiry.business_owner_id, inquiry.sender_id, inquiry.service_id,
-              inquiry.service_name, inquiry.message, inquiry.created_at,
+              inquiry.service_name, inquiry.message, inquiry.created_at, inquiry.handled_at,
               business.name as business_name
        from public.petsy_business_inquiries inquiry
        join public.petsy_businesses business on business.account_id = inquiry.business_owner_id
@@ -133,5 +135,32 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool) {
       [accountId],
     );
     response.json({ inquiries: result.rows.map(toInquiry) });
+  });
+
+  app.put("/v1/me/business/inquiries/:id/handled", async (request, response) => {
+    const id = request.params.id;
+    if (typeof id !== "string" || !z.uuid().safeParse(id).success) {
+      response.status(422).json({ error: "Choose a valid inquiry." });
+      return;
+    }
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<{ id: string; handled_at: Date | string }>(
+      `update public.petsy_business_inquiries inquiry
+       set handled_at = coalesce(inquiry.handled_at, now())
+       where inquiry.id = $1 and inquiry.business_owner_id = $2
+         and exists (select 1 from public.petsy_accounts account
+                     where account.id = $2 and account.active_role = 'pet-business')
+       returning inquiry.id, inquiry.handled_at`,
+      [id, accountId],
+    );
+    if (!result.rows[0]) {
+      response.status(404).json({ error: "Inquiry unavailable." });
+      return;
+    }
+    const pending = await pool.query<{ count: string }>(
+      `select count(*)::text as count from public.petsy_business_inquiries
+       where business_owner_id = $1 and handled_at is null`, [accountId],
+    );
+    response.json({ id, handledAt: new Date(result.rows[0].handled_at).toISOString(), pendingCount: Number(pending.rows[0]?.count ?? 0) });
   });
 }
