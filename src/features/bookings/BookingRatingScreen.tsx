@@ -94,7 +94,7 @@ export function BookingRatingScreen({
         <Text style={styles.title}>Booking unavailable</Text>
         <PrimaryButton
           label="Back to bookings"
-          onPress={() => router.replace("/bookings")}
+          onPress={() => router.dismissTo("/bookings")}
         />
       </Screen>
     );
@@ -108,7 +108,7 @@ export function BookingRatingScreen({
         </Text>
         <PrimaryButton
           label="Back to bookings"
-          onPress={() => router.replace("/bookings")}
+          onPress={() => router.dismissTo("/bookings")}
         />
       </Screen>
     );
@@ -127,7 +127,7 @@ export function BookingRatingScreen({
         <PrimaryButton
           label="View booking status"
           onPress={() =>
-            router.replace({
+            router.dismissTo({
               pathname: "/bookings/status/[id]",
               params: { id: booking.id },
             })
@@ -142,7 +142,7 @@ export function BookingRatingScreen({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.replace({
+          router.dismissTo({
             pathname: "/bookings/status/[id]",
             params: { id: booking.id },
           })

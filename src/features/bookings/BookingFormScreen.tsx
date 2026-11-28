@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
-import { Link, router } from "expo-router";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
@@ -44,9 +44,7 @@ export function BookingFormScreen({
         <Text style={styles.subtitle}>
           We could not find this sitter profile.
         </Text>
-        <Link href="/sitters" style={styles.link}>
-          Find a sitter
-        </Link>
+        <Pressable accessibilityRole="button" onPress={() => router.dismissTo("/sitters")} style={styles.backButton}><Text style={styles.link}>Find a sitter</Text></Pressable>
       </Screen>
     );
   }
@@ -54,8 +52,10 @@ export function BookingFormScreen({
   if (isBackendConfigured && sitter.id === CURRENT_SITTER_ID) return <Screen>
     <Text style={styles.title}>This is your listing</Text>
     <Text style={styles.subtitle}>You cannot request care from your own sitter listing.</Text>
-    <Link href="/sitters" style={styles.link}>Find sitters</Link>
+    <Pressable accessibilityRole="button" onPress={() => router.dismissTo("/sitters")} style={styles.backButton}><Text style={styles.link}>Find sitters</Text></Pressable>
   </Screen>;
+
+  const returnToSitter = () => router.dismissTo({ pathname: "/sitters/[id]", params: { id: sitter.id } });
 
   if (!owner?.pets.length) return <Screen>
     <Text style={styles.title}>Add a pet to request care</Text>
@@ -63,24 +63,20 @@ export function BookingFormScreen({
     <View style={styles.addPetAction}>
       <PrimaryButton label="Add a pet" onPress={() => router.push({ pathname: "/setup-profile", params: { section: "add-pet", bookingSitterId: sitter.id } })} />
     </View>
-    <Link href={{ pathname: "/sitters/[id]", params: { id: sitter.id } }} style={styles.link}>Back to sitter profile</Link>
+    <Pressable accessibilityRole="button" onPress={returnToSitter} style={styles.backButton}><Text style={styles.link}>Back to sitter profile</Text></Pressable>
   </Screen>;
 
   return (
     <Screen>
-      <Link
-        href={{ pathname: "/sitters/[id]", params: { id: sitter.id } }}
-        asChild
+      <Pressable
+        accessibilityLabel={`Back to ${sitter.name}'s profile`}
+        accessibilityRole="button"
+        onPress={returnToSitter}
+        style={styles.backButton}
       >
-        <Pressable
-          accessibilityLabel={`Back to ${sitter.name}'s profile`}
-          accessibilityRole="button"
-          style={styles.backButton}
-        >
-          <Ionicons name="arrow-back" size={20} color={colors.primary} />
-          <Text style={styles.backText}>Sitter profile</Text>
-        </Pressable>
-      </Link>
+        <Ionicons name="arrow-back" size={20} color={colors.primary} />
+        <Text style={styles.backText}>Sitter profile</Text>
+      </Pressable>
 
       <Text style={styles.eyebrow}>BOOK A PET SITTER</Text>
       <Text style={styles.title}>Request care for your pets</Text>

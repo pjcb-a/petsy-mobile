@@ -30,7 +30,7 @@ export function BusinessReviewScreen({ businessId }: { businessId: string | unde
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const back = () => router.replace(business ? { pathname: "/stores/[id]", params: { id: business.id } } : "/stores");
+  const back = () => router.dismissTo(business ? { pathname: "/stores/[id]", params: { id: business.id } } : "/stores");
 
   async function submit() {
     if (!business || savingRef.current) return;
@@ -54,7 +54,7 @@ export function BusinessReviewScreen({ businessId }: { businessId: string | unde
 
   if (!business && !directoryReady) return <Screen><LoadingState label="Loading business details…" /></Screen>;
   if (!business && directoryError) return <Screen><Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text><PrimaryButton label="Try again" onPress={() => { void retryDirectory(); }} /></Screen>;
-  if (!business) return <Screen><Text style={styles.title}>Business unavailable</Text><PrimaryButton label="Back to Stores" onPress={() => router.replace("/stores")} /></Screen>;
+  if (!business) return <Screen><Text style={styles.title}>Business unavailable</Text><PrimaryButton label="Back to Stores" onPress={() => router.dismissTo("/stores")} /></Screen>;
   if (!isReady || loadError) return <Screen>
     {loadError ? <View style={styles.section}><Text accessibilityRole="alert" style={styles.error}>{loadError}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View> : <LoadingState label="Loading reviews…" />}
   </Screen>;
