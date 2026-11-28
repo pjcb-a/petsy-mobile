@@ -100,7 +100,7 @@ export function PetManagementScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace("/settings")}
+          onPress={() => router.dismissTo("/settings")}
           style={styles.back}
         >
           <Ionicons name="arrow-back" color={colors.primary} size={19} />

@@ -29,7 +29,7 @@ export function BusinessInquiryFormScreen({ businessId }: { businessId: string |
   const selectedServiceId = business?.services.some((service) => service.id === serviceId)
     ? serviceId!
     : business?.services[0]?.id ?? "";
-  const back = () => router.replace(business ? { pathname: "/stores/[id]", params: { id: business.id } } : "/stores");
+  const back = () => router.dismissTo(business ? { pathname: "/stores/[id]", params: { id: business.id } } : "/stores");
 
   async function send() {
     if (!business || busyRef.current) return;
@@ -59,7 +59,7 @@ export function BusinessInquiryFormScreen({ businessId }: { businessId: string |
   if (!business) return <Screen>
     <Text style={styles.title}>Business unavailable</Text>
     {directoryError ? <Text accessibilityRole="alert" style={styles.error}>{directoryError}</Text> : null}
-    <PrimaryButton label={directoryError ? "Try again" : "Browse businesses"} onPress={() => { if (directoryError) void retryLoad(); else router.replace("/stores"); }} />
+    <PrimaryButton label={directoryError ? "Try again" : "Browse businesses"} onPress={() => { if (directoryError) void retryLoad(); else router.dismissTo("/stores"); }} />
   </Screen>;
   if (business.ownerAccountId === accountId) return <Screen>
     <Text style={styles.title}>This is your business</Text>

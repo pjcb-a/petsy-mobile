@@ -49,7 +49,7 @@ export function SitterProfileScreen({
   const reduceMotion = useReducedMotion();
   const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
-  const returnToResults = () => router.canGoBack() ? router.back() : router.replace("/sitters");
+  const returnToResults = () => router.dismissTo("/sitters");
 
   useEffect(() => {
     if (remoteListing) void retryAvailability();

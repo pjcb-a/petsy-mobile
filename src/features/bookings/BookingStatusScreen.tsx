@@ -85,7 +85,7 @@ export function BookingStatusScreen({
         <Text style={styles.title}>Booking unavailable</Text>
         <PrimaryButton
           label="Back to bookings"
-          onPress={() => router.replace("/bookings")}
+          onPress={() => router.dismissTo("/bookings")}
         />
       </Screen>
     );
@@ -94,7 +94,7 @@ export function BookingStatusScreen({
     <Screen>
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.replace("/bookings")}
+        onPress={() => router.dismissTo("/bookings")}
         style={styles.back}
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />

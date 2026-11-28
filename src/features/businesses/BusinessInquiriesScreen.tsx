@@ -61,7 +61,7 @@ export function BusinessInquiriesScreen({ mode }: { mode: "owner" | "business" }
   };
 
   return <View style={styles.fill}><Screen>
-    <Pressable accessibilityRole="button" onPress={() => router.replace(mode === "owner" ? "/home" : "/business/home")} style={styles.back}><Ionicons name="arrow-back" color={colors.primary} size={19} /><Text style={styles.backText}>{mode === "owner" ? "Home" : "Business home"}</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => router.dismissTo(mode === "owner" ? "/home" : "/business/home")} style={styles.back}><Ionicons name="arrow-back" color={colors.primary} size={19} /><Text style={styles.backText}>{mode === "owner" ? "Home" : "Business home"}</Text></Pressable>
     <Text style={styles.eyebrow}>{mode === "owner" ? "YOUR REQUESTS" : "PET BUSINESS"}</Text>
     <Text style={styles.title}>{mode === "owner" ? "Business inquiries" : "Customer inquiries"}</Text>
     <Text style={styles.body}>{mode === "owner" ? "Messages you sent to pet businesses. They can reply using your profile email." : "Messages from pet owners. Reply using the email shown with each inquiry."}</Text>
