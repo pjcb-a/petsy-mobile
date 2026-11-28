@@ -1,4 +1,4 @@
--- Apply after 0009_business_inquiries.sql.
+-- Apply after 0010_email_notifications.sql.
 alter table public.petsy_business_inquiries
   add column if not exists handled_at timestamptz;
 
