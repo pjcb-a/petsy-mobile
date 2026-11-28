@@ -19,6 +19,7 @@ const config: BackendConfig = {
 
 test("business inquiries require an owner session and reach only the business inbox", async () => {
   const writes: unknown[][] = [];
+  let handledAt: Date | null = null;
   const emailEvents: string[] = [];
   const row = {
     id: "d44576f1-0371-45a8-865e-829ee990174e",
@@ -37,8 +38,15 @@ test("business inquiries require an owner session and reach only the business in
       if (sql.includes("select name, email from public.petsy_owner_profiles")) return { rows: [{ name: "Nina", email: "nina@example.com" }] };
       if (sql.includes("select name, services from public.petsy_businesses")) return { rows: [{ name: "Paws and Co.", services: [{ id: "grooming", name: "Grooming" }] }] };
       if (sql.includes("insert into public.petsy_business_inquiries")) { writes.push(values ?? []); return { rows: [row] }; }
+      if (sql.includes("update public.petsy_business_inquiries inquiry")) {
+        if (values?.[0] !== row.id || values?.[1] !== businessOwnerId) return { rows: [] };
+        handledAt ??= new Date("2026-11-22T09:00:00Z");
+        return { rows: [{ id: row.id, handled_at: handledAt }] };
+      }
+      if (sql.includes("count(*)::text as count from public.petsy_business_inquiries"))
+        return { rows: [{ count: handledAt ? "0" : "1" }] };
       if (sql.includes("from public.petsy_business_inquiries inquiry")) return { rows: [
-        { ...row, ...(sql.includes("sender.name") ? { sender_name: "Nina", sender_email: "nina@example.com" } : { business_name: "Paws and Co." }) },
+        { ...row, handled_at: handledAt, ...(sql.includes("sender.name") ? { sender_name: "Nina", sender_email: "nina@example.com" } : { business_name: "Paws and Co." }) },
       ] };
       return { rows: [] };
     },
@@ -77,6 +85,15 @@ test("business inquiries require an owner session and reach only the business in
     const sentList = await fetch(`${base}/v1/me/owner/inquiries`, { headers: { Authorization: "Bearer owner" } });
     assert.equal(sentList.status, 200);
     assert.equal((await sentList.json() as { inquiries: { businessName: string; senderEmail?: string }[] }).inquiries[0].businessName, "Paws and Co.");
+    const handle = (token: string) => fetch(`${base}/v1/me/business/inquiries/${row.id}/handled`, {
+      method: "PUT", headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal((await handle("owner")).status, 404);
+    const updated = await handle("business");
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json() as { pendingCount: number }).pendingCount, 0);
+    const handled = await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer business" } });
+    assert.ok((await handled.json() as { inquiries: { handledAt: string }[] }).inquiries[0].handledAt);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

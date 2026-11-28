@@ -10,6 +10,7 @@ import { EmailNotifications } from "./infrastructure/emailNotifications.js";
 import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
+import { registerNotificationRoutes } from "./modules/notifications/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
 import { registerBusinessInquiryRoutes } from "./modules/businesses/inquiries.js";
 import { registerOwnerRoutes } from "./modules/owners/routes.js";
@@ -49,6 +50,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
   registerBusinessInquiryRoutes(app, pool, notifications);
   registerSitterRoutes(app, pool);
   registerBookingRoutes(app, pool, notifications);
+  registerNotificationRoutes(app, pool);
 
   const onError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
     if (error instanceof Error && error.message === "Origin is not allowed") {

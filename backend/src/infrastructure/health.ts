@@ -10,7 +10,7 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
              from unnest(array[
                'public.petsy_accounts', 'public.petsy_owner_profiles', 'public.petsy_pets',
                'public.petsy_businesses', 'public.petsy_business_reviews',
-               'public.petsy_business_inquiries',
+               'public.petsy_business_inquiries', 'public.petsy_notifications',
                'public.petsy_email_outbox',
                'public.petsy_sitter_profiles', 'public.petsy_sitter_availability',
                'public.petsy_bookings', 'public.petsy_booking_occupancy',
@@ -21,7 +21,10 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
                and attname = 'revision' and not attisdropped)
            and exists (select 1 from pg_attribute
              where attrelid = to_regclass('public.petsy_businesses')
-               and attname = 'image_paths' and not attisdropped) as ready`,
+               and attname = 'image_paths' and not attisdropped)
+           and exists (select 1 from pg_attribute
+             where attrelid = to_regclass('public.petsy_business_inquiries')
+               and attname = 'handled_at' and not attisdropped) as ready`,
       );
       if (!result.rows[0]?.ready) {
         response.status(503).json({ error: "Database schema incomplete" });

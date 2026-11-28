@@ -4,7 +4,9 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { MotionPressable } from "@/components/ui/MotionPressable";
+import { NotificationBadge } from "@/components/ui/NotificationBadge";
 import { useAuth } from "@/features/auth/AuthStore";
+import { useNotifications } from "@/features/notifications/NotificationStore";
 import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -16,6 +18,8 @@ type TabName =
   | "bookings"
   | "inbox"
   | "calendar"
+  | "requests"
+  | "notifications"
   | "settings";
 
 const ownerTabs = [
@@ -46,6 +50,13 @@ const ownerTabs = [
     href: "/bookings",
     icon: "calendar-outline",
     activeIcon: "calendar",
+  },
+  {
+    name: "notifications",
+    label: "Alerts",
+    href: "/notifications",
+    icon: "notifications-outline",
+    activeIcon: "notifications",
   },
   {
     name: "settings",
@@ -86,6 +97,13 @@ const sitterTabs = [
     activeIcon: "calendar",
   },
   {
+    name: "notifications",
+    label: "Alerts",
+    href: "/notifications",
+    icon: "notifications-outline",
+    activeIcon: "notifications",
+  },
+  {
     name: "settings",
     label: "Settings",
     href: "/settings",
@@ -108,6 +126,20 @@ const businessTabs = [
     href: "/",
     icon: "compass-outline",
     activeIcon: "compass",
+  },
+  {
+    name: "requests",
+    label: "Requests",
+    href: "/business/inquiries",
+    icon: "mail-outline",
+    activeIcon: "mail",
+  },
+  {
+    name: "notifications",
+    label: "Alerts",
+    href: "/notifications",
+    icon: "notifications-outline",
+    activeIcon: "notifications",
   },
   {
     name: "settings",
@@ -134,6 +166,7 @@ export function AppTabBar({
 }) {
   const { role } = useRole();
   const { user } = useAuth();
+  const { pendingRequestCount, unreadCount } = useNotifications();
   const [hovered, setHovered] = useState<TabName | null>(null);
   const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home";
   const discoveryTabs = role
@@ -159,10 +192,14 @@ export function AppTabBar({
       <View accessibilityRole="tablist" style={styles.bar}>
         {tabs.map((tab) => {
           const selected = active === tab.name;
+          const badgeCount = mode === "visitor" || role !== mode ? 0
+            : tab.name === "notifications" ? unreadCount
+              : tab.name === "inbox" || tab.name === "requests" ? pendingRequestCount : 0;
+          const badgeLabel = tab.name === "notifications" ? "unread" : "pending";
           return (
             <MotionPressable
               key={tab.name}
-              accessibilityLabel={tab.label}
+              accessibilityLabel={badgeCount > 0 ? `${tab.label}, ${badgeCount} ${badgeLabel}` : tab.label}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {
@@ -178,11 +215,14 @@ export function AppTabBar({
                 hovered === tab.name && !selected && styles.hovered,
               ]}
             >
-              <Ionicons
-                color={selected ? colors.primary : colors.textMuted}
-                name={selected ? tab.activeIcon : tab.icon}
-                size={layout.iconSize - 2}
-              />
+              <View style={styles.iconContainer}>
+                <Ionicons
+                  color={selected ? colors.primary : colors.textMuted}
+                  name={selected ? tab.activeIcon : tab.icon}
+                  size={layout.iconSize - 2}
+                />
+                <NotificationBadge count={badgeCount} />
+              </View>
               <Text
                 numberOfLines={1}
                 style={[styles.label, selected && styles.activeLabel]}
@@ -226,6 +266,7 @@ const styles = StyleSheet.create({
   tab: {
     flexGrow: 1,
     flexBasis: 0,
+    minWidth: 0,
     minHeight: 56,
     borderRadius: radius.pill,
     alignItems: "center",
@@ -233,6 +274,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   selected: { backgroundColor: colors.primarySoft },
+  iconContainer: { width: layout.iconSize - 2, height: layout.iconSize - 2 },
   hovered: { backgroundColor: colors.surfaceMuted },
   label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 10 },
   activeLabel: { color: colors.primary },
