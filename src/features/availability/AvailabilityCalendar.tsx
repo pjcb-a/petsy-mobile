@@ -18,6 +18,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { useAvailability } from "./AvailabilityStore";
 import { calendarTheme } from "./calendarTheme";
+import { DateAvailabilityEditor } from "./DateAvailabilityEditor";
 import { localIsoDate, readableDate, todayIso } from "./dates";
 import { TimeRangeEditor } from "./TimeRangeEditor";
 import { formatDatedTimeRange, type TimeRange } from "./timeSlots";
@@ -38,12 +39,12 @@ export function AvailabilityCalendar({
   const [actionError, setActionError] = useState<string | null>(null);
   const {
     isReady,
+    revision,
     error,
     isBlocked,
     isDateClosed,
     isDateOccupied,
     getRanges,
-    toggleDate,
     setDateRanges,
     retryLoad,
   } = useAvailability();
@@ -70,12 +71,6 @@ export function AvailabilityCalendar({
   const today = todayIso();
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
   const selectedDate = selectedDates[0] ?? null;
-  const selectedBooked = selectedDate
-    ? isDateOccupied(sitterId, selectedDate) || (!remoteSchedule && isDateBooked(bookings, sitterId, selectedDate))
-    : false;
-  const selectedClosed = selectedDate
-    ? isDateClosed(sitterId, selectedDate)
-    : false;
   const firstRange = selectedDate
     ? getRanges(sitterId, selectedDate)[0]
     : undefined;
@@ -121,15 +116,6 @@ export function AvailabilityCalendar({
         disableTouchEvent: !editable || past || booked,
         accessibilityLabel: `${month.toLocaleDateString("en-PH", { month: "long" })} ${day}, ${month.getFullYear()}: ${status}`,
       };
-    }
-  }
-
-  async function handleToggle(date: string) {
-    setActionError(null);
-    try {
-      await toggleDate(sitterId, date);
-    } catch {
-      setActionError("That date could not be updated. Try again.");
     }
   }
 
@@ -260,7 +246,7 @@ export function AvailabilityCalendar({
           </View>
           <Text style={styles.note}>
             {editable
-              ? "Tap dates to edit, or select a week or month. Booked dates cannot be changed."
+              ? "Tap dates to edit, or select a week or month. Accepted reservations remain booked and cannot be changed here."
               : "View open dates here, then use the request button to choose care dates."}
           </Text>
           {isBackendConfigured ? <Pressable
@@ -326,35 +312,17 @@ export function AvailabilityCalendar({
                     </Pressable>
                   ) : null}
                   {editable && editingDate === date ? (
-                    <TimeRangeEditor
-                      key={`${date}-${JSON.stringify(getRanges(sitterId, date)[0] ?? null)}`}
-                      value={getRanges(sitterId, date)[0] ?? null}
-                      disabled={savingTimes}
-                      onSave={(range) => {
-                        void updateTimes(range, [date]);
-                      }}
+                    <DateAvailabilityEditor
+                      key={`${date}-${revision}`}
+                      sitterId={sitterId}
+                      date={date}
+                      pendingCount={bookings.filter((booking) => booking.sitterId === sitterId &&
+                        booking.status === "pending" && booking.dates.includes(date)).length}
+                      onClose={() => setEditingDate(null)}
                     />
                   ) : null}
                 </View>
               ))}
-              {editable &&
-              selectedDates.length === 1 &&
-              !selectedBooked &&
-              firstRange ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void handleToggle(selectedDate);
-                  }}
-                  style={styles.editButton}
-                >
-                  <Text style={styles.editButtonText}>
-                    {selectedClosed
-                      ? "Mark date open"
-                      : "Mark date unavailable"}
-                  </Text>
-                </Pressable>
-              ) : null}
               {editable ? (
                 <View style={styles.timeSection}>
                   <Text style={styles.editorTitle}>

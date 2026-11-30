@@ -29,3 +29,8 @@ export const saveDateRangesSchema = z.object({
 });
 
 export const setDateClosedSchema = z.object({ closed: z.boolean().nullable() });
+export const saveDateOverrideSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("weekly") }).strict(),
+  z.object({ mode: z.literal("closed") }).strict(),
+  z.object({ mode: z.literal("custom"), windows: timeWindowsSchema.refine((windows) => windows.length > 0) }).strict(),
+]);

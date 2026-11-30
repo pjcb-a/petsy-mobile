@@ -20,7 +20,7 @@ type BookingRow = {
 };
 type OwnerRow = { name: string; email: string; address: string; pets: Record<string, unknown>[] };
 type SitterRow = { profile: SitterInput };
-type OverrideRow = { date: string; closed: boolean | null; range: DateOverride["range"] };
+type OverrideRow = DateOverride;
 const columns = "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
 
 class BookingError extends Error {
@@ -41,7 +41,8 @@ function replyError(response: import("express").Response, error: unknown) {
 
 const dateOverrides = async (client: pg.PoolClient, sitterId: string, dates: string[]) => {
   const result = await client.query<OverrideRow>(
-    `select care_date::text as date, closed, time_range as range
+    `select care_date::text as date, closed, time_range as range,
+       override_type as "overrideType", time_ranges as ranges
      from public.petsy_sitter_availability where account_id = $1 and care_date = any($2::date[])`,
     [sitterId, dates],
   );

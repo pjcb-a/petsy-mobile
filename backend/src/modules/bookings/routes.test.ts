@@ -45,6 +45,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   const bookings: Row[] = [];
   let nextRevision = 0;
   const occupancy = new Map<string, string>();
+  let dateOverrides: { date: string; closed: boolean; range: null; overrideType: "custom";
+    ranges: { start: string; end: string; overnight: boolean }[] }[] = [];
   const emailEvents: string[] = [];
   let collisionAtInsert = false;
   const roles = new Map([[sitterId, "sitter"], [owner1, "owner"], [owner2, "owner"]]);
@@ -71,7 +73,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     }
     if (sql.includes("from public.petsy_sitter_profiles where account_id = $1 for update"))
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
-    if (sql.includes("from public.petsy_sitter_availability where account_id")) return { rows: [] };
+    if (sql.includes("from public.petsy_sitter_availability where account_id"))
+      return { rows: dateOverrides.filter((item) => (values[1] as string[]).includes(item.date)) };
     if (sql.includes("from public.petsy_booking_occupancy") && sql.includes("care_date = any"))
       return { rows: (values[1] as string[]).filter((day) => occupancy.has(day) && occupancy.get(day) !== values[2]).map((day) => ({ date: day })) };
     if (sql.includes("from public.petsy_booking_occupancy") && sql.includes("order by"))
@@ -220,6 +223,11 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     const declined = await call("/v1/bookings", "owner2", "POST", laterInput);
     assert.equal(declined.status, 201);
     const declinedId = (await declined.json() as { booking: { id: string } }).booking.id;
+    dateOverrides = [{ date: laterDate, closed: false, range: null, overrideType: "custom",
+      ranges: [{ start: "13:00", end: "17:00", overnight: false }] }];
+    assert.equal((await call(`/v1/bookings/${declinedId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
+    assert.equal(bookings.find((item) => item.id === declinedId)?.status, "pending");
+    dateOverrides = [];
     assert.equal((await call(`/v1/bookings/${declinedId}/status`, "sitter", "PUT", { status: "declined" })).status, 200);
     assert.equal((await call(`/v1/bookings/${declinedId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     const cancelled = await call("/v1/bookings", "owner2", "POST", laterInput);

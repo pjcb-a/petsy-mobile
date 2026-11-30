@@ -37,7 +37,13 @@ export type BookingDetails = BookingRequest & {
   timeEnd?: string;
   timeOvernight?: boolean;
 };
-export type DateOverride = { date: string; closed: boolean | null; range: z.infer<typeof timeRangeSchema> | null };
+export type DateOverride = {
+  date: string;
+  closed: boolean | null;
+  range: z.infer<typeof timeRangeSchema> | null;
+  overrideType?: "closed" | "custom" | null;
+  ranges?: z.infer<typeof timeRangeSchema>[] | null;
+};
 
 export function followingDate(date: string): string {
   const next = new Date(`${date}T12:00:00Z`);
@@ -67,6 +73,8 @@ function legacyRanges(slots: string[]) {
 
 export function effectiveRanges(profile: SitterInput, date: string, override?: DateOverride) {
   const schedule = profile.schedule;
+  if (override?.overrideType === "closed") return [];
+  if (override?.overrideType === "custom") return override.ranges ?? [];
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   const baseOpen = schedule.mode === "custom"
     ? schedule.dates.includes(date)

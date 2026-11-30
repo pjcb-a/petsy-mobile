@@ -55,6 +55,17 @@ test("booking rules use recurring windows and keep legacy and override precedenc
   assert.match(String(validateBookingAgainstSitter({ ...input, timePreference: "11:00" }, profile, new Map(), 1)), /time/);
   const override = { date: monday, closed: false, range: { start: "18:00", end: "21:00", overnight: false } };
   assert.deepEqual(effectiveRanges(profile, monday, override), [override.range]);
+  const custom = { date: monday, closed: false, range: null, overrideType: "custom" as const, ranges: [afternoon] };
+  assert.deepEqual(effectiveRanges(profile, monday, custom), [afternoon]);
+  assert.deepEqual(validateBookingAgainstSitter(input, profile, new Map([[monday, custom]]), 1), { occupied: [monday] });
+  assert.match(String(validateBookingAgainstSitter({ ...input, timePreference: "08:00" }, profile,
+    new Map([[monday, custom]]), 1)), /time/);
+  const closed = { date: monday, closed: true, range: null, overrideType: "closed" as const, ranges: null };
+  assert.deepEqual(effectiveRanges(profile, monday, closed), []);
+  assert.deepEqual(effectiveRanges(profile, monday), [morning, afternoon]);
+  const tuesday = followingDate(monday);
+  assert.deepEqual(effectiveRanges(profile, tuesday), []);
+  assert.deepEqual(effectiveRanges(profile, tuesday, { ...custom, date: tuesday }), [afternoon]);
 });
 
 test("overnight requests require a matching range on every care night", () => {
