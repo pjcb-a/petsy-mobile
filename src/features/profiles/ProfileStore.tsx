@@ -1,8 +1,10 @@
 import {
   isValidTimeRange,
   isValidTimeSlot,
+  isValidTimeWindows,
   type TimeRange,
 } from "@/features/availability/timeSlots";
+import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
 import {
   isBusinessProfile,
   type BusinessProfile,
@@ -49,6 +51,7 @@ export type Schedule = {
   weekdays: number[];
   weeklyTimeSlots?: Record<string, string[]>;
   weeklyRanges?: Record<string, TimeRange>;
+  weeklyWindows?: Record<string, TimeRange[]>;
   dateRanges?: Record<string, TimeRange>;
 };
 export type PetProfile = {
@@ -285,6 +288,14 @@ function isSchedule(value: unknown): value is Schedule {
         Object.entries(item.weeklyRanges).every(
           ([day, range]) => /^[0-6]$/.test(day) && isValidTimeRange(range),
         ))) &&
+    (item.weeklyWindows === undefined ||
+      (!!item.weeklyWindows &&
+        typeof item.weeklyWindows === "object" &&
+        !Array.isArray(item.weeklyWindows) &&
+        Object.entries(item.weeklyWindows).every(
+          ([day, windows]) => /^[0-6]$/.test(day) &&
+            Array.isArray(windows) && isValidTimeWindows(windows),
+        ))) &&
     (item.dateRanges === undefined ||
       (!!item.dateRanges &&
         typeof item.dateRanges === "object" &&
@@ -451,15 +462,7 @@ export function hasCompleteSitterProfile(
       schedule.dates.length > 0 &&
       schedule.dates.every((date) => !!schedule.dateRanges?.[date])
     );
-  if (schedule.mode === "weekly")
-    return (
-      schedule.weekdays.length > 0 &&
-      schedule.weekdays.every(
-        (day) =>
-          !!schedule.weeklyRanges?.[String(day)] ||
-          !!schedule.weeklyTimeSlots?.[String(day)]?.length,
-      )
-    );
+  if (schedule.mode === "weekly") return hasValidWeeklySchedule(schedule);
   return false;
 }
 

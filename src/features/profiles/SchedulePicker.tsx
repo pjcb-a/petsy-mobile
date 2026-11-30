@@ -19,10 +19,12 @@ export function SchedulePicker({
   value,
   onChange,
   audience,
+  showWeekdays = true,
 }: {
   value: Schedule;
   onChange: (next: Schedule) => void;
   audience: "owner" | "sitter";
+  showWeekdays?: boolean;
 }) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function SchedulePicker({
     <View style={styles.wrapper}>
       <Text style={styles.help}>
         {audience === "sitter"
-          ? "Pick one or more dates, or choose weekdays for a repeating schedule. Set one time range for the selection below."
+          ? "Pick specific dates or set repeating hours for each weekday."
           : "Add dates if you already know when you may need care."}
       </Text>
       <View style={styles.modeRow}>
@@ -128,7 +130,7 @@ export function SchedulePicker({
           </Pressable>
         ))}
       </View>
-      {value.mode === "weekly" && (
+      {value.mode === "weekly" && showWeekdays && (
         <View style={styles.weekRow}>
           {DAYS.map((day, index) => (
             <Pressable

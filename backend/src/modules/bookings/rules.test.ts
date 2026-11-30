@@ -35,6 +35,28 @@ test("booking rules validate schedule, time, capacity, overrides and spillover",
   assert.deepEqual(occupiedDates(["2026-12-31"], true), ["2026-12-31", "2027-01-01"]);
 });
 
+test("booking rules use recurring windows and keep legacy and override precedence", () => {
+  const monday = nextWeekday(1);
+  const wednesday = nextWeekday(3);
+  const morning = { start: "08:00", end: "11:00", overnight: false };
+  const afternoon = { start: "13:00", end: "17:00", overnight: false };
+  const profile: SitterInput = {
+    ...validSitter,
+    schedule: { ...validSitter.schedule, weeklyWindows: { "1": [morning, afternoon] } },
+  } as SitterInput;
+  const input = {
+    sitterId: "sitter-b22576f1-0371-45a8-865e-829ee990174e",
+    serviceName: "Dog walking" as const,
+    dates: [monday], timePreference: "13:00", careNotes: "", introPreferred: false,
+  };
+  assert.deepEqual(effectiveRanges(profile, monday), [morning, afternoon]);
+  assert.deepEqual(effectiveRanges(profile, wednesday), [profile.schedule.weeklyRanges!["3"]]);
+  assert.deepEqual(validateBookingAgainstSitter(input, profile, new Map(), 1), { occupied: [monday] });
+  assert.match(String(validateBookingAgainstSitter({ ...input, timePreference: "11:00" }, profile, new Map(), 1)), /time/);
+  const override = { date: monday, closed: false, range: { start: "18:00", end: "21:00", overnight: false } };
+  assert.deepEqual(effectiveRanges(profile, monday, override), [override.range]);
+});
+
 test("overnight requests require a matching range on every care night", () => {
   const monday = nextWeekday(1);
   const tuesday = followingDate(monday);

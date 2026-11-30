@@ -75,6 +75,10 @@ export function effectiveRanges(profile: SitterInput, date: string, override?: D
     ? baseOpen : !override.closed;
   if (!open) return [];
   if (override?.range) return [override.range];
+  if (schedule.mode === "weekly") {
+    const windows = schedule.weeklyWindows?.[String(weekday)];
+    if (windows) return windows;
+  }
   const base = schedule.mode === "custom"
     ? schedule.dateRanges?.[date]
     : schedule.weeklyRanges?.[String(weekday)];

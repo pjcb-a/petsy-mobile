@@ -42,3 +42,25 @@ test("scheduling foundation validates distinct windows and service settings", ()
   assert.equal(serviceSchedulingSchema.safeParse({ maxConcurrentAppointments: 0 }).success, false);
   assert.equal(serviceSchedulingSchema.safeParse({ durationMinutes: -1 }).success, false);
 });
+
+test("sitter weekly schedule accepts multiple windows and rejects empty or overlapping available days", () => {
+  const morning = { start: "08:00", end: "11:00", overnight: false };
+  const afternoon = { start: "13:00", end: "17:00", overnight: false };
+  const schedule = {
+    ...validSitter.schedule,
+    weeklyWindows: { "1": [morning, afternoon], "3": [morning] },
+  };
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule }).success, true);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: {
+    ...schedule, weeklyWindows: { ...schedule.weeklyWindows, "1": [] },
+  } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: {
+    ...schedule, weeklyWindows: { ...schedule.weeklyWindows, "1": [morning, { ...afternoon, start: "10:30" }] },
+  } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: {
+    ...schedule, weeklyWindows: { ...schedule.weeklyWindows, "1": [morning, morning] },
+  } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: {
+    ...schedule, weeklyWindows: { ...schedule.weeklyWindows, "2": [morning] },
+  } }).success, false);
+});

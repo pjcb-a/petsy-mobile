@@ -25,6 +25,7 @@ import {
   startsWithinRanges,
   type TimeRange,
 } from "./timeSlots";
+import { weeklyWindowsForDay } from "./weeklySchedule";
 
 export const AVAILABILITY_STORAGE_KEYS = {
   overrides: "@petsy/availability-overrides/v2",
@@ -301,11 +302,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           return savedDate ? [savedDate] : [];
         }
         if (schedule.mode !== "weekly") return [];
-        const weekly = schedule.weeklyRanges?.[String(weekdayFor(date))];
-        if (weekly) return [weekly];
-        return rangesFromSlots(
-          schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
-        );
+        return weeklyWindowsForDay(schedule, weekdayFor(date));
       }
       return [];
     },
@@ -331,6 +328,13 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           ? sitter.schedule.dateRanges?.[date]
           : undefined;
       if (savedDate) return startsWithinRanges([savedDate]);
+      const schedule = sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule
+        : directorySchedules.get(sitterId);
+      const weeklyWindows = schedule?.mode === "weekly"
+        ? schedule.weeklyWindows?.[String(weekdayFor(date))]
+        : undefined;
+      if (weeklyWindows) return startsWithinRanges(weeklyWindows);
       const weekly =
         sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "weekly"
           ? sitter.schedule.weeklyRanges?.[String(weekdayFor(date))]
@@ -344,7 +348,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         ? configured
         : startsWithinRanges(getRanges(sitterId, date));
     },
-    [isBlocked, sitter, getConfiguredTimeSlots, getRanges],
+    [isBlocked, sitter, directorySchedules, getConfiguredTimeSlots, getRanges],
   );
   const getBookableTimes = useCallback(
     (sitterId: string, date: string, serviceName: string): string[] => {

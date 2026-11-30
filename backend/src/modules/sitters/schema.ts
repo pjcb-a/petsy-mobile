@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { weeklyWindowMapSchema } from "./availability-schema.js";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -20,6 +21,7 @@ const schedule = z.object({
   weekdays: z.array(z.number().int().min(0).max(6)).max(7),
   weeklyTimeSlots: z.record(z.string(), z.array(clock).max(48)).optional(),
   weeklyRanges: z.record(z.string(), range).optional(),
+  weeklyWindows: weeklyWindowMapSchema.optional(),
   dateRanges: z.record(z.string(), range).optional(),
 }).superRefine((value, context) => {
   if (new Set(value.dates).size !== value.dates.length ||
@@ -34,8 +36,14 @@ const schedule = z.object({
     context.addIssue({ code: "custom", message: "Every selected date needs a time range." });
   if (value.mode === "weekly" &&
       (value.weekdays.length === 0 || value.weekdays.some((day) =>
-        !value.weeklyRanges?.[String(day)] && !value.weeklyTimeSlots?.[String(day)]?.length)))
+        value.weeklyWindows?.[String(day)] !== undefined
+          ? !value.weeklyWindows[String(day)].length
+          : !value.weeklyRanges?.[String(day)] && !value.weeklyTimeSlots?.[String(day)]?.length)))
     context.addIssue({ code: "custom", message: "Every selected weekday needs available times." });
+  if (value.mode === "weekly" && Object.entries(value.weeklyWindows ?? {}).some(
+    ([day, windows]) => windows.length > 0 && !value.weekdays.includes(Number(day)),
+  ))
+    context.addIssue({ code: "custom", message: "Unavailable weekdays cannot have recurring windows." });
 });
 
 const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;

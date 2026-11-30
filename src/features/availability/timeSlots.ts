@@ -27,6 +27,19 @@ export function isValidTimeRange(value: unknown): value is TimeRange {
     : minuteOf(range.end) > minuteOf(range.start);
 }
 
+export function isValidTimeWindows(windows: TimeRange[]): boolean {
+  if (windows.length > 48) return false;
+  let previousEnd = -1;
+  for (const window of windows) {
+    if (!isValidTimeRange(window)) return false;
+    const start = minuteOf(window.start);
+    const end = minuteOf(window.end) + (window.overnight ? 1440 : 0);
+    if (start < previousEnd) return false;
+    previousEnd = end;
+  }
+  return true;
+}
+
 export function rangesFromSlots(slots: string[]): TimeRange[] {
   const sorted = [...new Set(slots.filter(isValidTimeSlot))].sort(
     (a, b) => minuteOf(a) - minuteOf(b),

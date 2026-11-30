@@ -16,6 +16,8 @@ import { Screen } from "@/components/ui/Screen";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { readableDate } from "@/features/availability/dates";
 import { TimeRangeEditor } from "@/features/availability/TimeRangeEditor";
+import { WeeklyAvailabilityEditor } from "@/features/availability/WeeklyAvailabilityEditor";
+import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
 import {
   formatTimeRange,
   rangesFromSlots,
@@ -44,15 +46,6 @@ const options = [
 type ServiceName = (typeof options)[number]["name"];
 type ServiceDraft = { enabled: boolean; price: string; description: string };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
-const weekdays = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
 const experienceOptions: PetOption[] = [
   { label: "Less than 1 year", value: "0" },
   ...[1, 2, 3, 4].map((year) => ({
@@ -284,13 +277,6 @@ function ReadySitterProfileForm({
   function applyGeneralRange(range: TimeRange) {
     setGeneralRange(range);
     setSchedule((current) => {
-      if (current.mode === "weekly") {
-        const weeklyRanges = { ...(current.weeklyRanges ?? {}) };
-        current.weekdays.forEach((day) => {
-          weeklyRanges[String(day)] = range;
-        });
-        return { ...current, weeklyRanges };
-      }
       const dateRanges = { ...(current.dateRanges ?? {}) };
       current.dates.forEach((date) => {
         dateRanges[date] = range;
@@ -302,15 +288,7 @@ function ReadySitterProfileForm({
 
   function changeIndividualRange(key: string, range: TimeRange) {
     setSchedule((current) =>
-      current.mode === "weekly"
-        ? {
-            ...current,
-            weeklyRanges: { ...(current.weeklyRanges ?? {}), [key]: range },
-          }
-        : {
-            ...current,
-            dateRanges: { ...(current.dateRanges ?? {}), [key]: range },
-          },
+      ({ ...current, dateRanges: { ...(current.dateRanges ?? {}), [key]: range } }),
     );
     setErrors({});
   }
@@ -348,17 +326,9 @@ function ReadySitterProfileForm({
         schedule.dates.some((date) => !schedule.dateRanges?.[date]))
     )
       nextErrors.schedule = "Choose dates and save a time range for each one.";
-    if (
-      schedule.mode === "weekly" &&
-      (schedule.weekdays.length === 0 ||
-        schedule.weekdays.some(
-          (day) =>
-            !schedule.weeklyRanges?.[String(day)] &&
-            !schedule.weeklyTimeSlots?.[String(day)]?.length,
-        ))
-    )
+    if (schedule.mode === "weekly" && !hasValidWeeklySchedule(schedule))
       nextErrors.schedule =
-        "Choose weekdays and save a time range for each one.";
+        "Choose available weekdays and save at least one non-overlapping window for each.";
 
     const selected = options.filter((option) => services[option.name].enabled);
     if (selected.length === 0)
@@ -643,13 +613,7 @@ function ReadySitterProfileForm({
         <SchedulePicker
           value={schedule}
           onChange={(next) => {
-            if (generalRange && next.mode === "weekly") {
-              const weeklyRanges = { ...(next.weeklyRanges ?? {}) };
-              next.weekdays.forEach((day) => {
-                weeklyRanges[String(day)] ??= generalRange;
-              });
-              setSchedule({ ...next, weeklyRanges });
-            } else if (generalRange && next.mode === "custom") {
+            if (generalRange && next.mode === "custom") {
               const dateRanges = { ...(next.dateRanges ?? {}) };
               next.dates.forEach((date) => {
                 dateRanges[date] ??= generalRange;
@@ -659,36 +623,23 @@ function ReadySitterProfileForm({
             setErrors({});
           }}
           audience="sitter"
+          showWeekdays={false}
         />
-        {schedule.mode !== "none" ? (
+        {schedule.mode === "weekly" ? (
+          <WeeklyAvailabilityEditor value={schedule} onChange={(next) => { setSchedule(next); setErrors({}); }} disabled={saving} />
+        ) : schedule.mode !== "none" ? (
           <View style={styles.weeklyTimes}>
-            <Text style={styles.sectionTitle}>
-              Time range for selected{" "}
-              {schedule.mode === "weekly" ? "weekdays" : "dates"}
-            </Text>
+            <Text style={styles.sectionTitle}>Time range for selected dates</Text>
             <Text style={styles.help}>
               Save one range for all selected days. Open a day below to adjust
               it individually.
             </Text>
             <TimeRangeEditor value={generalRange} onSave={applyGeneralRange} />
-            {(schedule.mode === "weekly"
-              ? schedule.weekdays.map((day) => ({
-                  key: String(day),
-                  label: weekdays[day],
-                }))
-              : schedule.dates.map((date) => ({
-                  key: date,
-                  label: readableDate(date),
-                }))
-            ).map(({ key, label }) => {
-              const range =
-                schedule.mode === "weekly"
-                  ? schedule.weeklyRanges?.[key]
-                  : schedule.dateRanges?.[key];
-              const oldRanges =
-                schedule.mode === "weekly"
-                  ? rangesFromSlots(schedule.weeklyTimeSlots?.[key] ?? [])
-                  : [];
+            {schedule.dates.map((date) => ({
+              key: date,
+              label: readableDate(date),
+            })).map(({ key, label }) => {
+              const range = schedule.dateRanges?.[key];
               const expanded = openDayKey === key;
               return (
                 <View key={key} style={styles.dayBlock}>
@@ -704,11 +655,7 @@ function ReadySitterProfileForm({
                         {schedule.mode === "custom" && isDateClosed(key)
                           ? "Unavailable in calendar · "
                           : ""}
-                        {range
-                          ? formatTimeRange(range)
-                          : oldRanges.length
-                            ? oldRanges.map(formatTimeRange).join(" · ")
-                            : "No time range saved"}
+                        {range ? formatTimeRange(range) : "No time range saved"}
                       </Text>
                     </View>
                     <Ionicons
@@ -720,7 +667,7 @@ function ReadySitterProfileForm({
                   {expanded ? (
                     <TimeRangeEditor
                       key={key}
-                      value={range ?? oldRanges[0] ?? generalRange}
+                      value={range ?? generalRange}
                       onSave={(next) => changeIndividualRange(key, next)}
                     />
                   ) : null}
