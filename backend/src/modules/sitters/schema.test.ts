@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { sitterSchema } from "./schema.js";
+import { sitterSchema, serviceSchedulingSchema } from "./schema.js";
+import { datedWindowMapSchema, weeklyWindowMapSchema } from "./availability-schema.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
 
 test("sitter profile requires complete times, valid ranges, and consistent services", () => {
@@ -23,4 +24,21 @@ test("sitter profile requires complete times, valid ranges, and consistent servi
   assert.equal(sitterSchema.safeParse({ ...validSitter, listing: { ...validSitter.listing,
     services: [...validSitter.listing.services, validSitter.listing.services[0]],
   } }).success, false);
+});
+
+test("scheduling foundation validates distinct windows and service settings", () => {
+  const morning = { start: "08:00", end: "11:00", overnight: false };
+  const afternoon = { start: "11:00", end: "17:00", overnight: false };
+  assert.equal(weeklyWindowMapSchema.safeParse({ "1": [morning, afternoon], "2": [] }).success, true);
+  assert.equal(datedWindowMapSchema.safeParse({ "2026-12-01": [morning] }).success, true);
+  assert.equal(weeklyWindowMapSchema.safeParse({ "7": [morning] }).success, false);
+  assert.equal(datedWindowMapSchema.safeParse({ "2026-02-30": [morning] }).success, false);
+  assert.equal(weeklyWindowMapSchema.safeParse({ "1": [morning, { ...afternoon, start: "10:30" }] }).success, false);
+  assert.equal(weeklyWindowMapSchema.safeParse({ "1": [afternoon, morning] }).success, false);
+  assert.equal(weeklyWindowMapSchema.safeParse({ "1": [{ ...morning, end: "07:00" }] }).success, false);
+  assert.equal(serviceSchedulingSchema.safeParse({
+    durationMinutes: 60, maxConcurrentAppointments: 1, minNoticeMinutes: 0, bufferMinutes: 0,
+  }).success, true);
+  assert.equal(serviceSchedulingSchema.safeParse({ maxConcurrentAppointments: 0 }).success, false);
+  assert.equal(serviceSchedulingSchema.safeParse({ durationMinutes: -1 }).success, false);
 });

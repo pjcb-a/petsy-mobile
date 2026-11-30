@@ -39,6 +39,15 @@ const schedule = z.object({
 });
 
 const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;
+export const serviceSchedulingSchema = z.object({
+  durationMinutes: z.number().int().positive().optional(),
+  maxConcurrentAppointments: z.number().int().positive().optional(),
+  minNoticeMinutes: z.number().int().nonnegative().optional(),
+  bufferMinutes: z.number().int().nonnegative().optional(),
+});
+
+export type ServiceScheduling = z.infer<typeof serviceSchedulingSchema>;
+
 const service = z.object({
   name: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
   description: z.string().trim().min(5).max(120),
