@@ -36,6 +36,9 @@ export type BookingDetails = BookingRequest & {
   petDetails: string;
   timeEnd?: string;
   timeOvernight?: boolean;
+  servicePrice?: number;
+  serviceUnit?: "visit" | "walk" | "night";
+  serviceDurationMinutes?: number;
 };
 export type DateOverride = {
   date: string;
@@ -57,6 +60,10 @@ export function occupiedDates(dates: string[], crossesMidnight: boolean): string
 
 function minutes(clock: string): number {
   return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+}
+
+export function configuredServiceDuration(service: SitterInput["listing"]["services"][number]): number | undefined {
+  return service.name === "Overnight care" ? undefined : service.scheduling?.durationMinutes ?? 60;
 }
 
 function legacyRanges(slots: string[]) {
@@ -100,10 +107,16 @@ export function validateBookingAgainstSitter(
   profile: SitterInput,
   overrides: Map<string, DateOverride>,
   petCount: number,
+  savedDurationMinutes?: number,
 ): { timeEnd?: string; timeOvernight?: boolean; occupied: string[] } | string {
   const listing = profile.listing;
-  if (!listing.services.some((service) => service.name === request.serviceName))
+  const service = listing.services.find((item) => item.name === request.serviceName);
+  if (!service)
     return "This sitter no longer offers the selected service.";
+  const duration = request.serviceName === "Overnight care"
+    ? 60 : savedDurationMinutes ?? configuredServiceDuration(service) ?? 60;
+  if (!Number.isInteger(duration) || duration < 1 || duration > 1440)
+    return "This request has an invalid service duration.";
   if (petCount < 1 || (!listing.maxPetsPlus && petCount > listing.maxPets))
     return "The number of pets exceeds this sitter's capacity.";
   if (request.serviceName === "Overnight care" && request.dates.length > listing.longStayNights)
@@ -123,13 +136,13 @@ export function validateBookingAgainstSitter(
       const start = minutes(request.timePreference);
       if (!ranges.some((range) => {
         const end = minutes(range.end) + (range.overnight ? 1440 : 0);
-        return start >= minutes(range.start) && start + 60 <= end &&
+        return start >= minutes(range.start) && start + duration <= end &&
           (start - minutes(range.start)) % 30 === 0;
       }))
         return "The requested time no longer fits the sitter's schedule.";
     }
   }
-  const crossesMidnight = request.serviceName === "Overnight care" || minutes(request.timePreference) + 60 > 1440;
+  const crossesMidnight = request.serviceName === "Overnight care" || minutes(request.timePreference) + duration > 1440;
   return {
     ...(firstOvernight ? { timeEnd: firstOvernight.end, timeOvernight: true } : {}),
     occupied: occupiedDates(sorted, crossesMidnight),

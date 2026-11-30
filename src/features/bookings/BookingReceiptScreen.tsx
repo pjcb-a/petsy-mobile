@@ -12,6 +12,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { Screen } from "@/components/ui/Screen";
 import { formatBookingTime } from "@/features/bookings/bookingTime";
+import { formatPeso } from "@/features/sitters/model";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
@@ -71,6 +72,9 @@ export function BookingReceiptScreen({
       <MotionReveal delay={120} style={styles.summary}>
         <BookingStatusBadge status={booking.status} />
         <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
+        {booking.servicePrice !== undefined && booking.serviceUnit ? <Text style={styles.body}>
+          Listed rate when requested: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
+        </Text> : null}
         <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
         {booking.timePreference ? (
           <Text style={styles.body}>

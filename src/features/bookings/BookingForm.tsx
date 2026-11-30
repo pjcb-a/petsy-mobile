@@ -41,6 +41,8 @@ import { combinedPetNotes } from "@/features/profiles/petNotes";
 import {
   capacityLabel,
   exceedsKnownCapacity,
+  formatPeso,
+  serviceDurationMinutes,
   type Sitter,
 } from "@/features/sitters/model";
 import {
@@ -195,6 +197,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [serviceName, setServiceName] = useState(
     sitter.services[0]?.name ?? "",
   );
+  const selectedService = sitter.services.find((service) => service.name === serviceName);
+  const durationMinutes = serviceDurationMinutes(selectedService);
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [timePreference, setTimePreference] = useState("");
@@ -210,7 +214,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     void retryLoad();
   }, [retryAvailability, retryLoad]);
   const crossesDate = (time: string) =>
-    serviceName === "Overnight care" || minuteOf(time) + 60 > 1440;
+    serviceName === "Overnight care" || minuteOf(time) + durationMinutes > 1440;
   const hasConflict = (records: typeof bookings, sitterId: string, date: string, crosses: boolean) =>
     isDateOccupied(sitterId, date) ||
     (crosses && isDateOccupied(sitterId, followingDate(date))) ||
@@ -245,7 +249,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             (range) => range.overnight && range.start === time,
           ) ?? { start: time, end: time, overnight: true },
         )
-      : formatTimeSlot(time);
+      : formatTimeSlot(time, durationMinutes);
 
   function clearError(field: Field) {
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -333,6 +337,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       timePreference,
       timeEnd: freshOvernightRange?.end,
       timeOvernight: freshOvernightRange?.overnight,
+      servicePrice: selectedService?.price,
+      serviceUnit: selectedService?.unit,
+      serviceDurationMinutes: serviceName === "Overnight care" ? undefined : durationMinutes,
       careNotes: careNotes.trim(),
       introPreferred,
     };
@@ -480,6 +487,10 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               ))}
             </View>
           )}
+          {selectedService ? <Text style={styles.helper}>
+            {formatPeso(selectedService.price)} /{selectedService.unit}
+            {serviceName !== "Overnight care" ? ` · ${durationMinutes}-minute appointment` : ""}
+          </Text> : null}
           <ErrorText message={errors.serviceName} />
         </View>
         <View style={styles.field}>

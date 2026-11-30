@@ -431,6 +431,16 @@ export function isSitterListing(value: unknown): value is SitterListing {
       Number(entry.price) > 100000
     )
       return false;
+    if (entry.scheduling !== undefined) {
+      if (!entry.scheduling || typeof entry.scheduling !== "object" || Array.isArray(entry.scheduling))
+        return false;
+      const scheduling = entry.scheduling as Record<string, unknown>;
+      if (!Object.entries(scheduling).every(([key, amount]) =>
+        ["durationMinutes", "maxConcurrentAppointments", "minNoticeMinutes", "bufferMinutes"].includes(key) &&
+        Number.isInteger(amount) && Number(amount) >= (key === "minNoticeMinutes" || key === "bufferMinutes" ? 0 : 1) &&
+        (key !== "durationMinutes" || Number(amount) <= 1440)))
+        return false;
+    }
     names.add(entry.name);
   }
   if (names.has("Overnight care") !== Number(item.longStayNights) > 0)

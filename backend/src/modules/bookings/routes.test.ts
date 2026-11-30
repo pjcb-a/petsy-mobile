@@ -30,7 +30,9 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   const later = new Date(`${date}T12:00:00Z`);
   later.setUTCDate(later.getUTCDate() + 1);
   const laterDate = later.toISOString().slice(0, 10);
-  const profile = { ...validSitter, schedule: {
+  const profile = { ...validSitter, listing: { ...validSitter.listing,
+    services: [{ ...validSitter.listing.services[0], scheduling: { durationMinutes: 30 } }],
+  }, schedule: {
     mode: "custom", dates: [date, laterDate], weekdays: [],
     dateRanges: {
       [date]: { start: "08:00", end: "17:00", overnight: false },
@@ -169,14 +171,19 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [2] })).status, 422);
     const first = await call("/v1/bookings", "owner1", "POST", {
       ...input, selectedPetIndices: [1], petCount: 99, pets: [{ name: "Forged" }],
+      servicePrice: 1, serviceDurationMinutes: 1440,
     });
     assert.equal(first.status, 201);
-    const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number; pets: { name: string; imageUri?: string; photoPath?: string }[] } }).booking;
+    const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number;
+      servicePrice: number; serviceUnit: string; serviceDurationMinutes: number;
+      pets: { name: string; imageUri?: string; photoPath?: string }[] } }).booking;
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [1] })).status, 409);
     assert.equal(bookings.length, 1);
     assert.equal(firstBooking.ownerName, "Nina Owner");
     assert.equal(firstBooking.ownerContact, `${owner1}@example.com`);
     assert.equal(firstBooking.petCount, 1);
+    assert.deepEqual({ price: firstBooking.servicePrice, unit: firstBooking.serviceUnit,
+      duration: firstBooking.serviceDurationMinutes }, { price: 350, unit: "walk", duration: 30 });
     assert.deepEqual(firstBooking.pets.map((pet) => pet.name), ["Luna"]);
     assert.equal(firstBooking.pets[0].imageUri, undefined);
     assert.equal(firstBooking.pets[0].photoPath, undefined);
@@ -199,6 +206,11 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner1", "PUT", { status: "accepted" })).status, 403);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner2", "PUT", { status: "cancelled" })).status, 403);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    profile.listing.services[0].price = 450;
+    profile.listing.services[0].scheduling.durationMinutes = 120;
+    const savedAfterRateChange = await call("/v1/bookings", "owner1");
+    assert.deepEqual((await savedAfterRateChange.json() as { bookings: { servicePrice: number; serviceDurationMinutes: number }[] }).bookings
+      .map((booking) => [booking.servicePrice, booking.serviceDurationMinutes]), [[350, 30]]);
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: "3", count: 1 });
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner2")).json(), { revision: "2", count: 1 });
     const occupancyResponse = await call("/v1/sitter-occupancy", "owner2");

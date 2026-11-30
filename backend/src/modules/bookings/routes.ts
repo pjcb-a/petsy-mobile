@@ -6,7 +6,7 @@ import { inTransaction } from "../../infrastructure/db.js";
 import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
-  validateBookingAgainstSitter, type BookingDetails, type DateOverride,
+  configuredServiceDuration, validateBookingAgainstSitter, type BookingDetails, type DateOverride,
 } from "./rules.js";
 import type { SitterInput } from "../sitters/schema.js";
 
@@ -158,6 +158,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         });
         const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length);
         if (typeof checked === "string") throw new BookingError(409, checked);
+        const service = profile.listing.services.find((item) => item.name === input.serviceName)!;
         if (await occupied(client, sitterId, checked.occupied))
           throw new BookingError(409, "Those care dates are already booked.");
         const duplicate = await client.query<{ id: string }>(
@@ -181,6 +182,9 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           petCount: pets.length,
           pets,
           petDetails: pets.map((pet) => String(pet.name ?? "")).join(" · "),
+          servicePrice: service.price,
+          serviceUnit: service.unit,
+          serviceDurationMinutes: configuredServiceDuration(service),
           timeEnd: checked.timeEnd,
           timeOvernight: checked.timeOvernight,
         };
@@ -251,6 +255,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           const overrides = await dateOverrides(client, current.sitter_id, input.data.dates);
           const checked = validateBookingAgainstSitter(
             input.data, sitter.rows[0].profile, overrides, current.details.petCount,
+            current.details.serviceDurationMinutes ?? 60,
           );
           if (typeof checked === "string") throw new BookingError(409, checked);
           if (await occupied(client, current.sitter_id, checked.occupied, id))

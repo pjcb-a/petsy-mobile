@@ -6,7 +6,7 @@ import {
 import type { Booking } from "./BookingStore";
 
 export function formatBookingTime(
-  booking: Pick<Booking, "timePreference" | "timeEnd" | "timeOvernight">,
+  booking: Pick<Booking, "timePreference" | "timeEnd" | "timeOvernight" | "serviceDurationMinutes">,
 ): string {
   if (booking.timeEnd && booking.timeOvernight)
     return formatTimeRange({
@@ -14,5 +14,5 @@ export function formatBookingTime(
       end: booking.timeEnd,
       overnight: true,
     });
-  return formatTimeSlot(booking.timePreference);
+  return formatTimeSlot(booking.timePreference, booking.serviceDurationMinutes ?? 60);
 }

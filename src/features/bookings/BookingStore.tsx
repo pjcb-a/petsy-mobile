@@ -75,6 +75,9 @@ export type BookingInput = {
   timePreference: string;
   timeEnd?: string;
   timeOvernight?: boolean;
+  servicePrice?: number;
+  serviceUnit?: "visit" | "walk" | "night";
+  serviceDurationMinutes?: number;
   careNotes: string;
   introPreferred: boolean;
 };
@@ -201,6 +204,12 @@ function isStoredBooking(
       (typeof item.timeEnd === "string" && isValidTimeSlot(item.timeEnd))) &&
     (item.timeOvernight === undefined ||
       typeof item.timeOvernight === "boolean") &&
+    (item.servicePrice === undefined ||
+      (Number.isInteger(item.servicePrice) && Number(item.servicePrice) >= 1)) &&
+    (item.serviceUnit === undefined ||
+      item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
+    (item.serviceDurationMinutes === undefined ||
+      (Number.isInteger(item.serviceDurationMinutes) && Number(item.serviceDurationMinutes) >= 1 && Number(item.serviceDurationMinutes) <= 1440)) &&
     typeof item.careNotes === "string" &&
     typeof item.introPreferred === "boolean" &&
     (item.completedAt === undefined ||

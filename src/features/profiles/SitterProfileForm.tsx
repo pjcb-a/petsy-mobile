@@ -44,7 +44,8 @@ const options = [
   { name: "Overnight care", unit: "night" },
 ] as const;
 type ServiceName = (typeof options)[number]["name"];
-type ServiceDraft = { enabled: boolean; price: string; description: string };
+type ServiceDraft = { enabled: boolean; price: string; description: string;
+  durationMinutes: string; scheduling?: CareService["scheduling"] };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
 const experienceOptions: PetOption[] = [
   { label: "Less than 1 year", value: "0" },
@@ -85,6 +86,9 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
       enabled: !!service,
       price: service ? String(service.price) : "",
       description: service?.description ?? "",
+      durationMinutes: service?.scheduling?.durationMinutes === undefined
+        ? "" : String(service.scheduling.durationMinutes),
+      scheduling: service?.scheduling,
     };
   };
   return {
@@ -345,11 +349,22 @@ function ReadySitterProfileForm({
       )
         nextErrors[`${option.name}-description`] =
           "Describe this service in 5–120 characters.";
+      const durationText = draft.durationMinutes.trim();
+      const duration = Number(durationText);
+      if (option.name !== "Overnight care" && durationText &&
+        (!Number.isInteger(duration) || duration < 1 || duration > 1440))
+        nextErrors[`${option.name}-duration`] = "Enter a duration from 1 to 1,440 minutes.";
+      const scheduling = { ...draft.scheduling };
+      if (option.name !== "Overnight care") {
+        if (durationText) scheduling.durationMinutes = duration;
+        else delete scheduling.durationMinutes;
+      }
       return {
         name: option.name,
         unit: option.unit,
         description: draft.description.trim(),
         price,
+        ...(Object.keys(scheduling).length ? { scheduling } : {}),
       };
     });
     setErrors(nextErrors);
@@ -543,6 +558,9 @@ function ReadySitterProfileForm({
         <Text style={styles.help}>
           Choose the care you offer and set your own price in Philippine pesos.
         </Text>
+        <Text style={styles.help}>
+          Appointments start every 30 minutes. Petsy allows one sitter reservation per date, regardless of pet capacity.
+        </Text>
         {options.map((option) => {
           const draft = services[option.name];
           return (
@@ -585,6 +603,19 @@ function ReadySitterProfileForm({
                     placeholder="Short description owners will see"
                     error={errors[`${option.name}-description`]}
                   />
+                  {option.name !== "Overnight care" ? <>
+                    <Field
+                      label="Appointment length (minutes)"
+                      value={draft.durationMinutes}
+                      onChange={(value) => changeService(option.name, {
+                        durationMinutes: value.replace(/\D/g, "").slice(0, 4),
+                      })}
+                      placeholder="60 (current booking length)"
+                      keyboardType="number-pad"
+                      error={errors[`${option.name}-duration`]}
+                    />
+                    <Text style={styles.help}>Leave blank to keep the existing 60-minute length.</Text>
+                  </> : null}
                   {option.name === "Overnight care" && (
                     <Field
                       label="Longest stay in nights"

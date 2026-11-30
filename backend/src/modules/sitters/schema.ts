@@ -48,7 +48,7 @@ const schedule = z.object({
 
 const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;
 export const serviceSchedulingSchema = z.object({
-  durationMinutes: z.number().int().positive().optional(),
+  durationMinutes: z.number().int().min(1).max(1440).optional(),
   maxConcurrentAppointments: z.number().int().positive().optional(),
   minNoticeMinutes: z.number().int().nonnegative().optional(),
   bufferMinutes: z.number().int().nonnegative().optional(),
@@ -61,6 +61,7 @@ const service = z.object({
   description: z.string().trim().min(5).max(120),
   price: z.number().int().min(1).max(100000),
   unit: z.enum(["visit", "walk", "night"]),
+  scheduling: serviceSchedulingSchema.optional(),
 }).refine((value) => value.unit === units[value.name]);
 
 const listing = z.object({

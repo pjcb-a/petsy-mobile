@@ -18,7 +18,7 @@ import { useRole } from "@/features/roles/RoleStore";
 
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
-import { capacityLabel, experienceLabel, formatPeso } from "./model";
+import { capacityLabel, experienceLabel, formatPeso, serviceDurationMinutes } from "./model";
 import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
@@ -173,6 +173,9 @@ export function SitterProfileScreen({
                 <Text style={styles.serviceDescription}>
                   {service.description}
                 </Text>
+                {service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
+                  {serviceDurationMinutes(service)}-minute appointment
+                </Text> : null}
               </View>
               <Text style={styles.servicePrice}>
                 {formatPeso(service.price)}

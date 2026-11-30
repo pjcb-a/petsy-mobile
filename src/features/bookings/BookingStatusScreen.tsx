@@ -15,6 +15,7 @@ import { Screen } from "@/components/ui/Screen";
 import { formatBookingTime } from "@/features/bookings/bookingTime";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
+import { formatPeso } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -118,6 +119,9 @@ export function BookingStatusScreen({
       </Text>
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
+        {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
+          label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
+        /> : null}
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
         {booking.timePreference ? (
           <Row label="Preferred time" value={formatBookingTime(booking)} />

@@ -41,6 +41,10 @@ test("scheduling foundation validates distinct windows and service settings", ()
   }).success, true);
   assert.equal(serviceSchedulingSchema.safeParse({ maxConcurrentAppointments: 0 }).success, false);
   assert.equal(serviceSchedulingSchema.safeParse({ durationMinutes: -1 }).success, false);
+  assert.equal(serviceSchedulingSchema.safeParse({ durationMinutes: 1441 }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, listing: { ...validSitter.listing,
+    services: [{ ...validSitter.listing.services[0], scheduling: { durationMinutes: 30 } }],
+  } }).success, true);
 });
 
 test("sitter weekly schedule accepts multiple windows and rejects empty or overlapping available days", () => {

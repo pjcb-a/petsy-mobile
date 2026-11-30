@@ -19,7 +19,7 @@ export function isDateBooked(
     if (
       booking.serviceName !== "Overnight care" &&
       (!isValidTimeSlot(booking.timePreference) ||
-        minuteOf(booking.timePreference) + 60 <= 1440)
+        minuteOf(booking.timePreference) + (booking.serviceDurationMinutes ?? 60) <= 1440)
     )
       return false;
     return booking.dates.some((night) => {

@@ -14,6 +14,7 @@ import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import { serviceDurationMinutes } from "@/features/sitters/model";
 import { apiRequest, publicApiRequest } from "@/lib/api";
 import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 
@@ -182,6 +183,10 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   const { profiles: directoryProfiles } = useSitterDirectory();
   const directorySchedules = useMemo(
     () => new Map(directoryProfiles.map((item) => [item.id, item.profile.schedule])),
+    [directoryProfiles],
+  );
+  const directoryServices = useMemo(
+    () => new Map(directoryProfiles.map((item) => [item.id, item.profile.listing?.services ?? []])),
     [directoryProfiles],
   );
   const { accountId } = useRole();
@@ -395,6 +400,10 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   const getBookableTimes = useCallback(
     (sitterId: string, date: string, serviceName: string): string[] => {
       if (isBlocked(sitterId, date)) return [];
+      const service = (sitterId === CURRENT_SITTER_ID
+        ? sitter?.listing?.services : directoryServices.get(sitterId))
+        ?.find((item) => item.name === serviceName);
+      if (!service) return [];
       if (serviceName === "Overnight care")
         return [
           ...new Set(
@@ -403,9 +412,11 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
               .map((range) => range.start),
           ),
         ].sort();
-      return getTimeSlots(sitterId, date);
+      return service.scheduling?.durationMinutes === undefined
+        ? getTimeSlots(sitterId, date)
+        : startsWithinRanges(getRanges(sitterId, date), serviceDurationMinutes(service));
     },
-    [isBlocked, getRanges, getTimeSlots],
+    [isBlocked, sitter, directoryServices, getRanges, getTimeSlots],
   );
 
   const setDateAvailability = useCallback(

@@ -24,7 +24,7 @@ const toSitter = (row: SitterRow) => ({
 });
 const bookingRelevant = (profile: SitterInput) => JSON.stringify({
   schedule: profile.schedule,
-  services: profile.listing.services,
+  services: profile.listing.services.map((service) => service.name),
   maxPets: profile.listing.maxPets,
   maxPetsPlus: profile.listing.maxPetsPlus,
   longStayNights: profile.listing.longStayNights,
