@@ -6,7 +6,8 @@ import { inTransaction } from "../../infrastructure/db.js";
 import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
-  configuredServiceDuration, validateBookingAgainstSitter, type BookingDetails, type DateOverride,
+  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, followingDate, manilaClock, slotRequestSchema,
+  validateBookingAgainstSitter, type BookingDetails, type DateOverride,
 } from "./rules.js";
 import type { SitterInput } from "../sitters/schema.js";
 
@@ -76,6 +77,53 @@ function toBooking(row: BookingRow, viewerId: string) {
 }
 
 export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
+  app.post("/v1/sitter-slots", async (request, response) => {
+    const parsed = slotRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Choose a sitter, service, valid dates, and pet count." });
+      return;
+    }
+    const { sitterId, serviceName, dates, petCount } = parsed.data;
+    const accountId = sitterId.slice("sitter-".length);
+    const sitter = await pool.query<SitterRow>(
+      "select profile from public.petsy_sitter_profiles where account_id = $1", [accountId],
+    );
+    const profile = sitter.rows[0]?.profile;
+    if (!profile) {
+      response.status(404).json({ error: "Sitter unavailable." });
+      return;
+    }
+    const service = profile.listing.services.find((item) => item.name === serviceName);
+    if (!service) {
+      response.status(422).json({ error: "This sitter does not offer the selected service." });
+      return;
+    }
+    const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
+    const [overrides, occupancy] = await Promise.all([
+      pool.query<OverrideRow>(
+        `select care_date::text as date, closed, time_range as range,
+           override_type as "overrideType", time_ranges as ranges
+         from public.petsy_sitter_availability where account_id = $1 and care_date = any($2::date[])`,
+        [accountId, dates],
+      ),
+      pool.query<{ date: string }>(
+        `select care_date::text as date from public.petsy_booking_occupancy
+         where sitter_id = $1 and care_date = any($2::date[])`,
+        [accountId, allDates],
+      ),
+    ]);
+    const byDate = new Map(overrides.rows.map((row) => [row.date, row]));
+    const occupiedDates = new Set(occupancy.rows.map((row) => row.date));
+    const clock = manilaClock();
+    response.json({ today: clock.today, service: {
+      price: service.price, unit: service.unit,
+      durationMinutes: configuredServiceDuration(service),
+    }, availability: dates.map((date) => ({
+      date, slots: bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
+        petCount, occupiedDates, clock),
+    })) });
+  });
+
   app.get("/v1/bookings/revision", async (_request, response) => {
     const userId = response.locals.userId as string;
     // Sequence values are assigned before commit; a later commit can have a lower value.
@@ -266,6 +314,20 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
              from unnest($3::date[]) as occupied_day(care_date)`,
             [current.sitter_id, id, checked.occupied],
           );
+          const service = sitter.rows[0].profile.listing.services.find(
+            (item) => item.name === current.details.serviceName,
+          )!;
+          await client.query(
+            `insert into public.petsy_booking_schedule_entries
+               (booking_id, care_date, starts_at, ends_at, service_name, duration_minutes, rate_amount, rate_unit)
+             select $1::uuid, entry.care_date::date, entry.starts_at::timestamptz,
+               entry.ends_at::timestamptz, entry.service_name, entry.duration_minutes,
+               entry.rate_amount, entry.rate_unit
+             from jsonb_to_recordset($2::jsonb) as entry(
+               care_date text, starts_at text, ends_at text, service_name text,
+               duration_minutes integer, rate_amount integer, rate_unit text)`,
+            [id, JSON.stringify(bookingScheduleEntries(current.details, service, checked.timeEnd))],
+          );
         }
         const updated = await client.query<BookingRow>(
           `update public.petsy_bookings set status = $2,
@@ -320,8 +382,10 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
             path: `/bookings/rate/${id}`,
           });
         }
-        if (status === "cancelled" && current.status === "accepted")
+        if (status === "cancelled" && current.status === "accepted") {
           await client.query("delete from public.petsy_booking_occupancy where booking_id = $1", [id]);
+          await client.query("delete from public.petsy_booking_schedule_entries where booking_id = $1", [id]);
+        }
         return updated.rows[0];
       });
       await notifications.flush();

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bookingRequestSchema, effectiveRanges, followingDate, occupiedDates, validateBookingAgainstSitter } from "./rules.js";
+import { bookableSlotsForDate, bookingRequestSchema, bookingScheduleEntries, effectiveRanges,
+  followingDate, manilaClock, occupiedDates,
+  slotRequestSchema, validateBookingAgainstSitter } from "./rules.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
 import type { SitterInput } from "../sitters/schema.js";
 
@@ -94,6 +96,48 @@ test("ordinary service duration controls fit while starts remain 30 minutes apar
     { occupied: [monday, followingDate(monday)] });
 });
 
+test("server slots honor split windows, durations, overrides, capacity, occupancy and Manila time", () => {
+  const date = "2026-12-15";
+  const profile: SitterInput = { ...validSitter,
+    schedule: { mode: "weekly", dates: [], weekdays: [2], weeklyWindows: { "2": [
+        { start: "09:00", end: "12:00", overnight: false },
+        { start: "14:00", end: "17:00", overnight: false },
+      ] } },
+    listing: { ...validSitter.listing, services: [{ ...validSitter.listing.services[0],
+      scheduling: { durationMinutes: 60 } }] },
+  } as SitterInput;
+  const clock = { today: "2026-12-14", minute: 0 };
+  const slots = bookableSlotsForDate(profile, "Dog walking", date, undefined, 1, new Set(), clock);
+  assert.deepEqual(slots.map((slot) => slot.start), [
+    "09:00", "09:30", "10:00", "10:30", "11:00", "14:00", "14:30", "15:00", "15:30", "16:00",
+  ]);
+  profile.listing.services[0].scheduling = { durationMinutes: 120 };
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1, new Set(), clock)
+    .map((slot) => slot.start), ["09:00", "09:30", "10:00", "14:00", "14:30", "15:00"]);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, {
+    date, closed: null, range: null, overrideType: "custom",
+    ranges: [{ start: "18:00", end: "20:00", overnight: false }],
+  }, 1, new Set(), clock).map((slot) => slot.start), ["18:00"]);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date,
+    { date, closed: null, range: null, overrideType: "closed" }, 1, new Set(), clock), []);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 3, new Set(), clock), []);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1, new Set([date]), clock), []);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1, new Set(),
+    { today: date, minute: 14 * 60 + 30 }).map((slot) => slot.start), ["15:00"]);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1, new Set(),
+    { today: "2026-12-16", minute: 0 }), []);
+  assert.equal(slotRequestSchema.safeParse({ sitterId: "sitter-b22576f1-0371-45a8-865e-829ee990174e",
+    serviceName: "Dog walking", dates: [date, date], petCount: 1 }).success, false);
+  assert.deepEqual(manilaClock(new Date("2026-12-31T16:30:00Z")),
+    { today: "2027-01-01", minute: 30 });
+  profile.schedule.weeklyWindows!["2"] = [{ start: "23:00", end: "01:00", overnight: true }];
+  profile.listing.services[0].scheduling = { durationMinutes: 60 };
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1,
+    new Set([followingDate(date)]), clock).map((slot) => slot.start), ["23:00"]);
+  assert.deepEqual(bookableSlotsForDate(profile, "Dog walking", date, undefined, 1,
+    new Set(), clock).map((slot) => slot.start), ["23:00", "23:30"]);
+});
+
 test("overnight requests require a matching range on every care night", () => {
   const monday = nextWeekday(1);
   const tuesday = followingDate(monday);
@@ -115,6 +159,15 @@ test("overnight requests require a matching range on every care night", () => {
   assert.deepEqual(validateBookingAgainstSitter(input, profile, new Map(), 1), {
     timeEnd: "08:00", timeOvernight: true, occupied: [monday, tuesday, followingDate(tuesday)],
   });
+  const entries = bookingScheduleEntries({ ...input,
+    selectedPetIndices: [0], sitterName: "Sitter", ownerName: "Owner", ownerAddress: "Naga City",
+    ownerContact: "owner@example.com", petCount: 1, pets: [], petDetails: "Milo",
+    servicePrice: 1200, serviceUnit: "night", timeEnd: "08:00",
+  }, profile.listing.services[0], "08:00");
+  assert.deepEqual(entries.map((entry) => [entry.care_date, entry.duration_minutes, entry.rate_amount]),
+    [[monday, 720, 1200], [tuesday, 720, 1200]]);
+  assert.equal(entries[0].starts_at, new Date(`${monday}T20:00:00+08:00`).toISOString());
+  assert.equal(entries[0].ends_at, new Date(`${followingDate(monday)}T08:00:00+08:00`).toISOString());
   profile.schedule.dateRanges![tuesday] = { start: "20:00", end: "07:00", overnight: true };
   assert.match(String(validateBookingAgainstSitter(input, profile, new Map(), 1)), /overnight/);
 });
