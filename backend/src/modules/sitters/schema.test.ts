@@ -47,6 +47,27 @@ test("scheduling foundation validates distinct windows and service settings", ()
   } }).success, true);
 });
 
+test("overnight-only profiles use independent check-in and check-out windows", () => {
+  const overnight = { name: "Overnight care", description: "Stay with pets overnight",
+    price: 1200, unit: "night", scheduling: { overnightAvailability: {
+      weekdays: [1, 2], checkIn: { start: "18:00", end: "20:00" },
+      checkOut: { start: "07:00", end: "10:00" },
+    } } };
+  const profile = { ...validSitter, schedule: { mode: "none", dates: [], weekdays: [] },
+    listing: { ...validSitter.listing, longStayNights: 3, services: [overnight] } };
+  assert.equal(sitterSchema.safeParse(profile).success, true);
+  assert.equal(sitterSchema.safeParse({ ...profile, listing: { ...profile.listing,
+    services: [validSitter.listing.services[0], overnight] } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...profile, listing: { ...profile.listing, services: [{
+    ...overnight, scheduling: { overnightAvailability: { ...overnight.scheduling.overnightAvailability,
+      checkOut: { start: "10:00", end: "07:00" } } },
+  }] } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...profile, listing: { ...profile.listing, services: [{
+    ...overnight, scheduling: { overnightAvailability: { ...overnight.scheduling.overnightAvailability,
+      weekdays: [1, 1] } },
+  }] } }).success, false);
+});
+
 test("sitter weekly schedule accepts multiple windows and rejects empty or overlapping available days", () => {
   const morning = { start: "08:00", end: "11:00", overnight: false };
   const afternoon = { start: "13:00", end: "17:00", overnight: false };

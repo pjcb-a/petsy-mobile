@@ -20,11 +20,13 @@ export function SchedulePicker({
   onChange,
   audience,
   showWeekdays = true,
+  allowNone = false,
 }: {
   value: Schedule;
   onChange: (next: Schedule) => void;
   audience: "owner" | "sitter";
   showWeekdays?: boolean;
+  allowNone?: boolean;
 }) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export function SchedulePicker({
   );
 
   function chooseMode(mode: Schedule["mode"]) {
-    onChange({ ...value, mode });
+    onChange(mode === "none" ? { ...value, mode, dates: [], weekdays: [] } : { ...value, mode });
   }
   function toggleWeekday(day: number) {
     onChange({
@@ -100,6 +102,7 @@ export function SchedulePicker({
         {(
           audience === "sitter"
             ? ([
+                ...(allowNone ? [["none", "Overnight only"]] as const : []),
                 ["custom", "Pick dates"],
                 ["weekly", "Repeat weekly"],
               ] as const)

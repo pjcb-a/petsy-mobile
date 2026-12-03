@@ -15,12 +15,18 @@ export const bookingRequestSchema = z.object({
     .refine((dates) => dates.every((date) => date >= todayInManila())),
   timePreference: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   timePreferences: z.record(careDateSchema, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).optional(),
+  overnightStay: z.boolean().optional(),
+  checkOutTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   careNotes: z.string().trim().max(1000),
   introPreferred: z.boolean(),
 }).superRefine((request, context) => {
   if (request.timePreferences && (Object.keys(request.timePreferences).length !== request.dates.length ||
     request.dates.some((date) => !request.timePreferences?.[date])))
     context.addIssue({ code: "custom", path: ["timePreferences"], message: "Choose a time for every care date." });
+  if (request.overnightStay && (request.serviceName !== "Overnight care" || !request.checkOutTime ||
+    request.timePreferences || [...request.dates].sort().some((date, index, dates) =>
+      index > 0 && followingDate(dates[index - 1]) !== date)))
+    context.addIssue({ code: "custom", path: ["dates"], message: "Choose consecutive nights and check-out time." });
 });
 export const slotRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
@@ -28,6 +34,12 @@ export const slotRequestSchema = z.object({
   dates: z.array(careDateSchema).min(1).max(120)
     .refine((dates) => new Set(dates).size === dates.length),
   petCount: z.number().int().min(1).max(20),
+  overnightStay: z.boolean().optional(),
+}).superRefine((request, context) => {
+  if (request.overnightStay && (request.serviceName !== "Overnight care" ||
+    [...request.dates].sort().some((date, index, dates) =>
+      index > 0 && followingDate(dates[index - 1]) !== date)))
+    context.addIssue({ code: "custom", path: ["dates"], message: "Choose consecutive overnight dates." });
 });
 export const bookingStatusSchema = z.object({
   status: z.enum(["accepted", "declined", "cancelled", "completed"]),
@@ -81,6 +93,7 @@ export function configuredServiceDuration(service: SitterInput["listing"]["servi
 
 export type BookableSlot = { start: string; end: string; overnight: boolean };
 export type ReservedAppointment = { startsAt: string; endsAt: string; serviceName: string; petCount: number };
+export type OvernightStayOption = { checkIn: string; checkOut: string };
 export function manilaClock(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -104,15 +117,15 @@ export function bookableSlotsForDate(
   const service = profile.listing.services.find((item) => item.name === serviceName);
   if (!service || petCount < 1 || (!profile.listing.maxPetsPlus && petCount > profile.listing.maxPets) ||
     date < clock.today || occupied.has(date)) return [];
+  if (serviceName === "Overnight care")
+    return [...new Map(overnightStayOptions(profile, [date],
+      new Map(override ? [[date, override]] : []), petCount, [], occupied, clock, 1)
+      .map((option) => [option.checkIn, option])).values()].map((option) => ({
+        start: option.checkIn, end: option.checkOut, overnight: true }));
   const duration = savedDurationMinutes ?? configuredServiceDuration(service) ?? 60;
   if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return [];
   const slots: BookableSlot[] = [];
   for (const range of effectiveRanges(profile, date, override)) {
-    if (serviceName === "Overnight care") {
-      if (!range.overnight || occupied.has(followingDate(date))) continue;
-      slots.push({ start: range.start, end: range.end, overnight: true });
-      continue;
-    }
     const end = minutes(range.end) + (range.overnight ? 1440 : 0);
     for (let start = minutes(range.start); start + duration <= end && start < 1440; start += 30) {
       if (start + duration > 1440 && occupied.has(followingDate(date))) continue;
@@ -133,10 +146,15 @@ export function bookableSlotsForDate(
 
 export function slotFitsReservations(profile: SitterInput, serviceName: BookingRequest["serviceName"],
   date: string, slot: BookableSlot, petCount: number, reservations: ReservedAppointment[]): boolean {
-  const service = profile.listing.services.find((item) => item.name === serviceName);
-  if (!service) return false;
   const start = new Date(`${date}T${slot.start}:00+08:00`).getTime();
   const end = new Date(`${slot.overnight ? followingDate(date) : date}T${slot.end}:00+08:00`).getTime();
+  return intervalFitsReservations(profile, serviceName, start, end, petCount, reservations);
+}
+
+function intervalFitsReservations(profile: SitterInput, serviceName: BookingRequest["serviceName"],
+  start: number, end: number, petCount: number, reservations: ReservedAppointment[]): boolean {
+  const service = profile.listing.services.find((item) => item.name === serviceName);
+  if (!service) return false;
   const buffer = service.scheduling?.bufferMinutes ?? 0;
   const overlapping = reservations.filter((reserved) => {
     const other = profile.listing.services.find((item) => item.name === reserved.serviceName);
@@ -154,6 +172,65 @@ export function slotFitsReservations(profile: SitterInput, serviceName: BookingR
     petCount + overlapping.reduce((total, item) => total + item.petCount, 0) <= profile.listing.maxPets);
 }
 
+function windowTimes(window: { start: string; end: string }): string[] {
+  const first = minutes(window.start);
+  const last = minutes(window.end);
+  const result: string[] = [];
+  for (let minute = first; minute <= last; minute += 30)
+    result.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+  if (result.at(-1) !== window.end) result.push(window.end);
+  return result;
+}
+
+export function overnightStayOptions(profile: SitterInput, dates: string[],
+  overrides: Map<string, DateOverride>, petCount: number, reservations: ReservedAppointment[] = [],
+  legacyOccupied = new Set<string>(),
+  clock: { today: string; minute: number; nowMs?: number } = manilaClock(),
+  maxOptions = Number.POSITIVE_INFINITY,
+): OvernightStayOption[] {
+  const service = profile.listing.services.find((item) => item.name === "Overnight care");
+  const nights = [...dates].sort();
+  if (!service || !nights.length || nights.length > profile.listing.longStayNights ||
+    petCount < 1 || (!profile.listing.maxPetsPlus && petCount > profile.listing.maxPets) ||
+    nights[0] < clock.today || nights.some((date, index) =>
+      (index > 0 && followingDate(nights[index - 1]) !== date) || legacyOccupied.has(date)) ||
+    legacyOccupied.has(followingDate(nights[nights.length - 1]))) return [];
+  const config = service.scheduling?.overnightAvailability;
+  let options: OvernightStayOption[] = [];
+  for (const [index, date] of nights.entries()) {
+    const override = overrides.get(date);
+    if (override?.overrideType === "closed" || override?.closed === true) return [];
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    if (config) {
+      if (!config.weekdays.includes(weekday)) return [];
+      if (index === 0) options = windowTimes(config.checkIn).flatMap((checkIn) =>
+        windowTimes(config.checkOut).map((checkOut) => ({ checkIn, checkOut })));
+      continue;
+    }
+    const dayOptions = effectiveRanges(profile, date, override).filter((range) => range.overnight)
+      .map((range) => ({ checkIn: range.start, checkOut: range.end }));
+    if (!dayOptions.length) return [];
+    options = index === 0 ? dayOptions : options.filter((option) => dayOptions.some((candidate) =>
+      candidate.checkIn === option.checkIn && candidate.checkOut === option.checkOut));
+    if (!options.length) return [];
+  }
+  const checkoutDate = followingDate(nights[nights.length - 1]);
+  const checkoutOverride = overrides.get(checkoutDate);
+  if (checkoutOverride?.overrideType === "closed" || checkoutOverride?.closed === true) return [];
+  const notice = (service.scheduling?.minNoticeMinutes ?? 0) * 60_000;
+  const nowMs = clock.nowMs ?? new Date(`${clock.today}T00:00:00+08:00`).getTime() + clock.minute * 60_000;
+  const available: OvernightStayOption[] = [];
+  for (const option of options) {
+    const start = new Date(`${nights[0]}T${option.checkIn}:00+08:00`).getTime();
+    const end = new Date(`${checkoutDate}T${option.checkOut}:00+08:00`).getTime();
+    if (start >= nowMs + notice && end > start &&
+      intervalFitsReservations(profile, "Overnight care", start, end, petCount, reservations))
+      available.push(option);
+    if (available.length >= maxOptions) break;
+  }
+  return available;
+}
+
 export function bookingScheduleEntries(
   details: BookingDetails,
   service: SitterInput["listing"]["services"][number],
@@ -161,7 +238,11 @@ export function bookingScheduleEntries(
 ) {
   return details.dates.map((date) => {
     const start = details.timePreferences?.[date] ?? details.timePreference;
-    const duration = details.serviceName === "Overnight care"
+    const duration = details.overnightStay
+      ? (new Date(`${followingDate(date)}T${date === details.dates.at(-1)
+        ? details.checkOutTime : start}:00+08:00`).getTime() -
+        new Date(`${date}T${start}:00+08:00`).getTime()) / 60_000
+      : details.serviceName === "Overnight care"
       ? minutes(details.timeEnds?.[date] ?? overnightEnd ?? details.timeEnd ?? "00:00") + 1440 - minutes(start)
       : details.serviceDurationMinutes ?? 60;
     const startsAt = new Date(`${date}T${start}:00+08:00`);
@@ -234,6 +315,15 @@ export function validateBookingAgainstSitter(
     return "The number of pets exceeds this sitter's capacity.";
   if (request.serviceName === "Overnight care" && request.dates.length > listing.longStayNights)
     return "This stay exceeds the sitter's night limit.";
+  if (request.overnightStay) {
+    const options = overnightStayOptions(profile, request.dates, overrides, petCount,
+      reservations, legacyOccupied);
+    if (!options.some((option) => option.checkIn === request.timePreference &&
+      option.checkOut === request.checkOutTime))
+      return "The requested overnight stay no longer fits check-in, check-out, or sitter availability.";
+    return { timeEnd: request.checkOutTime, timeOvernight: true,
+      occupied: [...new Set(request.dates.flatMap((date) => [date, followingDate(date)]))].sort() };
+  }
   const sorted = [...request.dates].sort();
   let firstOvernight: BookableSlot | undefined;
   const timeEnds: Record<string, string> = {};

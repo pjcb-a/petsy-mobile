@@ -73,6 +73,8 @@ export type BookingInput = {
   petDetails: string;
   dates: string[];
   timePreference: string;
+  overnightStay?: boolean;
+  checkOutTime?: string;
   timePreferences?: Record<string, string>;
   timeEnd?: string;
   timeEnds?: Record<string, string>;
@@ -211,6 +213,9 @@ function isStoredBooking(
         legacyDates(item.startDate, item.endDate, String(item.serviceName))
           .length > 0)) &&
     typeof item.timePreference === "string" &&
+    (item.overnightStay === undefined || typeof item.overnightStay === "boolean") &&
+    (item.checkOutTime === undefined ||
+      (typeof item.checkOutTime === "string" && isValidTimeSlot(item.checkOutTime))) &&
     (item.timePreferences === undefined ||
       (typeof item.timePreferences === "object" && item.timePreferences !== null &&
         Object.entries(item.timePreferences).every(([date, time]) =>

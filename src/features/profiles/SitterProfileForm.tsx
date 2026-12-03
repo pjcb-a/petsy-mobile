@@ -45,7 +45,9 @@ const options = [
 ] as const;
 type ServiceName = (typeof options)[number]["name"];
 type ServiceDraft = { enabled: boolean; price: string; description: string;
-  durationMinutes: string; scheduling?: CareService["scheduling"] };
+  durationMinutes: string; scheduling?: CareService["scheduling"];
+  overnightDays: number[]; checkInStart: string; checkInEnd: string;
+  checkOutStart: string; checkOutEnd: string };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
 const experienceOptions: PetOption[] = [
   { label: "Less than 1 year", value: "0" },
@@ -89,6 +91,11 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
       durationMinutes: service?.scheduling?.durationMinutes === undefined
         ? "" : String(service.scheduling.durationMinutes),
       scheduling: service?.scheduling,
+      overnightDays: service?.scheduling?.overnightAvailability?.weekdays ?? [],
+      checkInStart: service?.scheduling?.overnightAvailability?.checkIn.start ?? "",
+      checkInEnd: service?.scheduling?.overnightAvailability?.checkIn.end ?? "",
+      checkOutStart: service?.scheduling?.overnightAvailability?.checkOut.start ?? "",
+      checkOutEnd: service?.scheduling?.overnightAvailability?.checkOut.end ?? "",
     };
   };
   return {
@@ -174,7 +181,8 @@ function ReadySitterProfileForm({
   const savedSchedule: Schedule = source?.schedule
     ? {
         ...source.schedule,
-        mode: source.schedule.mode === "none" ? "weekly" : source.schedule.mode,
+        mode: source.schedule.mode === "none" && !source.listing?.services.some((service) =>
+          service.scheduling?.overnightAvailability) ? "weekly" : source.schedule.mode,
         dateRanges: {
           ...source.schedule.dateRanges,
           ...(!isBackendConfigured ? Object.fromEntries(
@@ -219,6 +227,12 @@ function ReadySitterProfileForm({
   const [services, setServices] = useState<ServiceDrafts>(() =>
     draftServices(source ?? null),
   );
+  const overnightDraft = services["Overnight care"];
+  const hadLegacyOvernight = !!source?.listing?.services.some((service) =>
+    service.name === "Overnight care" && !service.scheduling?.overnightAvailability);
+  const needsOvernightWindows = overnightDraft.enabled && (!hadLegacyOvernight ||
+    !!overnightDraft.overnightDays.length || !!overnightDraft.checkInStart ||
+    !!overnightDraft.checkInEnd || !!overnightDraft.checkOutStart || !!overnightDraft.checkOutEnd);
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
   const [generalRange, setGeneralRange] = useState<TimeRange | null>(() => {
@@ -322,7 +336,15 @@ function ReadySitterProfileForm({
     const nights = overnight ? Number(longStayNights) : 0;
     if (overnight && (!Number.isInteger(nights) || nights < 1 || nights > 60))
       nextErrors.longStayNights = "Enter a longest stay from 1 to 60 nights.";
-    if (schedule.mode === "none")
+    const validWindow = (start: string, end: string) =>
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && start < end;
+    if (needsOvernightWindows && (!overnightDraft.overnightDays.length ||
+      !validWindow(overnightDraft.checkInStart, overnightDraft.checkInEnd) ||
+      !validWindow(overnightDraft.checkOutStart, overnightDraft.checkOutEnd)))
+      nextErrors.overnightAvailability = "Choose overnight days and valid HH:MM check-in and check-out windows.";
+    if (schedule.mode === "none" && !(overnight && needsOvernightWindows &&
+      Object.entries(services).every(([name, draft]) => name === "Overnight care" || !draft.enabled)))
       nextErrors.schedule = "Choose dates or weekdays with available times.";
     if (
       schedule.mode === "custom" &&
@@ -358,6 +380,12 @@ function ReadySitterProfileForm({
       if (option.name !== "Overnight care") {
         if (durationText) scheduling.durationMinutes = duration;
         else delete scheduling.durationMinutes;
+      } else if (needsOvernightWindows) {
+        scheduling.overnightAvailability = {
+          weekdays: [...draft.overnightDays].sort(),
+          checkIn: { start: draft.checkInStart, end: draft.checkInEnd },
+          checkOut: { start: draft.checkOutStart, end: draft.checkOutEnd },
+        };
       }
       return {
         name: option.name,
@@ -616,7 +644,7 @@ function ReadySitterProfileForm({
                     />
                     <Text style={styles.help}>Leave blank to keep the existing 60-minute length.</Text>
                   </> : null}
-                  {option.name === "Overnight care" && (
+                  {option.name === "Overnight care" && (<>
                     <Field
                       label="Longest stay in nights"
                       value={longStayNights}
@@ -627,7 +655,30 @@ function ReadySitterProfileForm({
                       keyboardType="number-pad"
                       error={errors.longStayNights}
                     />
-                  )}
+                    <Text style={styles.help}>Choose the nights you offer care. These are separate from daytime working hours.</Text>
+                    <View style={styles.choiceRow}>
+                      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) =>
+                        <Choice key={day} label={day} selected={draft.overnightDays.includes(index)}
+                          onPress={() => changeService(option.name, { overnightDays:
+                            draft.overnightDays.includes(index)
+                              ? draft.overnightDays.filter((value) => value !== index)
+                              : [...draft.overnightDays, index] })} />)}
+                    </View>
+                    <Field label="Check-in window starts (HH:MM)" value={draft.checkInStart}
+                      onChange={(value) => changeService(option.name, { checkInStart: value })} placeholder="18:00" />
+                    <Field label="Check-in window ends (HH:MM)" value={draft.checkInEnd}
+                      onChange={(value) => changeService(option.name, { checkInEnd: value })} placeholder="21:00" />
+                    <Field label="Check-out window starts (HH:MM)" value={draft.checkOutStart}
+                      onChange={(value) => changeService(option.name, { checkOutStart: value })} placeholder="07:00" />
+                    <Field label="Check-out window ends (HH:MM)" value={draft.checkOutEnd}
+                      onChange={(value) => changeService(option.name, { checkOutEnd: value })} placeholder="10:00" />
+                    {hadLegacyOvernight && !needsOvernightWindows ? <Text style={styles.help}>
+                      Existing overnight ranges remain available until you save separate windows.
+                    </Text> : null}
+                    {errors.overnightAvailability ? <Text accessibilityRole="alert" style={styles.error}>
+                      {errors.overnightAvailability}
+                    </Text> : null}
+                  </>)}
                 </View>
               )}
             </View>
@@ -655,6 +706,8 @@ function ReadySitterProfileForm({
           }}
           audience="sitter"
           showWeekdays={false}
+          allowNone={overnightDraft.enabled && !services["Drop-in visits"].enabled &&
+            !services["Dog walking"].enabled}
         />
         {schedule.mode === "weekly" ? (
           <WeeklyAvailabilityEditor value={schedule} onChange={(next) => { setSchedule(next); setErrors({}); }} disabled={saving} />

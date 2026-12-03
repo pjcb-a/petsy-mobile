@@ -157,7 +157,7 @@ export function BookingRatingScreen({
       <View style={styles.summary}>
         <Text style={styles.summaryLabel}>Service completed</Text>
         <Text style={styles.summaryValue}>{booking.serviceName}</Text>
-        <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
+        <Text style={styles.body}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>How reliable was your sitter?</Text>

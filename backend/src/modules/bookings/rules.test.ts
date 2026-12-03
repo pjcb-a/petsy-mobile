@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { bookableSlotsForDate, bookingRequestSchema, bookingScheduleEntries, effectiveRanges,
-  followingDate, manilaClock, occupiedDates, slotFitsReservations,
+  followingDate, manilaClock, occupiedDates, overnightStayOptions, slotFitsReservations,
   slotRequestSchema, validateBookingAgainstSitter } from "./rules.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
 import type { SitterInput } from "../sitters/schema.js";
@@ -35,6 +35,53 @@ test("booking rules validate schedule, time, capacity, overrides and spillover",
   const closedMonday = new Map([[monday, { date: monday, closed: true, range: null }]]);
   assert.deepEqual(effectiveRanges(profile, monday, closedMonday.get(monday)), []);
   assert.deepEqual(occupiedDates(["2026-12-31"], true), ["2026-12-31", "2027-01-01"]);
+});
+
+test("overnight stays use separate windows and reserve the full consecutive stay", () => {
+  const first = nextWeekday(1);
+  const second = followingDate(first);
+  const checkout = followingDate(second);
+  const profile: SitterInput = { ...validSitter,
+    schedule: { mode: "custom", dates: [first], weekdays: [],
+      dateRanges: { [first]: { start: "09:00", end: "17:00", overnight: false } } },
+    listing: { ...validSitter.listing, longStayNights: 2, services: [{
+      name: "Overnight care", description: "Stay with pets overnight", price: 1200,
+      unit: "night", scheduling: { overnightAvailability: {
+        weekdays: [1, 2], checkIn: { start: "18:00", end: "19:00" },
+        checkOut: { start: "08:00", end: "09:00" },
+      } },
+    }] },
+  } as SitterInput;
+  const request = { sitterId: "sitter-b22576f1-0371-45a8-865e-829ee990174e",
+    serviceName: "Overnight care" as const, dates: [first, second],
+    timePreference: "18:00", overnightStay: true, checkOutTime: "09:00",
+    careNotes: "", introPreferred: false };
+  assert.equal(bookingRequestSchema.safeParse(request).success, true);
+  assert.equal(bookingRequestSchema.safeParse({ ...request, dates: [first, checkout] }).success, false);
+  assert.equal(slotRequestSchema.safeParse({ sitterId: request.sitterId,
+    serviceName: request.serviceName, dates: [first, checkout], petCount: 1,
+    overnightStay: true }).success, false);
+  const options = overnightStayOptions(profile, request.dates, new Map(), 1);
+  assert.ok(options.some((option) => option.checkIn === "18:00" && option.checkOut === "09:00"));
+  assert.deepEqual(validateBookingAgainstSitter(request, profile, new Map(), 1), {
+    timeEnd: "09:00", timeOvernight: true, occupied: [first, second, checkout],
+  });
+  const entries = bookingScheduleEntries({ ...request, sitterName: "Sitter", ownerName: "Owner",
+    ownerAddress: "Naga City", ownerContact: "owner@example.com", petCount: 1,
+    pets: [], petDetails: "", servicePrice: 1200, serviceUnit: "night" },
+  profile.listing.services[0]);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].ends_at, entries[1].starts_at);
+  assert.equal(entries[1].ends_at, new Date(`${checkout}T09:00:00+08:00`).toISOString());
+  assert.deepEqual(entries.map((entry) => entry.rate_amount), [1200, 1200]);
+  assert.match(String(validateBookingAgainstSitter(request, profile, new Map(), 1,
+    undefined, [{ startsAt: new Date(`${second}T11:00:00+08:00`).toISOString(),
+      endsAt: new Date(`${second}T12:00:00+08:00`).toISOString(),
+      serviceName: "Dog walking", petCount: 1 }])), /overnight stay/);
+  assert.match(String(validateBookingAgainstSitter({ ...request, checkOutTime: "10:00" },
+    profile, new Map(), 1)), /overnight stay/);
+  assert.match(String(validateBookingAgainstSitter({ ...request, dates: [first, second, checkout] },
+    profile, new Map(), 1)), /night limit/);
 });
 
 test("accepted intervals, travel buffers and notice limit available appointment times", () => {

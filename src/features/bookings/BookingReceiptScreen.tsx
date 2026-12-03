@@ -78,12 +78,12 @@ export function BookingReceiptScreen({
           Listed rate when requested: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
         </Text> : null}
         {priceSummary ? <Text style={styles.body}>
-          Estimated total for {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
+          Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
         </Text> : null}
-        <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
-        {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+        <Text style={styles.body}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
+        {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
           ? bookingScheduleLines(booking).map((line, index) =>
-              <Text key={booking.dates[index]} style={styles.body}>{line}</Text>)
+              <Text key={`${booking.id}-${index}`} style={styles.body}>{line}</Text>)
           : <Text style={styles.body}>Preferred time: {formatBookingTime(booking)}</Text> : null}
         <Text style={styles.body}>
           {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} ·{" "}

@@ -1,9 +1,10 @@
 import {
   formatTimeRange,
   formatTimeSlot,
+  formatClock,
   minuteOf,
 } from "@/features/availability/timeSlots";
-import { readableDate } from "@/features/availability/dates";
+import { localIsoDate, readableDate } from "@/features/availability/dates";
 
 import type { Booking } from "./BookingStore";
 
@@ -30,7 +31,15 @@ export function formatBookingTime(
 
 export function bookingScheduleLines(booking: Pick<Booking,
   "dates" | "timePreference" | "timePreferences" | "timeEnd" | "timeEnds" | "timeOvernight" |
+  "overnightStay" | "checkOutTime" |
   "serviceDurationMinutes" | "scheduleEntries">): string[] {
+  if (booking.overnightStay && booking.dates.length) {
+    const nights = [...booking.dates].sort();
+    const [year, month, day] = nights[nights.length - 1].split("-").map(Number);
+    const checkoutDate = localIsoDate(new Date(year, month - 1, day + 1, 12));
+    return [`Check-in · ${readableDate(nights[0])} · ${formatClock(booking.timePreference)}`,
+      `Check-out · ${readableDate(checkoutDate)} · ${formatClock(booking.checkOutTime ?? "")}`];
+  }
   const stored = new Map(booking.scheduleEntries?.map((entry) => [entry.date, entry]));
   return booking.dates.map((date) => {
     const entry = stored.size === booking.dates.length ? stored.get(date) : undefined;

@@ -435,7 +435,24 @@ export function isSitterListing(value: unknown): value is SitterListing {
       if (!entry.scheduling || typeof entry.scheduling !== "object" || Array.isArray(entry.scheduling))
         return false;
       const scheduling = entry.scheduling as Record<string, unknown>;
+      const overnight = scheduling.overnightAvailability;
+      if (overnight !== undefined && (entry.name !== "Overnight care" ||
+        !overnight || typeof overnight !== "object" || Array.isArray(overnight) ||
+        !Array.isArray((overnight as Record<string, unknown>).weekdays) ||
+        !(overnight as { weekdays: unknown[] }).weekdays.length ||
+        !(overnight as { weekdays: unknown[] }).weekdays.every((day) =>
+          Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6) ||
+        new Set((overnight as { weekdays: unknown[] }).weekdays).size !==
+          (overnight as { weekdays: unknown[] }).weekdays.length ||
+        !(["checkIn", "checkOut"] as const).every((key) => {
+          const window = (overnight as Record<string, unknown>)[key];
+          if (!window || typeof window !== "object") return false;
+          const { start, end } = window as { start?: unknown; end?: unknown };
+          return typeof start === "string" && typeof end === "string" &&
+            isValidTimeSlot(start) && isValidTimeSlot(end) && start < end;
+        }))) return false;
       if (!Object.entries(scheduling).every(([key, amount]) =>
+        key === "overnightAvailability" ? true :
         ["durationMinutes", "maxConcurrentAppointments", "minNoticeMinutes", "bufferMinutes"].includes(key) &&
         Number.isInteger(amount) && Number(amount) >= (key === "minNoticeMinutes" || key === "bufferMinutes" ? 0 : 1) &&
         (key !== "durationMinutes" || Number(amount) <= 1440)))
@@ -473,7 +490,9 @@ export function hasCompleteSitterProfile(
       schedule.dates.every((date) => !!schedule.dateRanges?.[date])
     );
   if (schedule.mode === "weekly") return hasValidWeeklySchedule(schedule);
-  return false;
+  return schedule.mode === "none" && profile.listing.services.length === 1 &&
+    profile.listing.services[0].name === "Overnight care" &&
+    !!profile.listing.services[0].scheduling?.overnightAvailability;
 }
 
 function parseProfiles(raw: string | null): Profiles {

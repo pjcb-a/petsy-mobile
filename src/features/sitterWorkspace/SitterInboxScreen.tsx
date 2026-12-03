@@ -15,6 +15,7 @@ import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
+import { datesInRange, localIsoDate } from "@/features/availability/dates";
 import { minuteOf } from "@/features/availability/timeSlots";
 import {
   formatBookingDates,
@@ -31,6 +32,11 @@ import { exceedsKnownCapacity, formatPeso } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+
+function followingDate(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return localIsoDate(new Date(year, month - 1, day + 1, 12));
+}
 
 function IncomingCard({
   booking,
@@ -57,7 +63,7 @@ function IncomingCard({
         </View>
         <BookingStatusBadge status={booking.status} />
       </View>
-      <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
+      <Text style={styles.dates}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
       {booking.status === "cancelled" ? (
         <Text style={styles.detail}>The owner cancelled this request.</Text>
       ) : null}
@@ -78,12 +84,12 @@ function IncomingCard({
           {booking.ownerContact}
         </Text>
       </View>
-      {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+      {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
         ? bookingScheduleLines(booking).map((line, index) =>
-          <Text key={booking.dates[index]} style={styles.detail}>{line}</Text>)
+          <Text key={`${booking.id}-${index}`} style={styles.detail}>{line}</Text>)
         : <Text style={styles.detail}>Preferred time: {formatBookingTime(booking)}</Text> : null}
       {priceSummary ? <Text style={styles.detail}>
-        Estimated total for {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
+        Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
       </Text> : null}
       {booking.careNotes ? (
         <Text style={styles.detail}>Care notes: {booking.careNotes}</Text>
@@ -162,6 +168,7 @@ export function SitterInboxScreen() {
     isBlocked,
     getBookableTimes,
     getRanges,
+    getDateAvailability,
     retryLoad: retryAvailability,
   } = useAvailability();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -232,7 +239,7 @@ export function SitterInboxScreen() {
             (date) => {
               const time = booking.timePreferences?.[date] ?? booking.timePreference;
               return (
-                isBlocked(booking.sitterId, date) ||
+                (!booking.overnightStay && isBlocked(booking.sitterId, date)) ||
                 hasBookingDateConflict(
                   currentBookings,
                   booking.sitterId,
@@ -268,6 +275,25 @@ export function SitterInboxScreen() {
         }
         if (
           booking.serviceName === "Overnight care" &&
+          booking.overnightStay &&
+          (!booking.checkOutTime || datesInRange(booking.dates[0], booking.dates.at(-1)!).length !==
+            booking.dates.length ||
+            getDateAvailability(booking.sitterId, followingDate(booking.dates.at(-1)!)).mode === "closed" ||
+            (() => {
+              const config = sitter.services.find((service) => service.name === "Overnight care")
+                ?.scheduling?.overnightAvailability;
+              return config ? booking.checkOutTime < config.checkOut.start ||
+                booking.checkOutTime > config.checkOut.end
+                : booking.dates.some((date) => !getRanges(booking.sitterId, date).some((range) =>
+                  range.overnight && range.start === booking.timePreference &&
+                  range.end === booking.checkOutTime));
+            })())
+        ) {
+          setActionError("The overnight stay no longer fits your check-in or check-out availability.");
+          return;
+        }
+        if (
+          booking.serviceName === "Overnight care" && !booking.overnightStay &&
           (booking.timeEnd || booking.timeEnds) &&
           booking.dates.some(
             (date) =>

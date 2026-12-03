@@ -124,12 +124,13 @@ export function BookingStatusScreen({
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
           label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
         /> : null}
-        {priceSummary ? <Row label={`Estimated total · ${priceSummary.appointments} appointments`}
+        {priceSummary ? <Row label={`Estimated total · ${priceSummary.appointments} ${booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}`}
           value={formatPeso(priceSummary.total)} /> : null}
-        <Row label="Dates" value={formatBookingDates(booking.dates)} />
-        {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+        <Row label={booking.overnightStay ? "Nights" : "Dates"}
+          value={formatBookingDates(booking.dates, booking.overnightStay)} />
+        {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
           ? bookingScheduleLines(booking).map((line, index) =>
-              <Row key={booking.dates[index]} label={index === 0 ? "Preferred times" : ""} value={line} />)
+              <Row key={`${booking.id}-${index}`} label={index === 0 ? booking.overnightStay ? "Stay times" : "Preferred times" : ""} value={line} />)
           : <Row label="Preferred time" value={formatBookingTime(booking)} /> : null}
         <Row
           label="Pets"

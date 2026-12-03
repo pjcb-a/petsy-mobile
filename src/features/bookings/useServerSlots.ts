@@ -8,7 +8,8 @@ import type { TimeRange } from "@/features/availability/timeSlots";
 export type ServerSlot = { start: string; end: string; overnight: boolean };
 type ServiceDetails = { price: number; unit: "visit" | "walk" | "night"; durationMinutes?: number };
 type SlotResponse = { today: string; service: ServiceDetails;
-  availability: { date: string; slots: ServerSlot[]; windows: TimeRange[] }[] };
+  availability: { date: string; slots: ServerSlot[]; windows: TimeRange[] }[];
+  stay?: { checkoutDate: string; options: { checkIn: string; checkOut: string }[] } };
 type SlotState = { key: string; requestId: string; slots: Record<string, ServerSlot[]>;
   windows: Record<string, TimeRange[]>;
   today: string; service?: ServiceDetails; error: string | null };
@@ -18,6 +19,36 @@ function calendarDates(month: string, selectedDates: string[]) {
   const start = localIsoDate(new Date(year, number - 1, -6, 12));
   const end = localIsoDate(new Date(year, number, 7, 12));
   return [...new Set([...datesInRange(start, end), ...selectedDates])].sort();
+}
+
+export function useServerStayOptions({ sitterId, petCount, selectedDates, invalidationKey,
+  enabled }: { sitterId: string; petCount: number; selectedDates: string[];
+  invalidationKey: string; enabled: boolean }) {
+  const [retryCount, setRetryCount] = useState(0);
+  const key = `${sitterId}|${petCount}|${selectedDates.join(",")}|${invalidationKey}|${retryCount}`;
+  const [state, setState] = useState<{ key: string; response: SlotResponse | null;
+    error: string | null }>({ key: "", response: null, error: null });
+  const loadFresh = useCallback((dates: string[]) => apiRequest<SlotResponse>("/v1/sitter-slots", {
+    method: "POST", body: JSON.stringify({ sitterId, serviceName: "Overnight care", dates,
+      petCount: Math.max(1, petCount), overnightStay: true }),
+  }), [sitterId, petCount]);
+  useEffect(() => {
+    if (!enabled || !selectedDates.length) return;
+    let active = true;
+    void loadFresh(selectedDates).then((response) => {
+      if (active) setState({ key, response, error: null });
+    }).catch((error: unknown) => {
+      if (active) setState({ key, response: null,
+        error: error instanceof Error ? error.message : "Overnight availability could not load." });
+    });
+    return () => { active = false; };
+  }, [enabled, key, loadFresh, selectedDates]);
+  const current = state.key === key ? state : null;
+  return { options: current?.response?.stay?.options ?? [],
+    checkoutDate: current?.response?.stay?.checkoutDate,
+    loading: enabled && selectedDates.length > 0 && !current,
+    error: current?.error ?? null, loadFresh,
+    retry: () => setRetryCount((count) => count + 1) };
 }
 
 export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, selectedDates,

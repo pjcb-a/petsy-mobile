@@ -23,6 +23,7 @@ import {
   isValidTimeRange,
   isValidTimeSlot,
   isValidTimeWindows,
+  minuteOf,
   rangesFromSlots,
   startsWithinRanges,
   type TimeRange,
@@ -399,11 +400,24 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   );
   const getBookableTimes = useCallback(
     (sitterId: string, date: string, serviceName: string): string[] => {
-      if (isBlocked(sitterId, date)) return [];
       const service = (sitterId === CURRENT_SITTER_ID
         ? sitter?.listing?.services : directoryServices.get(sitterId))
         ?.find((item) => item.name === serviceName);
       if (!service) return [];
+      const overnight = service.scheduling?.overnightAvailability;
+      if (serviceName === "Overnight care" && overnight) {
+        const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+        if (!overnight.weekdays.includes(weekday) ||
+          getDateAvailability(sitterId, date).mode === "closed") return [];
+        const times: string[] = [];
+        const first = minuteOf(overnight.checkIn.start);
+        const last = minuteOf(overnight.checkIn.end);
+        for (let minute = first; minute <= last; minute += 30)
+          times.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+        if (times.at(-1) !== overnight.checkIn.end) times.push(overnight.checkIn.end);
+        return times;
+      }
+      if (isBlocked(sitterId, date)) return [];
       if (serviceName === "Overnight care")
         return [
           ...new Set(
@@ -416,7 +430,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         ? getTimeSlots(sitterId, date)
         : startsWithinRanges(getRanges(sitterId, date), serviceDurationMinutes(service));
     },
-    [isBlocked, sitter, directoryServices, getRanges, getTimeSlots],
+    [isBlocked, sitter, directoryServices, getRanges, getTimeSlots, getDateAvailability],
   );
 
   const setDateAvailability = useCallback(

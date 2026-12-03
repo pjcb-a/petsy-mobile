@@ -8,6 +8,11 @@ export type CareService = {
     maxConcurrentAppointments?: number;
     minNoticeMinutes?: number;
     bufferMinutes?: number;
+    overnightAvailability?: {
+      weekdays: number[];
+      checkIn: { start: string; end: string };
+      checkOut: { start: string; end: string };
+    };
   };
 };
 

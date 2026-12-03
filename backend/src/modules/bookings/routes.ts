@@ -6,8 +6,9 @@ import { inTransaction } from "../../infrastructure/db.js";
 import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
-  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, effectiveRanges, followingDate, manilaClock, slotRequestSchema,
-  slotFitsReservations, validateBookingAgainstSitter, type BookingDetails, type DateOverride, type ReservedAppointment,
+  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, effectiveRanges, followingDate, manilaClock,
+  overnightStayOptions, slotRequestSchema, slotFitsReservations, validateBookingAgainstSitter,
+  type BookingDetails, type DateOverride, type ReservedAppointment,
 } from "./rules.js";
 import type { SitterInput } from "../sitters/schema.js";
 
@@ -22,11 +23,11 @@ type BookingRow = {
 type OwnerRow = { name: string; email: string; address: string; pets: Record<string, unknown>[] };
 type SitterRow = { profile: SitterInput };
 type OverrideRow = DateOverride;
-type ReservationRow = { starts_at: Date | string; ends_at: Date | string;
+type ReservationRow = { booking_id?: string; starts_at: Date | string; ends_at: Date | string;
   service_name: string; pet_count: number | string };
 type OccupiedRow = { date: string };
 const columns = "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
-const reservationsSql = `select entry.starts_at, entry.ends_at, entry.service_name,
+const reservationsSql = `select entry.booking_id::text as booking_id, entry.starts_at, entry.ends_at, entry.service_name,
   coalesce((booking.details->>'petCount')::integer, 1) as pet_count
   from public.petsy_booking_schedule_entries entry
   join public.petsy_bookings booking on booking.id = entry.booking_id
@@ -40,9 +41,18 @@ const legacyOccupiedSql = `select distinct occupied.care_date::text as date
       where entry.booking_id = occupied.booking_id)`;
 
 function reservedAppointments(rows: ReservationRow[]): ReservedAppointment[] {
-  return rows.map((row) => ({ startsAt: new Date(row.starts_at).toISOString(),
-    endsAt: new Date(row.ends_at).toISOString(), serviceName: row.service_name,
-    petCount: Number(row.pet_count) }));
+  const grouped = new Map<string, ReservedAppointment>();
+  rows.forEach((row, index) => {
+    const key = row.service_name === "Overnight care" && row.booking_id
+      ? row.booking_id : String(index);
+    const startsAt = new Date(row.starts_at).toISOString();
+    const endsAt = new Date(row.ends_at).toISOString();
+    const previous = grouped.get(key);
+    grouped.set(key, { startsAt: previous && previous.startsAt < startsAt ? previous.startsAt : startsAt,
+      endsAt: previous && previous.endsAt > endsAt ? previous.endsAt : endsAt,
+      serviceName: row.service_name, petCount: Number(row.pet_count) });
+  });
+  return [...grouped.values()];
 }
 
 class BookingError extends Error {
@@ -149,7 +159,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
       response.status(422).json({ error: "Choose a sitter, service, valid dates, and pet count." });
       return;
     }
-    const { sitterId, serviceName, dates, petCount } = parsed.data;
+    const { sitterId, serviceName, dates, petCount, overnightStay } = parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
       "select profile from public.petsy_sitter_profiles where account_id = $1", [accountId],
@@ -170,7 +180,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         `select care_date::text as date, closed, time_range as range,
            override_type as "overrideType", time_ranges as ranges
          from public.petsy_sitter_availability where account_id = $1 and care_date = any($2::date[])`,
-        [accountId, dates],
+        [accountId, allDates],
       ),
       pool.query<OccupiedRow>(legacyOccupiedSql, [accountId, allDates]),
       pool.query<ReservationRow>(reservationsSql, [accountId]),
@@ -179,15 +189,28 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
     const occupiedDates = new Set(legacy.rows.map((row) => row.date));
     const reservations = reservedAppointments(reserved.rows);
     const clock = manilaClock();
+    const stayOptions = overnightStay && serviceName === "Overnight care"
+      ? overnightStayOptions(profile, dates, byDate, petCount, reservations, occupiedDates, clock)
+      : undefined;
     response.json({ today: clock.today, service: {
       price: service.price, unit: service.unit,
       durationMinutes: configuredServiceDuration(service),
-    }, availability: dates.map((date) => ({
-      date, windows: effectiveRanges(profile, date, byDate.get(date)),
-      slots: bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
-        petCount, occupiedDates, clock).filter((slot) =>
-          slotFitsReservations(profile, serviceName, date, slot, petCount, reservations)),
-    })) });
+    }, ...(stayOptions ? { stay: { checkoutDate: followingDate([...dates].sort().at(-1)!),
+      options: stayOptions } } : {}),
+    availability: dates.map((date) => {
+      const options = serviceName === "Overnight care"
+        ? overnightStayOptions(profile, [date], byDate, petCount, reservations, occupiedDates, clock, 1)
+        : [];
+      const slots = serviceName === "Overnight care"
+        ? [...new Map(options.map((option) => [option.checkIn, option])).values()]
+          .map((option) => ({ start: option.checkIn, end: option.checkOut, overnight: true }))
+        : bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
+          petCount, occupiedDates, clock).filter((slot) =>
+            slotFitsReservations(profile, serviceName, date, slot, petCount, reservations));
+      const config = service.scheduling?.overnightAvailability;
+      return { date, slots, windows: serviceName === "Overnight care" && config
+        ? [{ ...config.checkIn, overnight: false }] : effectiveRanges(profile, date, byDate.get(date)) };
+    }) });
   });
 
   app.get("/v1/bookings/revision", async (_request, response) => {
@@ -251,6 +274,10 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
     }
     const userId = response.locals.userId as string;
     const input = parsed.data;
+    if (input.serviceName === "Overnight care" && !input.overnightStay) {
+      response.status(422).json({ error: "Choose a continuous overnight stay with check-in and check-out." });
+      return;
+    }
     const sitterId = input.sitterId.slice("sitter-".length);
     try {
       const row = await inTransaction(pool, async (client) => {
@@ -274,7 +301,8 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         const profile = sitter.rows[0].profile;
         const dates = [...input.dates].sort();
         const primaryTime = input.timePreferences?.[dates[0]] ?? input.timePreference;
-        const overrides = await dateOverrides(client, sitterId, dates);
+        const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
+        const overrides = await dateOverrides(client, sitterId, allDates);
         const ownerPets = owner.rows[0].pets;
         const selectedPetIndices = input.selectedPetIndices ?? ownerPets.map((_, index) => index);
         if (selectedPetIndices.some((index) => index >= ownerPets.length))
@@ -283,7 +311,6 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           const { imageUri: _imageUri, photoPath: _photoPath, ...pet } = ownerPets[index];
           return pet;
         });
-        const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
         const reserved = await client.query<ReservationRow>(reservationsSql, [sitterId]);
         const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [sitterId, allDates]);
         const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length,
@@ -297,10 +324,11 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
              and details->'dates' = $5::jsonb
              and coalesce(details->'selectedPetIndices', '[]'::jsonb) = $6::jsonb
              and coalesce(details->'timePreferences', '{}'::jsonb) = $7::jsonb
+             and coalesce(details->>'checkOutTime', '') = $8
            limit 1`,
           [userId, sitterId, input.serviceName, primaryTime,
             JSON.stringify(dates), JSON.stringify(input.selectedPetIndices ?? []),
-            JSON.stringify(input.timePreferences ?? {})],
+            JSON.stringify(input.timePreferences ?? {}), input.checkOutTime ?? ""],
         );
         if (duplicate.rows.length)
           throw new BookingError(409, "You already sent this request. Check your bookings before trying again.");
@@ -386,8 +414,8 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
           const input = bookingRequestSchema.safeParse(current.details);
           if (!input.success) throw new BookingError(409, "This request is no longer valid.");
-          const overrides = await dateOverrides(client, current.sitter_id, input.data.dates);
           const allDates = [...new Set(input.data.dates.flatMap((date) => [date, followingDate(date)]))];
+          const overrides = await dateOverrides(client, current.sitter_id, allDates);
           const reserved = await client.query<ReservationRow>(reservationsSql, [current.sitter_id]);
           const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [current.sitter_id, allDates]);
           const checked = validateBookingAgainstSitter(

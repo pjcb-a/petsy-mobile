@@ -6,7 +6,7 @@ import { Calendar, type CalendarProps } from "react-native-calendars";
 import { calendarTheme } from "@/features/availability/calendarTheme";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
-import { datesInCalendarMonth, datesInCalendarWeek, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { datesInCalendarMonth, datesInCalendarWeek, datesInRange, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates, hasBookingDateConflict } from "./bookingDates";
@@ -122,6 +122,27 @@ export function BookingDateCalendar({
     setSelectionError(null);
     if (mode === "days") {
       const current = invalidSelection ? [] : selectedDates;
+      if (serviceName === "Overnight care") {
+        if (current.includes(date)) {
+          onChange([]);
+          return;
+        }
+        const first = current.length ? current[0] < date ? current[0] : date : date;
+        const last = current.length ? current[current.length - 1] > date
+          ? current[current.length - 1] : date : date;
+        const stay = datesInRange(first, last);
+        if (stay.length > maxDates) {
+          setSelectionError(`Choose up to ${maxDates} nights.`);
+          return;
+        }
+        const unavailable = stay.find((night) => !canSelect(night));
+        if (unavailable) {
+          setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a different stay.`);
+          return;
+        }
+        onChange(stay);
+        return;
+      }
       if (current.includes(date)) {
         onChange(current.filter((selected) => selected !== date));
       } else if (current.length >= maxDates) {
@@ -228,7 +249,7 @@ export function BookingDateCalendar({
       <View style={styles.dateSummary}>
         <Text accessibilityLiveRegion="polite" style={styles.summaryText}>
           <Text style={styles.summaryLabel}>Care dates: </Text>
-          {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "None selected"}
+          {selectedDates.length > 0 ? formatBookingDates(selectedDates, serviceName === "Overnight care") : "None selected"}
         </Text>
         {selectedDates.length > 0 ? (
           <Pressable

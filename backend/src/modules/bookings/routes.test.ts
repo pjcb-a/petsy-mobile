@@ -9,6 +9,7 @@ import type pg from "pg";
 import { createApp } from "../../app.js";
 import type { BackendConfig } from "../../infrastructure/config.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
+import type { SitterInput } from "../sitters/schema.js";
 
 const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
 const owner1 = "c33576f1-0371-45a8-865e-829ee990174e";
@@ -97,7 +98,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
         ],
       }] : [] };
     }
-    if (sql.includes("from public.petsy_sitter_profiles where account_id = $1 for update"))
+    if (sql.includes("from public.petsy_sitter_profiles where account_id = $1"))
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
       return { rows: dateOverrides.filter((item) => (values[1] as string[]).includes(item.date)) };
@@ -446,6 +447,48 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal(occupancy.has(freeDate), false);
     assert.equal((await call(`/v1/bookings/${sharedLaterId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
     assert.deepEqual([...occupancy.get(sharedDate)!].sort(), [sharedFirstId, sharedLaterId].sort());
+    const stayStartDate = new Date(tenthDate);
+    stayStartDate.setUTCDate(stayStartDate.getUTCDate() + 1);
+    const staySecondDate = new Date(stayStartDate);
+    staySecondDate.setUTCDate(staySecondDate.getUTCDate() + 1);
+    const stayStart = stayStartDate.toISOString().slice(0, 10);
+    const staySecond = staySecondDate.toISOString().slice(0, 10);
+    const stayCheckout = new Date(staySecondDate);
+    stayCheckout.setUTCDate(stayCheckout.getUTCDate() + 1);
+    const checkoutDate = stayCheckout.toISOString().slice(0, 10);
+    profile.listing.longStayNights = 2;
+    (profile.listing.services as SitterInput["listing"]["services"]).push({
+      name: "Overnight care", description: "Stay with pets overnight", price: 1200,
+      unit: "night", scheduling: { overnightAvailability: {
+        weekdays: [stayStartDate.getUTCDay(), staySecondDate.getUTCDay()],
+        checkIn: { start: "18:00", end: "19:00" },
+        checkOut: { start: "08:00", end: "09:00" },
+      } },
+    });
+    const stayInput = { ...input, serviceName: "Overnight care", dates: [stayStart, staySecond],
+      timePreference: "18:00", checkOutTime: "09:00", overnightStay: true };
+    assert.equal((await call("/v1/bookings", "owner1", "POST",
+      { ...stayInput, overnightStay: false })).status, 422);
+    const staySlots = await call("/v1/sitter-slots", "owner1", "POST", {
+      sitterId: input.sitterId, serviceName: "Overnight care", dates: [stayStart, staySecond],
+      petCount: 1, overnightStay: true,
+    });
+    assert.equal(staySlots.status, 200);
+    assert.ok((await staySlots.json() as { stay: { options: { checkIn: string; checkOut: string }[] } })
+      .stay.options.some((option) => option.checkIn === "18:00" && option.checkOut === "09:00"));
+    const stayResponse = await call("/v1/bookings", "owner1", "POST", stayInput);
+    assert.equal(stayResponse.status, 201);
+    const stayId = (await stayResponse.json() as { booking: { id: string } }).booking.id;
+    assert.equal((await call(`/v1/bookings/${stayId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    const stayEntries = scheduleEntries.get(stayId)!;
+    assert.equal(stayEntries.length, 2);
+    assert.equal(stayEntries[0].ends_at, stayEntries[1].starts_at);
+    assert.equal(stayEntries[1].ends_at, new Date(`${checkoutDate}T09:00:00+08:00`).toISOString());
+    assert.ok(occupancy.get(checkoutDate)?.has(stayId));
+    profile.schedule.dates.push(staySecond);
+    profile.schedule.dateRanges[staySecond] = { start: "09:00", end: "16:00", overnight: false };
+    assert.equal((await call("/v1/bookings", "owner2", "POST", { ...input,
+      dates: [staySecond], timePreference: "11:00" })).status, 409);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.includes("ROLLBACK"));

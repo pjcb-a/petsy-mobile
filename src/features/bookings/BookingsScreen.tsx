@@ -46,9 +46,9 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
         </View>
         <BookingStatusBadge status={booking.status} />
       </View>
-      <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
+      <Text style={styles.dates}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
       {priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
-        {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"} · Estimated total {formatPeso(priceSummary.total)}
+        {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"} · Estimated total {formatPeso(priceSummary.total)}
       </Text> : null}
       {booking.status === "draft" ? (
         <View style={styles.draftActions}>
