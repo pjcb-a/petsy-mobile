@@ -12,7 +12,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Screen } from "@/components/ui/Screen";
-import { formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { formatPeso } from "@/features/sitters/model";
@@ -38,6 +39,7 @@ export function BookingStatusScreen({
   const completingRef = useRef(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const booking = bookings.find((item) => item.id === bookingId);
+  const priceSummary = booking ? bookingPriceSummary(booking) : null;
   const isOwner = booking ? isBookingOwner(booking, owner?.email, accountId) : false;
 
   async function confirmCompletion() {
@@ -122,10 +124,13 @@ export function BookingStatusScreen({
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
           label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
         /> : null}
+        {priceSummary ? <Row label={`Estimated total · ${priceSummary.appointments} appointments`}
+          value={formatPeso(priceSummary.total)} /> : null}
         <Row label="Dates" value={formatBookingDates(booking.dates)} />
-        {booking.timePreference ? (
-          <Row label="Preferred time" value={formatBookingTime(booking)} />
-        ) : null}
+        {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+          ? bookingScheduleLines(booking).map((line, index) =>
+              <Row key={booking.dates[index]} label={index === 0 ? "Preferred times" : ""} value={line} />)
+          : <Row label="Preferred time" value={formatBookingTime(booking)} /> : null}
         <Row
           label="Pets"
           value={`${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}

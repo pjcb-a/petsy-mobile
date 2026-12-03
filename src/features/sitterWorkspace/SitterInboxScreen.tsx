@@ -23,10 +23,11 @@ import {
 import { formatBookingPets } from "@/features/bookings/bookingPets";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
 import { useBookings, type Booking } from "@/features/bookings/BookingStore";
-import { formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
-import { exceedsKnownCapacity } from "@/features/sitters/model";
+import { exceedsKnownCapacity, formatPeso } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -40,6 +41,7 @@ function IncomingCard({
   onRespond: (status: "accepted" | "declined") => void;
   busy: boolean;
 }) {
+  const priceSummary = bookingPriceSummary(booking);
   const [confirming, setConfirming] = useState<"accepted" | "declined" | null>(
     null,
   );
@@ -76,11 +78,13 @@ function IncomingCard({
           {booking.ownerContact}
         </Text>
       </View>
-      {booking.timePreference ? (
-        <Text style={styles.detail}>
-          Preferred time: {formatBookingTime(booking)}
-        </Text>
-      ) : null}
+      {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+        ? bookingScheduleLines(booking).map((line, index) =>
+          <Text key={booking.dates[index]} style={styles.detail}>{line}</Text>)
+        : <Text style={styles.detail}>Preferred time: {formatBookingTime(booking)}</Text> : null}
+      {priceSummary ? <Text style={styles.detail}>
+        Estimated total for {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
+      </Text> : null}
       {booking.careNotes ? (
         <Text style={styles.detail}>Care notes: {booking.careNotes}</Text>
       ) : null}
@@ -225,17 +229,20 @@ export function SitterInboxScreen() {
         }
         if (
           booking.dates.some(
-            (date) =>
-              isBlocked(booking.sitterId, date) ||
-              hasBookingDateConflict(
-                currentBookings,
-                booking.sitterId,
-                date,
-                booking.serviceName === "Overnight care" ||
-                  (!!booking.timePreference &&
-                    minuteOf(booking.timePreference) + 60 > 1440),
-                id,
-              ),
+            (date) => {
+              const time = booking.timePreferences?.[date] ?? booking.timePreference;
+              return (
+                isBlocked(booking.sitterId, date) ||
+                hasBookingDateConflict(
+                  currentBookings,
+                  booking.sitterId,
+                  date,
+                  booking.serviceName === "Overnight care" ||
+                    (!!time && minuteOf(time) + (booking.serviceDurationMinutes ?? 60) > 1440),
+                  id,
+                )
+              );
+            },
           )
         ) {
           setActionError(
@@ -251,7 +258,7 @@ export function SitterInboxScreen() {
                 booking.sitterId,
                 date,
                 booking.serviceName,
-              ).includes(booking.timePreference),
+              ).includes(booking.timePreferences?.[date] ?? booking.timePreference),
           )
         ) {
           setActionError(
@@ -261,14 +268,14 @@ export function SitterInboxScreen() {
         }
         if (
           booking.serviceName === "Overnight care" &&
-          booking.timeEnd &&
+          (booking.timeEnd || booking.timeEnds) &&
           booking.dates.some(
             (date) =>
               !getRanges(booking.sitterId, date).some(
                 (range) =>
                   range.overnight &&
-                  range.start === booking.timePreference &&
-                  minuteOf(range.end) >= minuteOf(booking.timeEnd!),
+                  range.start === (booking.timePreferences?.[date] ?? booking.timePreference) &&
+                  range.end === (booking.timeEnds?.[date] ?? booking.timeEnd),
               ),
           )
         ) {

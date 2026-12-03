@@ -6,8 +6,8 @@ import { inTransaction } from "../../infrastructure/db.js";
 import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
   bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
-  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, followingDate, manilaClock, slotRequestSchema,
-  validateBookingAgainstSitter, type BookingDetails, type DateOverride,
+  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, effectiveRanges, followingDate, manilaClock, slotRequestSchema,
+  slotFitsReservations, validateBookingAgainstSitter, type BookingDetails, type DateOverride, type ReservedAppointment,
 } from "./rules.js";
 import type { SitterInput } from "../sitters/schema.js";
 
@@ -22,7 +22,28 @@ type BookingRow = {
 type OwnerRow = { name: string; email: string; address: string; pets: Record<string, unknown>[] };
 type SitterRow = { profile: SitterInput };
 type OverrideRow = DateOverride;
+type ReservationRow = { starts_at: Date | string; ends_at: Date | string;
+  service_name: string; pet_count: number | string };
+type OccupiedRow = { date: string };
 const columns = "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
+const reservationsSql = `select entry.starts_at, entry.ends_at, entry.service_name,
+  coalesce((booking.details->>'petCount')::integer, 1) as pet_count
+  from public.petsy_booking_schedule_entries entry
+  join public.petsy_bookings booking on booking.id = entry.booking_id
+  where booking.sitter_id = $1 and booking.status in ('accepted', 'completed')`;
+const legacyOccupiedSql = `select distinct occupied.care_date::text as date
+  from public.petsy_booking_occupancy occupied
+  join public.petsy_bookings booking on booking.id = occupied.booking_id
+  where occupied.sitter_id = $1 and occupied.care_date = any($2::date[])
+    and booking.status in ('accepted', 'completed')
+    and not exists (select 1 from public.petsy_booking_schedule_entries entry
+      where entry.booking_id = occupied.booking_id)`;
+
+function reservedAppointments(rows: ReservationRow[]): ReservedAppointment[] {
+  return rows.map((row) => ({ startsAt: new Date(row.starts_at).toISOString(),
+    endsAt: new Date(row.ends_at).toISOString(), serviceName: row.service_name,
+    petCount: Number(row.pet_count) }));
+}
 
 class BookingError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -34,7 +55,7 @@ function replyError(response: import("express").Response, error: unknown) {
     return;
   }
   if (error && typeof error === "object" && "code" in error && error.code === "23505") {
-    response.status(409).json({ error: "Those care dates were just booked. Refresh and choose another date." });
+    response.status(409).json({ error: "That appointment could not be reserved. Refresh and choose another time." });
     return;
   }
   throw error;
@@ -50,19 +71,64 @@ const dateOverrides = async (client: pg.PoolClient, sitterId: string, dates: str
   return new Map(result.rows.map((row) => [row.date, row]));
 };
 
-const occupied = async (client: pg.PoolClient, sitterId: string, dates: string[], excludingId?: string) => {
-  const result = await client.query<{ date: string }>(
-    `select care_date::text as date from public.petsy_booking_occupancy
-     where sitter_id = $1 and care_date = any($2::date[]) and ($3::uuid is null or booking_id <> $3::uuid)`,
-    [sitterId, dates, excludingId ?? null],
-  );
-  return result.rows.length > 0;
+type ScheduleEntry = ReturnType<typeof bookingScheduleEntries>[number];
+type StoredScheduleEntry = Omit<ScheduleEntry, "starts_at" | "ends_at"> & {
+  booking_id?: string;
+  starts_at: Date | string; ends_at: Date | string;
 };
+const scheduleColumns = `booking_id::text as booking_id, care_date::text as care_date,
+  starts_at, ends_at, service_name, duration_minutes, rate_amount, rate_unit`;
 
-function toBooking(row: BookingRow, viewerId: string) {
+async function insertScheduleEntries(client: pg.PoolClient, bookingId: string, entries: ScheduleEntry[]) {
+  if (!entries.length || new Set(entries.map((entry) => entry.care_date)).size !== entries.length)
+    throw new BookingError(422, "Choose one valid appointment for every care date.");
+  try {
+    const inserted = await client.query<{ care_date: string }>(
+      `insert into public.petsy_booking_schedule_entries
+         (booking_id, care_date, starts_at, ends_at, service_name, duration_minutes, rate_amount, rate_unit)
+       select $1::uuid, entry.care_date::date, entry.starts_at::timestamptz,
+         entry.ends_at::timestamptz, entry.service_name, entry.duration_minutes,
+         entry.rate_amount, entry.rate_unit
+       from jsonb_to_recordset($2::jsonb) as entry(
+         care_date text, starts_at text, ends_at text, service_name text,
+         duration_minutes integer, rate_amount integer, rate_unit text)
+       returning care_date::text as care_date`,
+      [bookingId, JSON.stringify(entries)],
+    );
+    const expectedDates = entries.map((entry) => entry.care_date).sort();
+    if (inserted.rows.length !== entries.length ||
+      inserted.rows.map((row) => row.care_date).sort().some((date, index) => date !== expectedDates[index]))
+      throw new BookingError(422, "The complete appointment schedule could not be saved. Try again.");
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error &&
+      ["23502", "23505", "23514", "22007", "22008", "22P02"].includes(String(error.code)))
+      throw new BookingError(422, "One or more appointments could not be saved. Review the schedule and try again.");
+    throw error;
+  }
+}
+
+function sameScheduleEntry(actual: StoredScheduleEntry, expected: ScheduleEntry) {
+  return actual.care_date === expected.care_date &&
+    new Date(actual.starts_at).toISOString() === expected.starts_at &&
+    new Date(actual.ends_at).toISOString() === expected.ends_at &&
+    actual.service_name === expected.service_name &&
+    actual.duration_minutes === expected.duration_minutes &&
+    actual.rate_amount === expected.rate_amount && actual.rate_unit === expected.rate_unit;
+}
+
+function toBooking(row: BookingRow, viewerId: string, schedule: StoredScheduleEntry[] = []) {
   const { sitterId: _sitterId, ...details } = row.details;
   return {
     ...details,
+    scheduleEntries: schedule.map((entry) => ({
+      date: entry.care_date,
+      startsAt: new Date(entry.starts_at).toISOString(),
+      endsAt: new Date(entry.ends_at).toISOString(),
+      serviceName: entry.service_name,
+      durationMinutes: entry.duration_minutes,
+      rateAmount: entry.rate_amount,
+      rateUnit: entry.rate_unit,
+    })),
     id: row.id,
     sitterId: `sitter-${row.sitter_id}`,
     ownerAccountId: row.owner_id === viewerId ? row.owner_id : undefined,
@@ -99,28 +165,28 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
       return;
     }
     const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
-    const [overrides, occupancy] = await Promise.all([
+    const [overrides, legacy, reserved] = await Promise.all([
       pool.query<OverrideRow>(
         `select care_date::text as date, closed, time_range as range,
            override_type as "overrideType", time_ranges as ranges
          from public.petsy_sitter_availability where account_id = $1 and care_date = any($2::date[])`,
         [accountId, dates],
       ),
-      pool.query<{ date: string }>(
-        `select care_date::text as date from public.petsy_booking_occupancy
-         where sitter_id = $1 and care_date = any($2::date[])`,
-        [accountId, allDates],
-      ),
+      pool.query<OccupiedRow>(legacyOccupiedSql, [accountId, allDates]),
+      pool.query<ReservationRow>(reservationsSql, [accountId]),
     ]);
     const byDate = new Map(overrides.rows.map((row) => [row.date, row]));
-    const occupiedDates = new Set(occupancy.rows.map((row) => row.date));
+    const occupiedDates = new Set(legacy.rows.map((row) => row.date));
+    const reservations = reservedAppointments(reserved.rows);
     const clock = manilaClock();
     response.json({ today: clock.today, service: {
       price: service.price, unit: service.unit,
       durationMinutes: configuredServiceDuration(service),
     }, availability: dates.map((date) => ({
-      date, slots: bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
-        petCount, occupiedDates, clock),
+      date, windows: effectiveRanges(profile, date, byDate.get(date)),
+      slots: bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
+        petCount, occupiedDates, clock).filter((slot) =>
+          slotFitsReservations(profile, serviceName, date, slot, petCount, reservations)),
     })) });
   });
 
@@ -142,13 +208,25 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
        where owner_id = $1 or sitter_id = $1 order by created_at desc, id desc`,
       [userId],
     );
+    const schedule = result.rows.length ? await pool.query<StoredScheduleEntry>(
+      `select ${scheduleColumns} from public.petsy_booking_schedule_entries
+       where booking_id = any($1::uuid[]) order by booking_id, care_date`,
+      [result.rows.map((row) => row.id)],
+    ) : { rows: [] };
+    const byBooking = new Map<string, StoredScheduleEntry[]>();
+    for (const entry of schedule.rows) {
+      const rows = byBooking.get(entry.booking_id!) ?? [];
+      rows.push(entry);
+      byBooking.set(entry.booking_id!, rows);
+    }
     const revision = result.rows.reduce((total, row) => total + BigInt(row.revision), 0n).toString();
-    response.json({ bookings: result.rows.map((row) => toBooking(row, userId)), revision, count: result.rows.length });
+    response.json({ bookings: result.rows.map((row) => toBooking(row, userId, byBooking.get(row.id))),
+      revision, count: result.rows.length });
   });
 
   app.get("/v1/sitter-occupancy", async (_request, response) => {
     const result = await pool.query<{ sitter_id: string; date: string }>(
-      `select sitter_id, care_date::text as date from public.petsy_booking_occupancy
+      `select distinct sitter_id, care_date::text as date from public.petsy_booking_occupancy
        where care_date >= (now() at time zone 'Asia/Manila')::date
        order by sitter_id, care_date`,
     );
@@ -195,6 +273,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
         const profile = sitter.rows[0].profile;
         const dates = [...input.dates].sort();
+        const primaryTime = input.timePreferences?.[dates[0]] ?? input.timePreference;
         const overrides = await dateOverrides(client, sitterId, dates);
         const ownerPets = owner.rows[0].pets;
         const selectedPetIndices = input.selectedPetIndices ?? ownerPets.map((_, index) => index);
@@ -204,25 +283,29 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           const { imageUri: _imageUri, photoPath: _photoPath, ...pet } = ownerPets[index];
           return pet;
         });
-        const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length);
+        const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
+        const reserved = await client.query<ReservationRow>(reservationsSql, [sitterId]);
+        const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [sitterId, allDates]);
+        const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length,
+          undefined, reservedAppointments(reserved.rows), new Set(legacy.rows.map((row) => row.date)));
         if (typeof checked === "string") throw new BookingError(409, checked);
         const service = profile.listing.services.find((item) => item.name === input.serviceName)!;
-        if (await occupied(client, sitterId, checked.occupied))
-          throw new BookingError(409, "Those care dates are already booked.");
         const duplicate = await client.query<{ id: string }>(
           `select id from public.petsy_bookings
            where owner_id = $1 and sitter_id = $2 and status in ('pending', 'accepted')
              and details->>'serviceName' = $3 and details->>'timePreference' = $4
              and details->'dates' = $5::jsonb
              and coalesce(details->'selectedPetIndices', '[]'::jsonb) = $6::jsonb
+             and coalesce(details->'timePreferences', '{}'::jsonb) = $7::jsonb
            limit 1`,
-          [userId, sitterId, input.serviceName, input.timePreference,
-            JSON.stringify(dates), JSON.stringify(input.selectedPetIndices ?? [])],
+          [userId, sitterId, input.serviceName, primaryTime,
+            JSON.stringify(dates), JSON.stringify(input.selectedPetIndices ?? []),
+            JSON.stringify(input.timePreferences ?? {})],
         );
         if (duplicate.rows.length)
           throw new BookingError(409, "You already sent this request. Check your bookings before trying again.");
         const details: BookingDetails = {
-          ...input, dates,
+          ...input, dates, timePreference: primaryTime,
           sitterName: profile.name,
           ownerName: owner.rows[0].name,
           ownerAddress: owner.rows[0].address,
@@ -234,6 +317,7 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           serviceUnit: service.unit,
           serviceDurationMinutes: configuredServiceDuration(service),
           timeEnd: checked.timeEnd,
+          timeEnds: checked.timeEnds,
           timeOvernight: checked.timeOvernight,
         };
         const saved = await client.query<BookingRow>(
@@ -241,6 +325,8 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
            values ($1, $2, 'pending', $3::jsonb) returning ${columns}`,
           [userId, sitterId, JSON.stringify(details)],
         );
+        const schedule = bookingScheduleEntries(details, service);
+        await insertScheduleEntries(client, saved.rows[0].id, schedule);
         await enqueueForAccount(client, notifications, sitterId, {
           eventKey: `booking:${saved.rows[0].id}:request`,
           subject: "New Petsy booking request",
@@ -257,10 +343,10 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           buttonLabel: "View booking",
           path: `/bookings/status/${saved.rows[0].id}`,
         });
-        return saved.rows[0];
+        return { booking: saved.rows[0], schedule };
       });
       await notifications.flush();
-      response.status(201).json({ booking: toBooking(row, userId) });
+      response.status(201).json({ booking: toBooking(row.booking, userId, row.schedule) });
     } catch (error) { replyError(response, error); }
   });
 
@@ -301,32 +387,40 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           const input = bookingRequestSchema.safeParse(current.details);
           if (!input.success) throw new BookingError(409, "This request is no longer valid.");
           const overrides = await dateOverrides(client, current.sitter_id, input.data.dates);
+          const allDates = [...new Set(input.data.dates.flatMap((date) => [date, followingDate(date)]))];
+          const reserved = await client.query<ReservationRow>(reservationsSql, [current.sitter_id]);
+          const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [current.sitter_id, allDates]);
           const checked = validateBookingAgainstSitter(
             input.data, sitter.rows[0].profile, overrides, current.details.petCount,
             current.details.serviceDurationMinutes ?? 60,
+            reservedAppointments(reserved.rows), new Set(legacy.rows.map((row) => row.date)),
           );
           if (typeof checked === "string") throw new BookingError(409, checked);
-          if (await occupied(client, current.sitter_id, checked.occupied, id))
-            throw new BookingError(409, "Those care dates are already booked.");
+          const service = sitter.rows[0].profile.listing.services.find(
+            (item) => item.name === current.details.serviceName,
+          )!;
+          const requestedEntries = bookingScheduleEntries(current.details, service);
+          const validEntries = bookingScheduleEntries(
+            { ...current.details, timeEnds: checked.timeEnds }, service, checked.timeEnd);
+          if ((current.details.timeEnd || current.details.timeEnds) &&
+            requestedEntries.some((entry, index) => !sameScheduleEntry(entry, validEntries[index])))
+            throw new BookingError(409, "The requested timeframe has changed. Ask the owner to send a new request.");
+          const storedEntries = await client.query<StoredScheduleEntry>(
+            `select care_date::text as care_date, starts_at, ends_at, service_name,
+               duration_minutes, rate_amount, rate_unit
+             from public.petsy_booking_schedule_entries where booking_id = $1
+             order by care_date for update`, [id],
+          );
+          if (storedEntries.rows.length && (storedEntries.rows.length !== validEntries.length ||
+            storedEntries.rows.some((entry, index) => !sameScheduleEntry(entry, validEntries[index]))))
+            throw new BookingError(409, "This request has an incomplete or changed schedule. Ask the owner to send a new request.");
+          if (!storedEntries.rows.length)
+            await insertScheduleEntries(client, id, validEntries);
           await client.query(
             `insert into public.petsy_booking_occupancy (sitter_id, care_date, booking_id)
              select $1, occupied_day.care_date, $2
              from unnest($3::date[]) as occupied_day(care_date)`,
             [current.sitter_id, id, checked.occupied],
-          );
-          const service = sitter.rows[0].profile.listing.services.find(
-            (item) => item.name === current.details.serviceName,
-          )!;
-          await client.query(
-            `insert into public.petsy_booking_schedule_entries
-               (booking_id, care_date, starts_at, ends_at, service_name, duration_minutes, rate_amount, rate_unit)
-             select $1::uuid, entry.care_date::date, entry.starts_at::timestamptz,
-               entry.ends_at::timestamptz, entry.service_name, entry.duration_minutes,
-               entry.rate_amount, entry.rate_unit
-             from jsonb_to_recordset($2::jsonb) as entry(
-               care_date text, starts_at text, ends_at text, service_name text,
-               duration_minutes integer, rate_amount integer, rate_unit text)`,
-            [id, JSON.stringify(bookingScheduleEntries(current.details, service, checked.timeEnd))],
           );
         }
         const updated = await client.query<BookingRow>(
@@ -384,12 +478,15 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         }
         if (status === "cancelled" && current.status === "accepted") {
           await client.query("delete from public.petsy_booking_occupancy where booking_id = $1", [id]);
-          await client.query("delete from public.petsy_booking_schedule_entries where booking_id = $1", [id]);
         }
-        return updated.rows[0];
+        const schedule = await client.query<StoredScheduleEntry>(
+          `select ${scheduleColumns} from public.petsy_booking_schedule_entries
+           where booking_id = $1 order by care_date`, [id],
+        );
+        return { booking: updated.rows[0], schedule: schedule.rows };
       });
       await notifications.flush();
-      response.json({ booking: toBooking(row, userId) });
+      response.json({ booking: toBooking(row.booking, userId, row.schedule) });
     } catch (error) { replyError(response, error); }
   });
 
@@ -439,6 +536,10 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
       return;
     }
     await notifications.flush();
-    response.status(201).json({ booking: toBooking(saved, userId) });
+    const schedule = await pool.query<StoredScheduleEntry>(
+      `select ${scheduleColumns} from public.petsy_booking_schedule_entries
+       where booking_id = $1 order by care_date`, [id],
+    );
+    response.status(201).json({ booking: toBooking(saved, userId, schedule.rows) });
   });
 }

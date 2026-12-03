@@ -16,13 +16,11 @@ export function isDateBooked(
     )
       return false;
     if (booking.dates.includes(date)) return true;
-    if (
-      booking.serviceName !== "Overnight care" &&
-      (!isValidTimeSlot(booking.timePreference) ||
-        minuteOf(booking.timePreference) + (booking.serviceDurationMinutes ?? 60) <= 1440)
-    )
-      return false;
     return booking.dates.some((night) => {
+      const time = booking.timePreferences?.[night] ?? booking.timePreference;
+      if (booking.serviceName !== "Overnight care" &&
+        (!isValidTimeSlot(time) || minuteOf(time) + (booking.serviceDurationMinutes ?? 60) <= 1440))
+        return false;
       const [year, month, day] = night.split("-").map(Number);
       return localIsoDate(new Date(year, month - 1, day + 1, 12)) === date;
     });

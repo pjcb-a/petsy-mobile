@@ -34,6 +34,7 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
   } };
   const queries: { sql: string; values: unknown[] }[] = [];
   const occupied = new Set<string>();
+  const reservations: { starts_at: string; ends_at: string; service_name: string; pet_count: number }[] = [];
   const pool = { query: async (sql: string, values: unknown[] = []) => {
     queries.push({ sql, values });
     if (sql.includes("from public.petsy_sitter_profiles where account_id"))
@@ -42,9 +43,11 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
       return { rows: values[0] === sitterId ? [{ date: second, closed: null, range: null,
         overrideType: "closed", ranges: null }] : [] };
-    if (sql.includes("from public.petsy_booking_occupancy"))
+    if (sql.includes("from public.petsy_booking_occupancy occupied"))
       return { rows: values[0] === sitterId ? (values[1] as string[])
         .filter((day) => occupied.has(day)).map((day) => ({ date: day })) : [] };
+    if (sql.includes("from public.petsy_booking_schedule_entries entry"))
+      return { rows: values[0] === sitterId ? reservations : [] };
     throw new Error(`Unexpected query: ${sql}`);
   } } as unknown as pg.Pool;
   const auth = { auth: { getUser: async (token: string) => token === "owner"
@@ -72,18 +75,26 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
     assert.equal(response.status, 200);
     const body = await response.json() as { today: string; service: { price: number; unit: string; durationMinutes: number };
       availability: { date: string;
+      windows: { start: string; end: string; overnight: boolean }[];
       slots: { start: string; end: string; overnight: boolean }[] }[] };
     assert.match(body.today, /^\d{4}-\d{2}-\d{2}$/);
     assert.deepEqual(body.service, { price: 350, unit: "walk", durationMinutes: 60 });
     assert.deepEqual(body.availability, [
-      { date: first, slots: [{ start: "09:00", end: "10:00", overnight: false }] },
-      { date: second, slots: [] },
+      { date: first, windows: [{ start: "09:00", end: "10:00", overnight: false }],
+        slots: [{ start: "09:00", end: "10:00", overnight: false }] },
+      { date: second, windows: [], slots: [] },
     ]);
-    assert.equal(queries.length, 3);
+    assert.equal(queries.length, 4);
     assert.ok(queries.every((item) => item.values[0] === sitterId));
     occupied.add(first);
     const booked = await call(sitterId, [first]);
     assert.deepEqual((await booked.json() as typeof body).availability[0].slots, []);
+    occupied.clear();
+    reservations.push({ starts_at: new Date(`${first}T09:00:00+08:00`).toISOString(),
+      ends_at: new Date(`${first}T10:00:00+08:00`).toISOString(),
+      service_name: "Dog walking", pet_count: 1 });
+    const reserved = await call(sitterId, [first]);
+    assert.deepEqual((await reserved.json() as typeof body).availability[0].slots, []);
     const other = await call(otherSitterId, [first]);
     assert.deepEqual((await other.json() as typeof body).availability[0].slots,
       [{ start: "11:00", end: "12:00", overnight: false }]);

@@ -14,12 +14,17 @@ export const bookingRequestSchema = z.object({
     .refine((dates) => new Set(dates).size === dates.length)
     .refine((dates) => dates.every((date) => date >= todayInManila())),
   timePreference: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  timePreferences: z.record(careDateSchema, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).optional(),
   careNotes: z.string().trim().max(1000),
   introPreferred: z.boolean(),
+}).superRefine((request, context) => {
+  if (request.timePreferences && (Object.keys(request.timePreferences).length !== request.dates.length ||
+    request.dates.some((date) => !request.timePreferences?.[date])))
+    context.addIssue({ code: "custom", path: ["timePreferences"], message: "Choose a time for every care date." });
 });
 export const slotRequestSchema = z.object({
-  sitterId: bookingRequestSchema.shape.sitterId,
-  serviceName: bookingRequestSchema.shape.serviceName,
+  sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
+  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
   dates: z.array(careDateSchema).min(1).max(120)
     .refine((dates) => new Set(dates).size === dates.length),
   petCount: z.number().int().min(1).max(20),
@@ -42,6 +47,7 @@ export type BookingDetails = BookingRequest & {
   pets: unknown[];
   petDetails: string;
   timeEnd?: string;
+  timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
   servicePrice?: number;
   serviceUnit?: "visit" | "walk" | "night";
@@ -74,6 +80,7 @@ export function configuredServiceDuration(service: SitterInput["listing"]["servi
 }
 
 export type BookableSlot = { start: string; end: string; overnight: boolean };
+export type ReservedAppointment = { startsAt: string; endsAt: string; serviceName: string; petCount: number };
 export function manilaClock(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -81,7 +88,7 @@ export function manilaClock(now = new Date()) {
   }).formatToParts(now);
   const value = (part: string) => parts.find((item) => item.type === part)?.value ?? "00";
   return { today: `${value("year")}-${value("month")}-${value("day")}`,
-    minute: Number(value("hour")) * 60 + Number(value("minute")) };
+    minute: Number(value("hour")) * 60 + Number(value("minute")), nowMs: now.getTime() };
 }
 
 export function bookableSlotsForDate(
@@ -91,7 +98,7 @@ export function bookableSlotsForDate(
   override: DateOverride | undefined,
   petCount: number,
   occupied: Set<string>,
-  clock = manilaClock(),
+  clock: { today: string; minute: number; nowMs?: number } = manilaClock(),
   savedDurationMinutes?: number,
 ): BookableSlot[] {
   const service = profile.listing.services.find((item) => item.name === serviceName);
@@ -118,7 +125,33 @@ export function bookableSlotsForDate(
   }
   return [...new Map(slots.map((slot) => [`${slot.start}|${slot.end}`, slot])).values()]
     .filter((slot) => date !== clock.today || minutes(slot.start) > clock.minute)
+    .filter((slot) => new Date(`${date}T${slot.start}:00+08:00`).getTime() >=
+      (clock.nowMs ?? new Date(`${clock.today}T00:00:00+08:00`).getTime() + clock.minute * 60_000) +
+      (service.scheduling?.minNoticeMinutes ?? 0) * 60_000)
     .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+export function slotFitsReservations(profile: SitterInput, serviceName: BookingRequest["serviceName"],
+  date: string, slot: BookableSlot, petCount: number, reservations: ReservedAppointment[]): boolean {
+  const service = profile.listing.services.find((item) => item.name === serviceName);
+  if (!service) return false;
+  const start = new Date(`${date}T${slot.start}:00+08:00`).getTime();
+  const end = new Date(`${slot.overnight ? followingDate(date) : date}T${slot.end}:00+08:00`).getTime();
+  const buffer = service.scheduling?.bufferMinutes ?? 0;
+  const overlapping = reservations.filter((reserved) => {
+    const other = profile.listing.services.find((item) => item.name === reserved.serviceName);
+    const separation = Math.max(buffer, other?.scheduling?.bufferMinutes ?? 0) * 60_000;
+    return start < new Date(reserved.endsAt).getTime() + separation &&
+      new Date(reserved.startsAt).getTime() < end + separation;
+  });
+  if (!overlapping.length) return true;
+  // These are individual sitter services; separate simultaneous appointments are exclusive.
+  const exclusive = ["Drop-in visits", "Dog walking", "Overnight care"];
+  if (exclusive.includes(serviceName) || overlapping.some((item) => exclusive.includes(item.serviceName)))
+    return false;
+  const limit = service.scheduling?.maxConcurrentAppointments ?? 1;
+  return overlapping.length < limit && (profile.listing.maxPetsPlus ||
+    petCount + overlapping.reduce((total, item) => total + item.petCount, 0) <= profile.listing.maxPets);
 }
 
 export function bookingScheduleEntries(
@@ -126,11 +159,12 @@ export function bookingScheduleEntries(
   service: SitterInput["listing"]["services"][number],
   overnightEnd?: string,
 ) {
-  const duration = details.serviceName === "Overnight care"
-    ? minutes(overnightEnd ?? details.timeEnd ?? "00:00") + 1440 - minutes(details.timePreference)
-    : details.serviceDurationMinutes ?? 60;
   return details.dates.map((date) => {
-    const startsAt = new Date(`${date}T${details.timePreference}:00+08:00`);
+    const start = details.timePreferences?.[date] ?? details.timePreference;
+    const duration = details.serviceName === "Overnight care"
+      ? minutes(details.timeEnds?.[date] ?? overnightEnd ?? details.timeEnd ?? "00:00") + 1440 - minutes(start)
+      : details.serviceDurationMinutes ?? 60;
+    const startsAt = new Date(`${date}T${start}:00+08:00`);
     return {
       care_date: date,
       starts_at: startsAt.toISOString(),
@@ -185,7 +219,9 @@ export function validateBookingAgainstSitter(
   overrides: Map<string, DateOverride>,
   petCount: number,
   savedDurationMinutes?: number,
-): { timeEnd?: string; timeOvernight?: boolean; occupied: string[] } | string {
+  reservations: ReservedAppointment[] = [],
+  legacyOccupied = new Set<string>(),
+): { timeEnd?: string; timeEnds?: Record<string, string>; timeOvernight?: boolean; occupied: string[] } | string {
   const listing = profile.listing;
   const service = listing.services.find((item) => item.name === request.serviceName);
   if (!service)
@@ -200,21 +236,31 @@ export function validateBookingAgainstSitter(
     return "This stay exceeds the sitter's night limit.";
   const sorted = [...request.dates].sort();
   let firstOvernight: BookableSlot | undefined;
+  const timeEnds: Record<string, string> = {};
+  const occupied = new Set<string>();
   const clock = manilaClock();
   for (const date of sorted) {
     const ranges = effectiveRanges(profile, date, overrides.get(date));
     if (!ranges.length) return "The sitter is unavailable on a selected date.";
     const match = bookableSlotsForDate(profile, request.serviceName, date, overrides.get(date),
-      petCount, new Set(), clock, duration).find((slot) => slot.start === request.timePreference &&
-        (request.serviceName !== "Overnight care" || !firstOvernight || slot.end === firstOvernight.end));
+      petCount, legacyOccupied, clock, duration).find((slot) => slot.start ===
+        (request.timePreferences?.[date] ?? request.timePreference) &&
+        (request.timePreferences || request.serviceName !== "Overnight care" || !firstOvernight || slot.end === firstOvernight.end));
     if (!match) return request.serviceName === "Overnight care"
       ? "The requested overnight time no longer fits the sitter's schedule."
       : "The requested time no longer fits the sitter's schedule.";
+    if (!slotFitsReservations(profile, request.serviceName, date, match, petCount, reservations))
+      return "The requested time conflicts with an accepted reservation or appointment buffer.";
     if (request.serviceName === "Overnight care") firstOvernight ??= match;
+    if (request.serviceName === "Overnight care") timeEnds[date] = match.end;
+    occupied.add(date);
+    if (request.serviceName === "Overnight care" ||
+      minutes(request.timePreferences?.[date] ?? request.timePreference) + duration > 1440)
+      occupied.add(followingDate(date));
   }
-  const crossesMidnight = request.serviceName === "Overnight care" || minutes(request.timePreference) + duration > 1440;
   return {
     ...(firstOvernight ? { timeEnd: firstOvernight.end, timeOvernight: true } : {}),
-    occupied: occupiedDates(sorted, crossesMidnight),
+    ...(request.timePreferences && request.serviceName === "Overnight care" ? { timeEnds } : {}),
+    occupied: [...occupied].sort(),
   };
 }

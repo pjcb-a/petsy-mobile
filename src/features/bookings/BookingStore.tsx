@@ -73,7 +73,9 @@ export type BookingInput = {
   petDetails: string;
   dates: string[];
   timePreference: string;
+  timePreferences?: Record<string, string>;
   timeEnd?: string;
+  timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
   servicePrice?: number;
   serviceUnit?: "visit" | "walk" | "night";
@@ -86,6 +88,15 @@ export type Booking = BookingInput & {
   id: string;
   createdAt: string;
   status: BookingStatus;
+  scheduleEntries?: {
+    date: string;
+    startsAt: string;
+    endsAt: string;
+    serviceName: string;
+    durationMinutes: number;
+    rateAmount: number;
+    rateUnit: "visit" | "walk" | "night";
+  }[];
   ownerAccountId?: string;
   completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
@@ -200,6 +211,14 @@ function isStoredBooking(
         legacyDates(item.startDate, item.endDate, String(item.serviceName))
           .length > 0)) &&
     typeof item.timePreference === "string" &&
+    (item.timePreferences === undefined ||
+      (typeof item.timePreferences === "object" && item.timePreferences !== null &&
+        Object.entries(item.timePreferences).every(([date, time]) =>
+          isValidIsoDate(date) && typeof time === "string" && isValidTimeSlot(time)))) &&
+    (item.timeEnds === undefined ||
+      (typeof item.timeEnds === "object" && item.timeEnds !== null &&
+        Object.entries(item.timeEnds).every(([date, time]) =>
+          isValidIsoDate(date) && typeof time === "string" && isValidTimeSlot(time)))) &&
     (item.timeEnd === undefined ||
       (typeof item.timeEnd === "string" && isValidTimeSlot(item.timeEnd))) &&
     (item.timeOvernight === undefined ||

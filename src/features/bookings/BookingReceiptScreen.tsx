@@ -11,7 +11,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { Screen } from "@/components/ui/Screen";
-import { formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
+import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { formatPeso } from "@/features/sitters/model";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -27,6 +28,7 @@ export function BookingReceiptScreen({
 }) {
   const { bookings, isReady, error, retryLoad } = useBookings();
   const booking = bookings.find((item) => item.id === bookingId);
+  const priceSummary = booking ? bookingPriceSummary(booking) : null;
 
   if (!isReady)
     return (
@@ -75,12 +77,14 @@ export function BookingReceiptScreen({
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Text style={styles.body}>
           Listed rate when requested: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
         </Text> : null}
+        {priceSummary ? <Text style={styles.body}>
+          Estimated total for {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
+        </Text> : null}
         <Text style={styles.body}>{formatBookingDates(booking.dates)}</Text>
-        {booking.timePreference ? (
-          <Text style={styles.body}>
-            Preferred time: {formatBookingTime(booking)}
-          </Text>
-        ) : null}
+        {booking.timePreference ? booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+          ? bookingScheduleLines(booking).map((line, index) =>
+              <Text key={booking.dates[index]} style={styles.body}>{line}</Text>)
+          : <Text style={styles.body}>Preferred time: {formatBookingTime(booking)}</Text> : null}
         <Text style={styles.body}>
           {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} ·{" "}
           {booking.ownerName}

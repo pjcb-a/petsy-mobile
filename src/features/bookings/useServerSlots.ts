@@ -3,12 +3,14 @@ import { AppState, Platform } from "react-native";
 
 import { datesInRange, localIsoDate, todayIso } from "@/features/availability/dates";
 import { apiRequest } from "@/lib/api";
+import type { TimeRange } from "@/features/availability/timeSlots";
 
 export type ServerSlot = { start: string; end: string; overnight: boolean };
 type ServiceDetails = { price: number; unit: "visit" | "walk" | "night"; durationMinutes?: number };
 type SlotResponse = { today: string; service: ServiceDetails;
-  availability: { date: string; slots: ServerSlot[] }[] };
+  availability: { date: string; slots: ServerSlot[]; windows: TimeRange[] }[] };
 type SlotState = { key: string; requestId: string; slots: Record<string, ServerSlot[]>;
+  windows: Record<string, TimeRange[]>;
   today: string; service?: ServiceDetails; error: string | null };
 
 function calendarDates(month: string, selectedDates: string[]) {
@@ -28,6 +30,7 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
   const dates = useMemo(() => calendarDates(visibleMonth, selectedDates), [visibleMonth, selectedDates]);
   const dateKey = dates.join(",");
   const [state, setState] = useState<SlotState>({ key: "", requestId: "", slots: {},
+    windows: {},
     today: todayIso(), error: null });
   const loadFresh = useCallback((requestedDates: string[]) => apiRequest<SlotResponse>("/v1/sitter-slots", {
     method: "POST", body: JSON.stringify({ sitterId, serviceName, dates: requestedDates,
@@ -64,11 +67,14 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
       if (!active) return;
       setState((previous) => ({ key, slots: { ...(previous.key === key ? previous.slots : {}),
         ...Object.fromEntries(result.availability.map((item) => [item.date, item.slots])) },
+      windows: { ...(previous.key === key ? previous.windows : {}),
+        ...Object.fromEntries(result.availability.map((item) => [item.date, item.windows ?? []])) },
       today: result.today, service: result.service, requestId: `${key}|${dateKey}`, error: null }));
     }).catch((error: unknown) => {
       if (!active) return;
       setState((previous) => ({ key, requestId: `${key}|${dateKey}`,
         slots: previous.key === key ? previous.slots : {},
+        windows: previous.key === key ? previous.windows : {},
         today: previous.key === key ? previous.today : todayIso(),
         service: previous.key === key ? previous.service : undefined,
         error: error instanceof Error ? error.message : "Available times could not load." }));
@@ -82,6 +88,7 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
   const requestError = state.key === key && state.requestId === `${key}|${dateKey}` ? state.error : null;
   return {
     slots: currentSlots,
+    windows: state.key === key ? state.windows : {},
     service: state.key === key ? state.service : undefined,
     today: state.key === key ? state.today : todayIso(),
     loading: enabled && dates.some((date) => !(date in currentSlots)) && !requestError,

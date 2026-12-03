@@ -16,12 +16,14 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
+import { formatPeso } from "@/features/sitters/model";
 import { FilterChip } from "@/features/sitters/FilterChip";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
+import { bookingPriceSummary } from "./bookingPricing";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { isBookingOwner, useBookings, type Booking } from "./BookingStore";
 
@@ -34,6 +36,7 @@ const requestFilters = [
 type RequestFilter = (typeof requestFilters)[number]["status"];
 
 const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
+  const priceSummary = bookingPriceSummary(booking);
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -44,6 +47,9 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
         <BookingStatusBadge status={booking.status} />
       </View>
       <Text style={styles.dates}>{formatBookingDates(booking.dates)}</Text>
+      {priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
+        {priceSummary.appointments} {priceSummary.appointments === 1 ? "appointment" : "appointments"} · Estimated total {formatPeso(priceSummary.total)}
+      </Text> : null}
       {booking.status === "draft" ? (
         <View style={styles.draftActions}>
           <Text style={styles.note}>

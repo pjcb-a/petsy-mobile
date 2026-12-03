@@ -31,7 +31,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   later.setUTCDate(later.getUTCDate() + 1);
   const laterDate = later.toISOString().slice(0, 10);
   const profile = { ...validSitter, listing: { ...validSitter.listing,
-    services: [{ ...validSitter.listing.services[0], scheduling: { durationMinutes: 30 } }],
+    services: [{ ...validSitter.listing.services[0], scheduling: { durationMinutes: 30,
+      maxConcurrentAppointments: 3 } }],
   }, schedule: {
     mode: "custom", dates: [date, laterDate], weekdays: [],
     dateRanges: {
@@ -46,18 +47,39 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   };
   const bookings: Row[] = [];
   let nextRevision = 0;
-  const occupancy = new Map<string, string>();
+  const occupancy = new Map<string, Set<string>>();
   const scheduleEntries = new Map<string, { care_date: string; starts_at: string; ends_at: string;
     duration_minutes: number; rate_amount: number }[]>();
   let dateOverrides: { date: string; closed: boolean; range: null; overrideType: "custom";
     ranges: { start: string; end: string; overnight: boolean }[] }[] = [];
   const emailEvents: string[] = [];
   let collisionAtInsert = false;
+  let failScheduleInsert = false;
+  let transactionSnapshot: { bookings: Row[]; occupancy: Map<string, Set<string>>;
+    scheduleEntries: typeof scheduleEntries; emailCount: number } | null = null;
   const roles = new Map([[sitterId, "sitter"], [owner1, "owner"], [owner2, "owner"]]);
   const queries: string[] = [];
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: unknown[] }> => {
     queries.push(sql);
-    if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+    if (sql === "BEGIN") {
+      transactionSnapshot = { bookings: structuredClone(bookings),
+        occupancy: new Map([...occupancy].map(([day, ids]) => [day, new Set(ids)])),
+        scheduleEntries: new Map(scheduleEntries), emailCount: emailEvents.length };
+      return { rows: [] };
+    }
+    if (sql === "COMMIT") { transactionSnapshot = null; return { rows: [] }; }
+    if (sql === "ROLLBACK") {
+      if (transactionSnapshot) {
+        bookings.splice(0, bookings.length, ...transactionSnapshot.bookings);
+        occupancy.clear();
+        for (const [day, ids] of transactionSnapshot.occupancy) occupancy.set(day, ids);
+        scheduleEntries.clear();
+        for (const [id, entries] of transactionSnapshot.scheduleEntries) scheduleEntries.set(id, entries);
+        emailEvents.length = transactionSnapshot.emailCount;
+      }
+      transactionSnapshot = null;
+      return { rows: [] };
+    }
     if (sql.includes("from auth.users")) return { rows: [{ email: `${values[0]}@example.com` }] };
     if (sql.includes("insert into public.petsy_email_outbox")) {
       emailEvents.push(values[0] as string);
@@ -79,15 +101,23 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
       return { rows: dateOverrides.filter((item) => (values[1] as string[]).includes(item.date)) };
-    if (sql.includes("from public.petsy_booking_occupancy") && sql.includes("care_date = any"))
-      return { rows: (values[1] as string[]).filter((day) => occupancy.has(day) && occupancy.get(day) !== values[2]).map((day) => ({ date: day })) };
+    if (sql.includes("from public.petsy_booking_occupancy occupied"))
+      return { rows: (values[1] as string[]).filter((day) =>
+        [...(occupancy.get(day) ?? [])].some((id) => !scheduleEntries.has(id))).map((day) => ({ date: day })) };
     if (sql.includes("from public.petsy_booking_occupancy") && sql.includes("order by"))
-      return { rows: [...occupancy].map(([day]) => ({ sitter_id: sitterId, date: day })) };
+      return { rows: [...occupancy.keys()].map((day) => ({ sitter_id: sitterId, date: day })) };
+    if (sql.includes("from public.petsy_booking_schedule_entries entry"))
+      return { rows: bookings.filter((row) => row.sitter_id === values[0] &&
+        ["accepted", "completed"].includes(row.status)).flatMap((row) =>
+        (scheduleEntries.get(row.id) ?? []).map((entry) => ({ starts_at: entry.starts_at,
+          ends_at: entry.ends_at, service_name: row.details.serviceName,
+          pet_count: row.details.petCount }))) };
     if (sql.includes("select id from public.petsy_bookings"))
       return { rows: bookings.filter((row) => row.owner_id === values[0] && row.sitter_id === values[1] &&
         ["pending", "accepted"].includes(row.status) && row.details.serviceName === values[2] &&
         row.details.timePreference === values[3] && JSON.stringify(row.details.dates) === values[4] &&
-        JSON.stringify(row.details.selectedPetIndices ?? []) === values[5]).map((row) => ({ id: row.id })) };
+        JSON.stringify(row.details.selectedPetIndices ?? []) === values[5] &&
+        JSON.stringify(row.details.timePreferences ?? {}) === values[6]).map((row) => ({ id: row.id })) };
     if (sql.includes("insert into public.petsy_bookings")) {
       const row: Row = {
         id: randomUUID(), owner_id: values[0] as string, sitter_id: values[1] as string,
@@ -110,16 +140,31 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: [{ active_role: roles.get(values[0] as string) ?? null }] };
     if (sql.includes("insert into public.petsy_booking_occupancy")) {
       const days = values[2] as string[];
-      if (collisionAtInsert || days.some((day) => occupancy.has(day))) {
+      if (collisionAtInsert || days.some((day) => occupancy.get(day)?.has(values[1] as string))) {
         collisionAtInsert = false;
         throw Object.assign(new Error("duplicate"), { code: "23505" });
       }
-      days.forEach((day) => occupancy.set(day, values[1] as string));
+      days.forEach((day) => {
+        const ids = occupancy.get(day) ?? new Set<string>();
+        ids.add(values[1] as string);
+        occupancy.set(day, ids);
+      });
       return { rows: [] };
     }
     if (sql.includes("insert into public.petsy_booking_schedule_entries")) {
-      scheduleEntries.set(values[0] as string, JSON.parse(values[1] as string));
-      return { rows: [] };
+      const entries = JSON.parse(values[1] as string);
+      scheduleEntries.set(values[0] as string, entries);
+      if (failScheduleInsert) {
+        failScheduleInsert = false;
+        throw Object.assign(new Error("invalid schedule entry"), { code: "23514" });
+      }
+      return { rows: entries.map((entry: { care_date: string }) => ({ care_date: entry.care_date })) };
+    }
+    if (sql.includes("from public.petsy_booking_schedule_entries")) {
+      if (sql.includes("booking_id = any"))
+        return { rows: (values[0] as string[]).flatMap((id) =>
+          (scheduleEntries.get(id) ?? []).map((entry) => ({ ...entry, booking_id: id }))) };
+      return { rows: scheduleEntries.get(values[0] as string) ?? [] };
     }
     if (sql.includes("update public.petsy_bookings set status")) {
       const row = bookings.find((item) => item.id === values[0])!;
@@ -129,7 +174,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: [row] };
     }
     if (sql.includes("delete from public.petsy_booking_occupancy")) {
-      for (const [day, id] of occupancy) if (id === values[0]) occupancy.delete(day);
+      for (const [day, ids] of occupancy) {
+        ids.delete(values[0] as string);
+        if (!ids.size) occupancy.delete(day);
+      }
       return { rows: [] };
     }
     if (sql.includes("delete from public.petsy_booking_schedule_entries")) {
@@ -186,7 +234,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal(first.status, 201);
     const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number;
       servicePrice: number; serviceUnit: string; serviceDurationMinutes: number;
-      pets: { name: string; imageUri?: string; photoPath?: string }[] } }).booking;
+      pets: { name: string; imageUri?: string; photoPath?: string }[];
+      scheduleEntries: { date: string; startsAt: string; endsAt: string; rateAmount: number; durationMinutes: number }[] } }).booking;
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [1] })).status, 409);
     assert.equal(bookings.length, 1);
     assert.equal(firstBooking.ownerName, "Nina Owner");
@@ -197,6 +246,12 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(firstBooking.pets.map((pet) => pet.name), ["Luna"]);
     assert.equal(firstBooking.pets[0].imageUri, undefined);
     assert.equal(firstBooking.pets[0].photoPath, undefined);
+    assert.deepEqual(scheduleEntries.get(firstBooking.id)?.map((entry) => entry.care_date), [date]);
+    assert.deepEqual(firstBooking.scheduleEntries.map((entry) =>
+      [entry.date, entry.startsAt, entry.endsAt, entry.rateAmount, entry.durationMinutes]), [[
+      date, new Date(`${date}T08:00:00+08:00`).toISOString(),
+      new Date(`${date}T08:30:00+08:00`).toISOString(), 350, 30,
+    ]]);
     assert.ok(emailEvents.includes(`booking:${firstBooking.id}:request`));
     assert.ok(emailEvents.includes(`booking:${firstBooking.id}:request-sent`));
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: "1", count: 1 });
@@ -205,8 +260,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal(second.status, 201);
     const secondId = (await second.json() as { booking: { id: string } }).booking.id;
     const ownerList = await call("/v1/bookings", "owner1");
-    const ownerListBody = await ownerList.json() as { bookings: { id: string }[]; revision: string; count: number };
+    const ownerListBody = await ownerList.json() as { bookings: { id: string; scheduleEntries: { date: string }[] }[];
+      revision: string; count: number };
     assert.deepEqual(ownerListBody.bookings.map((item) => item.id), [firstBooking.id]);
+    assert.deepEqual(ownerListBody.bookings[0].scheduleEntries.map((entry) => entry.date), [date]);
     assert.deepEqual({ revision: ownerListBody.revision, count: ownerListBody.count }, { revision: "1", count: 1 });
     const sitterList = await call("/v1/bookings", "sitter");
     const sitterListBody = await sitterList.json() as { bookings: unknown[]; revision: string; count: number };
@@ -233,6 +290,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(await occupancyResponse.json(), { occupancy: [{ sitterId: `sitter-${sitterId}`, date }] });
     assert.equal((await call(`/v1/bookings/${secondId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     assert.equal((await call(`/v1/bookings/${secondId}/status`, "owner2", "PUT", { status: "cancelled" })).status, 200);
+    assert.equal(scheduleEntries.has(secondId), true);
     assert.equal((await call("/v1/bookings", "owner2", "POST", input)).status, 409);
     roles.set(owner1, "sitter");
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner1", "PUT", { status: "completed" })).status, 403);
@@ -257,13 +315,14 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal(bookings.find((item) => item.id === declinedId)?.status, "pending");
     dateOverrides = [];
     assert.equal((await call(`/v1/bookings/${declinedId}/status`, "sitter", "PUT", { status: "declined" })).status, 200);
+    assert.equal(scheduleEntries.has(declinedId), true);
     assert.equal((await call(`/v1/bookings/${declinedId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     const cancelled = await call("/v1/bookings", "owner2", "POST", laterInput);
     const cancelledId = (await cancelled.json() as { booking: { id: string } }).booking.id;
     assert.equal((await call(`/v1/bookings/${cancelledId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
     assert.equal(scheduleEntries.has(cancelledId), true);
     assert.equal((await call(`/v1/bookings/${cancelledId}/status`, "owner2", "PUT", { status: "cancelled" })).status, 200);
-    assert.equal(scheduleEntries.has(cancelledId), false);
+    assert.equal(scheduleEntries.has(cancelledId), true);
     assert.deepEqual(await (await call("/v1/sitter-occupancy", "owner1")).json(), { occupancy: [{ sitterId: `sitter-${sitterId}`, date }] });
     const raced = await call("/v1/bookings", "owner2", "POST", laterInput);
     const racedId = (await raced.json() as { booking: { id: string } }).booking.id;
@@ -285,6 +344,108 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.notEqual(afterLateCommit.revision, beforeLateCommit.revision);
     assert.equal((await (await call("/v1/bookings", "sitter")).json() as { revision: string }).revision,
       afterLateCommit.revision);
+    collisionAtInsert = false;
+    const thirdDate = new Date(`${laterDate}T12:00:00Z`);
+    thirdDate.setUTCDate(thirdDate.getUTCDate() + 1);
+    const fourthDate = new Date(thirdDate);
+    fourthDate.setUTCDate(fourthDate.getUTCDate() + 1);
+    const morningDate = thirdDate.toISOString().slice(0, 10);
+    const afternoonDate = fourthDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(morningDate, afternoonDate);
+    profile.schedule.dateRanges[morningDate] = { start: "09:00", end: "12:00", overnight: false };
+    profile.schedule.dateRanges[afternoonDate] = { start: "13:00", end: "16:00", overnight: false };
+    const parentCountBeforeMulti = bookings.length;
+    const multi = await call("/v1/bookings", "owner1", "POST", { ...input,
+      dates: [morningDate, afternoonDate], selectedPetIndices: [1],
+      timePreference: "09:00", timePreferences: { [morningDate]: "09:00", [afternoonDate]: "14:00" } });
+    assert.equal(multi.status, 201);
+    const multiBooking = (await multi.json() as { booking: { id: string;
+      scheduleEntries: { date: string; startsAt: string; rateAmount: number }[] } }).booking;
+    const multiId = multiBooking.id;
+    assert.equal(bookings.length, parentCountBeforeMulti + 1);
+    assert.equal(scheduleEntries.get(multiId)?.length, 2);
+    assert.deepEqual(multiBooking.scheduleEntries.map((entry) => [entry.date, entry.rateAmount]),
+      [[morningDate, 450], [afternoonDate, 450]]);
+    assert.deepEqual(scheduleEntries.get(multiId)?.map((entry) => [entry.care_date, entry.starts_at]), [
+      [morningDate, new Date(`${morningDate}T09:00:00+08:00`).toISOString()],
+      [afternoonDate, new Date(`${afternoonDate}T14:00:00+08:00`).toISOString()],
+    ]);
+    assert.equal((await call(`/v1/bookings/${multiId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    assert.deepEqual(scheduleEntries.get(multiId)?.map((entry) => [entry.care_date, entry.starts_at]), [
+      [morningDate, new Date(`${morningDate}T09:00:00+08:00`).toISOString()],
+      [afternoonDate, new Date(`${afternoonDate}T14:00:00+08:00`).toISOString()],
+    ]);
+    const fifthDate = new Date(fourthDate);
+    fifthDate.setUTCDate(fifthDate.getUTCDate() + 1);
+    const failedDate = fifthDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(failedDate);
+    profile.schedule.dateRanges[failedDate] = { start: "09:00", end: "12:00", overnight: false };
+    const beforeFailure = { bookings: bookings.length, entries: scheduleEntries.size, emails: emailEvents.length };
+    failScheduleInsert = true;
+    const failed = await call("/v1/bookings", "owner1", "POST", { ...input,
+      dates: [failedDate], selectedPetIndices: [1], timePreference: "09:00" });
+    assert.equal(failed.status, 422);
+    assert.deepEqual({ bookings: bookings.length, entries: scheduleEntries.size, emails: emailEvents.length }, beforeFailure);
+    const sixthDate = new Date(fifthDate);
+    sixthDate.setUTCDate(sixthDate.getUTCDate() + 1);
+    const legacyDate = sixthDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(legacyDate);
+    profile.schedule.dateRanges[legacyDate] = { start: "09:00", end: "12:00", overnight: false };
+    const legacy = await call("/v1/bookings", "owner1", "POST", { ...input,
+      dates: [legacyDate], selectedPetIndices: [1], timePreference: "09:00" });
+    const legacyId = (await legacy.json() as { booking: { id: string } }).booking.id;
+    scheduleEntries.delete(legacyId); // A pending request created before schedule entries were persisted.
+    const legacyAccepted = await call(`/v1/bookings/${legacyId}/status`, "sitter", "PUT", { status: "accepted" });
+    assert.equal(legacyAccepted.status, 200);
+    assert.deepEqual(scheduleEntries.get(legacyId)?.map((entry) => entry.care_date), [legacyDate]);
+    const seventhDate = new Date(sixthDate);
+    seventhDate.setUTCDate(seventhDate.getUTCDate() + 1);
+    const eighthDate = new Date(seventhDate);
+    eighthDate.setUTCDate(eighthDate.getUTCDate() + 1);
+    const partialDates = [seventhDate, eighthDate].map((day) => day.toISOString().slice(0, 10));
+    profile.schedule.dates.push(...partialDates);
+    for (const day of partialDates)
+      profile.schedule.dateRanges[day] = { start: "09:00", end: "12:00", overnight: false };
+    const partial = await call("/v1/bookings", "owner1", "POST", { ...input,
+      dates: partialDates, selectedPetIndices: [1], timePreference: "09:00" });
+    const partialId = (await partial.json() as { booking: { id: string } }).booking.id;
+    scheduleEntries.set(partialId, scheduleEntries.get(partialId)!.slice(0, 1));
+    assert.equal((await call(`/v1/bookings/${partialId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
+    assert.equal(bookings.find((item) => item.id === partialId)?.status, "pending");
+    assert.equal([...occupancy.values()].some((ids) => ids.has(partialId)), false);
+    const ninthDate = new Date(eighthDate);
+    ninthDate.setUTCDate(ninthDate.getUTCDate() + 1);
+    const sharedDate = ninthDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(sharedDate);
+    profile.schedule.dateRanges[sharedDate] = { start: "09:00", end: "16:00", overnight: false };
+    const sharedInput = { ...input, dates: [sharedDate], timePreference: "09:00" };
+    const sharedFirst = await call("/v1/bookings", "owner1", "POST", sharedInput);
+    const sharedFirstId = (await sharedFirst.json() as { booking: { id: string } }).booking.id;
+    const sharedConflict = await call("/v1/bookings", "owner2", "POST", sharedInput);
+    const sharedConflictId = (await sharedConflict.json() as { booking: { id: string } }).booking.id;
+    const sharedLater = await call("/v1/bookings", "owner2", "POST",
+      { ...sharedInput, timePreference: "11:00" });
+    const sharedLaterId = (await sharedLater.json() as { booking: { id: string } }).booking.id;
+    const tenthDate = new Date(ninthDate);
+    tenthDate.setUTCDate(tenthDate.getUTCDate() + 1);
+    const freeDate = tenthDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(freeDate);
+    profile.schedule.dateRanges[freeDate] = { start: "09:00", end: "16:00", overnight: false };
+    const sharedMulti = await call("/v1/bookings", "owner2", "POST",
+      { ...sharedInput, dates: [sharedDate, freeDate] });
+    const sharedMultiId = (await sharedMulti.json() as { booking: { id: string } }).booking.id;
+    assert.equal(sharedFirst.status, 201);
+    assert.equal(sharedConflict.status, 201);
+    assert.equal(sharedLater.status, 201);
+    assert.equal(sharedMulti.status, 201);
+    assert.equal((await call(`/v1/bookings/${sharedFirstId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    assert.equal((await call(`/v1/bookings/${sharedConflictId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
+    assert.equal(bookings.find((item) => item.id === sharedConflictId)?.status, "pending");
+    assert.equal((await call(`/v1/bookings/${sharedMultiId}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
+    assert.equal(bookings.find((item) => item.id === sharedMultiId)?.status, "pending");
+    assert.equal(occupancy.has(freeDate), false);
+    assert.equal((await call(`/v1/bookings/${sharedLaterId}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    assert.deepEqual([...occupancy.get(sharedDate)!].sort(), [sharedFirstId, sharedLaterId].sort());
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.includes("ROLLBACK"));
