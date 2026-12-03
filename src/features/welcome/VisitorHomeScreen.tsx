@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BrandMark } from "@/components/branding/BrandMark";
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -28,7 +28,7 @@ export function VisitorHomeScreen() {
   const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : "/choose-role";
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.top}><BrandMark compact /><Pressable accessibilityRole="button" onPress={() => router.push(role || user ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text></Pressable></View>
+      <View style={styles.top}><PetsyLogo variant="primary" size={28} showWordmark /><Pressable accessibilityRole="button" onPress={() => router.push(role || user ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text></Pressable></View>
       <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your workspace is one tap away." : user ? "Browse local care, then finish setting up your account when you are ready." : "Browse pet sitters and businesses freely. Sign in when you want to request care or ask about a service."}</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.heroAction}><Text style={styles.heroActionText}>Explore sitters</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet sitters</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {!sittersReady ? <LoadingState compact label="Loading sitters…" /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <EmptyState compact icon="paw-outline" title="No sitters yet" description={isBackendConfigured ? "Sitter profiles will appear here when members publish them." : "Sitter profiles saved on this device will appear here."} />}
