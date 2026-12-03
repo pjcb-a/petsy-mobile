@@ -3,30 +3,61 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
-import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import {
-  bookingRequestSchema, bookingStatusSchema, sitterRatingSchema,
-  bookableSlotsForDate, bookingScheduleEntries, configuredServiceDuration, effectiveRanges, followingDate, manilaClock,
-  overnightStayOptions, slotRequestSchema, slotFitsReservations, validateBookingAgainstSitter,
-  type BookingDetails, type DateOverride, type ReservedAppointment,
-} from "./rules.js";
+  enqueueForAccount,
+  type EmailNotifications,
+} from "../../infrastructure/emailNotifications.js";
 import type { SitterInput } from "../sitters/schema.js";
+import {
+  bookableSlotsForDate,
+  bookingRequestSchema,
+  bookingScheduleEntries,
+  bookingStatusSchema,
+  configuredServiceDuration,
+  effectiveRanges,
+  followingDate,
+  manilaClock,
+  overnightStayOptions,
+  sitterRatingSchema,
+  slotFitsReservations,
+  slotRequestSchema,
+  validateBookingAgainstSitter,
+  type BookingDetails,
+  type DateOverride,
+  type ReservedAppointment,
+} from "./rules.js";
 
 type BookingRow = {
-  id: string; owner_id: string; sitter_id: string;
+  id: string;
+  owner_id: string;
+  sitter_id: string;
   revision: string;
   status: "pending" | "accepted" | "declined" | "cancelled" | "completed";
   details: BookingDetails;
-  created_at: Date | string; completed_at: Date | string | null;
-  rating_score: number | null; rating_comment: string | null; rated_at: Date | string | null;
+  created_at: Date | string;
+  completed_at: Date | string | null;
+  rating_score: number | null;
+  rating_comment: string | null;
+  rated_at: Date | string | null;
 };
-type OwnerRow = { name: string; email: string; address: string; pets: Record<string, unknown>[] };
+type OwnerRow = {
+  name: string;
+  email: string;
+  address: string;
+  pets: Record<string, unknown>[];
+};
 type SitterRow = { profile: SitterInput };
 type OverrideRow = DateOverride;
-type ReservationRow = { booking_id?: string; starts_at: Date | string; ends_at: Date | string;
-  service_name: string; pet_count: number | string };
+type ReservationRow = {
+  booking_id?: string;
+  starts_at: Date | string;
+  ends_at: Date | string;
+  service_name: string;
+  pet_count: number | string;
+};
 type OccupiedRow = { date: string };
-const columns = "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
+const columns =
+  "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
 const reservationsSql = `select entry.booking_id::text as booking_id, entry.starts_at, entry.ends_at, entry.service_name,
   coalesce((booking.details->>'petCount')::integer, 1) as pet_count
   from public.petsy_booking_schedule_entries entry
@@ -43,20 +74,31 @@ const legacyOccupiedSql = `select distinct occupied.care_date::text as date
 function reservedAppointments(rows: ReservationRow[]): ReservedAppointment[] {
   const grouped = new Map<string, ReservedAppointment>();
   rows.forEach((row, index) => {
-    const key = row.service_name === "Overnight care" && row.booking_id
-      ? row.booking_id : String(index);
+    const key =
+      row.service_name === "Overnight care" && row.booking_id
+        ? row.booking_id
+        : String(index);
     const startsAt = new Date(row.starts_at).toISOString();
     const endsAt = new Date(row.ends_at).toISOString();
     const previous = grouped.get(key);
-    grouped.set(key, { startsAt: previous && previous.startsAt < startsAt ? previous.startsAt : startsAt,
+    grouped.set(key, {
+      startsAt:
+        previous && previous.startsAt < startsAt ? previous.startsAt : startsAt,
       endsAt: previous && previous.endsAt > endsAt ? previous.endsAt : endsAt,
-      serviceName: row.service_name, petCount: Number(row.pet_count) });
+      serviceName: row.service_name,
+      petCount: Number(row.pet_count),
+    });
   });
   return [...grouped.values()];
 }
 
 class BookingError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 function replyError(response: import("express").Response, error: unknown) {
@@ -64,14 +106,26 @@ function replyError(response: import("express").Response, error: unknown) {
     response.status(error.status).json({ error: error.message });
     return;
   }
-  if (error && typeof error === "object" && "code" in error && error.code === "23505") {
-    response.status(409).json({ error: "That appointment could not be reserved. Refresh and choose another time." });
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    error.code === "23505"
+  ) {
+    response.status(409).json({
+      error:
+        "That appointment could not be reserved. Refresh and choose another time.",
+    });
     return;
   }
   throw error;
 }
 
-const dateOverrides = async (client: pg.PoolClient, sitterId: string, dates: string[]) => {
+const dateOverrides = async (
+  client: pg.PoolClient,
+  sitterId: string,
+  dates: string[],
+) => {
   const result = await client.query<OverrideRow>(
     `select care_date::text as date, closed, time_range as range,
        override_type as "overrideType", time_ranges as ranges
@@ -84,14 +138,25 @@ const dateOverrides = async (client: pg.PoolClient, sitterId: string, dates: str
 type ScheduleEntry = ReturnType<typeof bookingScheduleEntries>[number];
 type StoredScheduleEntry = Omit<ScheduleEntry, "starts_at" | "ends_at"> & {
   booking_id?: string;
-  starts_at: Date | string; ends_at: Date | string;
+  starts_at: Date | string;
+  ends_at: Date | string;
 };
 const scheduleColumns = `booking_id::text as booking_id, care_date::text as care_date,
   starts_at, ends_at, service_name, duration_minutes, rate_amount, rate_unit`;
 
-async function insertScheduleEntries(client: pg.PoolClient, bookingId: string, entries: ScheduleEntry[]) {
-  if (!entries.length || new Set(entries.map((entry) => entry.care_date)).size !== entries.length)
-    throw new BookingError(422, "Choose one valid appointment for every care date.");
+async function insertScheduleEntries(
+  client: pg.PoolClient,
+  bookingId: string,
+  entries: ScheduleEntry[],
+) {
+  if (
+    !entries.length ||
+    new Set(entries.map((entry) => entry.care_date)).size !== entries.length
+  )
+    throw new BookingError(
+      422,
+      "Choose one valid appointment for every care date.",
+    );
   try {
     const inserted = await client.query<{ care_date: string }>(
       `insert into public.petsy_booking_schedule_entries
@@ -106,27 +171,54 @@ async function insertScheduleEntries(client: pg.PoolClient, bookingId: string, e
       [bookingId, JSON.stringify(entries)],
     );
     const expectedDates = entries.map((entry) => entry.care_date).sort();
-    if (inserted.rows.length !== entries.length ||
-      inserted.rows.map((row) => row.care_date).sort().some((date, index) => date !== expectedDates[index]))
-      throw new BookingError(422, "The complete appointment schedule could not be saved. Try again.");
+    if (
+      inserted.rows.length !== entries.length ||
+      inserted.rows
+        .map((row) => row.care_date)
+        .sort()
+        .some((date, index) => date !== expectedDates[index])
+    )
+      throw new BookingError(
+        422,
+        "The complete appointment schedule could not be saved. Try again.",
+      );
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error &&
-      ["23502", "23505", "23514", "22007", "22008", "22P02"].includes(String(error.code)))
-      throw new BookingError(422, "One or more appointments could not be saved. Review the schedule and try again.");
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      ["23502", "23505", "23514", "22007", "22008", "22P02"].includes(
+        String(error.code),
+      )
+    )
+      throw new BookingError(
+        422,
+        "One or more appointments could not be saved. Review the schedule and try again.",
+      );
     throw error;
   }
 }
 
-function sameScheduleEntry(actual: StoredScheduleEntry, expected: ScheduleEntry) {
-  return actual.care_date === expected.care_date &&
+function sameScheduleEntry(
+  actual: StoredScheduleEntry,
+  expected: ScheduleEntry,
+) {
+  return (
+    actual.care_date === expected.care_date &&
     new Date(actual.starts_at).toISOString() === expected.starts_at &&
     new Date(actual.ends_at).toISOString() === expected.ends_at &&
     actual.service_name === expected.service_name &&
     actual.duration_minutes === expected.duration_minutes &&
-    actual.rate_amount === expected.rate_amount && actual.rate_unit === expected.rate_unit;
+    actual.rate_amount === expected.rate_amount &&
+    actual.rate_unit === expected.rate_unit
+  );
 }
 
-function toBooking(row: BookingRow, viewerId: string, schedule: StoredScheduleEntry[] = []) {
+function toBooking(
+  row: BookingRow,
+  viewerId: string,
+  schedule: StoredScheduleEntry[] = [],
+) {
   const { sitterId: _sitterId, ...details } = row.details;
   return {
     ...details,
@@ -144,37 +236,57 @@ function toBooking(row: BookingRow, viewerId: string, schedule: StoredScheduleEn
     ownerAccountId: row.owner_id === viewerId ? row.owner_id : undefined,
     status: row.status,
     createdAt: new Date(row.created_at).toISOString(),
-    completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
-    rating: row.rating_score !== null && row.rated_at ? {
-      score: row.rating_score, comment: row.rating_comment ?? "",
-      createdAt: new Date(row.rated_at).toISOString(),
-    } : undefined,
+    completedAt: row.completed_at
+      ? new Date(row.completed_at).toISOString()
+      : undefined,
+    rating:
+      row.rating_score !== null && row.rated_at
+        ? {
+            score: row.rating_score,
+            comment: row.rating_comment ?? "",
+            createdAt: new Date(row.rated_at).toISOString(),
+          }
+        : undefined,
   };
 }
 
-export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
+export function registerBookingRoutes(
+  app: Express,
+  pool: pg.Pool,
+  notifications: EmailNotifications,
+) {
   app.post("/v1/sitter-slots", async (request, response) => {
     const parsed = slotRequestSchema.safeParse(request.body);
     if (!parsed.success) {
-      response.status(422).json({ error: "Choose a sitter, service, valid dates, and pet count." });
+      response.status(422).json({
+        error: "Choose a sitter, service, valid dates, and pet count.",
+      });
       return;
     }
-    const { sitterId, serviceName, dates, petCount, overnightStay } = parsed.data;
+    const { sitterId, serviceName, dates, petCount, overnightStay } =
+      parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
-      "select profile from public.petsy_sitter_profiles where account_id = $1", [accountId],
+      "select profile from public.petsy_sitter_profiles where account_id = $1",
+      [accountId],
     );
     const profile = sitter.rows[0]?.profile;
     if (!profile) {
       response.status(404).json({ error: "Sitter unavailable." });
       return;
     }
-    const service = profile.listing.services.find((item) => item.name === serviceName);
+    const service = profile.listing.services.find(
+      (item) => item.name === serviceName,
+    );
     if (!service) {
-      response.status(422).json({ error: "This sitter does not offer the selected service." });
+      response
+        .status(422)
+        .json({ error: "This sitter does not offer the selected service." });
       return;
     }
-    const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
+    const allDates = [
+      ...new Set(dates.flatMap((date) => [date, followingDate(date)])),
+    ];
     const [overrides, legacy, reserved] = await Promise.all([
       pool.query<OverrideRow>(
         `select care_date::text as date, closed, time_range as range,
@@ -189,28 +301,87 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
     const occupiedDates = new Set(legacy.rows.map((row) => row.date));
     const reservations = reservedAppointments(reserved.rows);
     const clock = manilaClock();
-    const stayOptions = overnightStay && serviceName === "Overnight care"
-      ? overnightStayOptions(profile, dates, byDate, petCount, reservations, occupiedDates, clock)
-      : undefined;
-    response.json({ today: clock.today, service: {
-      price: service.price, unit: service.unit,
-      durationMinutes: configuredServiceDuration(service),
-    }, ...(stayOptions ? { stay: { checkoutDate: followingDate([...dates].sort().at(-1)!),
-      options: stayOptions } } : {}),
-    availability: dates.map((date) => {
-      const options = serviceName === "Overnight care"
-        ? overnightStayOptions(profile, [date], byDate, petCount, reservations, occupiedDates, clock, 1)
-        : [];
-      const slots = serviceName === "Overnight care"
-        ? [...new Map(options.map((option) => [option.checkIn, option])).values()]
-          .map((option) => ({ start: option.checkIn, end: option.checkOut, overnight: true }))
-        : bookableSlotsForDate(profile, serviceName, date, byDate.get(date),
-          petCount, occupiedDates, clock).filter((slot) =>
-            slotFitsReservations(profile, serviceName, date, slot, petCount, reservations));
-      const config = service.scheduling?.overnightAvailability;
-      return { date, slots, windows: serviceName === "Overnight care" && config
-        ? [{ ...config.checkIn, overnight: false }] : effectiveRanges(profile, date, byDate.get(date)) };
-    }) });
+    const stayOptions =
+      overnightStay && serviceName === "Overnight care"
+        ? overnightStayOptions(
+            profile,
+            dates,
+            byDate,
+            petCount,
+            reservations,
+            occupiedDates,
+            clock,
+          )
+        : undefined;
+    response.json({
+      today: clock.today,
+      service: {
+        price: service.price,
+        unit: service.unit,
+        durationMinutes: configuredServiceDuration(service),
+      },
+      ...(stayOptions
+        ? {
+            stay: {
+              checkoutDate: followingDate([...dates].sort().at(-1)!),
+              options: stayOptions,
+            },
+          }
+        : {}),
+      availability: dates.map((date) => {
+        const options =
+          serviceName === "Overnight care"
+            ? overnightStayOptions(
+                profile,
+                [date],
+                byDate,
+                petCount,
+                reservations,
+                occupiedDates,
+                clock,
+                1,
+              )
+            : [];
+        const slots =
+          serviceName === "Overnight care"
+            ? [
+                ...new Map(
+                  options.map((option) => [option.checkIn, option]),
+                ).values(),
+              ].map((option) => ({
+                start: option.checkIn,
+                end: option.checkOut,
+                overnight: true,
+              }))
+            : bookableSlotsForDate(
+                profile,
+                serviceName,
+                date,
+                byDate.get(date),
+                petCount,
+                occupiedDates,
+                clock,
+              ).filter((slot) =>
+                slotFitsReservations(
+                  profile,
+                  serviceName,
+                  date,
+                  slot,
+                  petCount,
+                  reservations,
+                ),
+              );
+        const config = service.scheduling?.overnightAvailability;
+        return {
+          date,
+          slots,
+          windows:
+            serviceName === "Overnight care" && config
+              ? [{ ...config.checkIn, overnight: false }]
+              : effectiveRanges(profile, date, byDate.get(date)),
+        };
+      }),
+    });
   });
 
   app.get("/v1/bookings/revision", async (_request, response) => {
@@ -221,7 +392,10 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
        from public.petsy_bookings where owner_id = $1 or sitter_id = $1`,
       [userId],
     );
-    response.json({ revision: result.rows[0]?.revision ?? "0", count: Number(result.rows[0]?.count ?? 0) });
+    response.json({
+      revision: result.rows[0]?.revision ?? "0",
+      count: Number(result.rows[0]?.count ?? 0),
+    });
   });
 
   app.get("/v1/bookings", async (_request, response) => {
@@ -231,51 +405,78 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
        where owner_id = $1 or sitter_id = $1 order by created_at desc, id desc`,
       [userId],
     );
-    const schedule = result.rows.length ? await pool.query<StoredScheduleEntry>(
-      `select ${scheduleColumns} from public.petsy_booking_schedule_entries
+    const schedule = result.rows.length
+      ? await pool.query<StoredScheduleEntry>(
+          `select ${scheduleColumns} from public.petsy_booking_schedule_entries
        where booking_id = any($1::uuid[]) order by booking_id, care_date`,
-      [result.rows.map((row) => row.id)],
-    ) : { rows: [] };
+          [result.rows.map((row) => row.id)],
+        )
+      : { rows: [] };
     const byBooking = new Map<string, StoredScheduleEntry[]>();
     for (const entry of schedule.rows) {
       const rows = byBooking.get(entry.booking_id!) ?? [];
       rows.push(entry);
       byBooking.set(entry.booking_id!, rows);
     }
-    const revision = result.rows.reduce((total, row) => total + BigInt(row.revision), 0n).toString();
-    response.json({ bookings: result.rows.map((row) => toBooking(row, userId, byBooking.get(row.id))),
-      revision, count: result.rows.length });
+    const revision = result.rows
+      .reduce((total, row) => total + BigInt(row.revision), 0n)
+      .toString();
+    response.json({
+      bookings: result.rows.map((row) =>
+        toBooking(row, userId, byBooking.get(row.id)),
+      ),
+      revision,
+      count: result.rows.length,
+    });
   });
 
   app.get("/v1/sitter-occupancy", async (_request, response) => {
     const result = await pool.query<{ sitter_id: string; date: string }>(
       `select distinct sitter_id, care_date::text as date from public.petsy_booking_occupancy
        where care_date >= (now() at time zone 'Asia/Manila')::date
-       order by sitter_id, care_date`,
+       order by sitter_id, care_date::text`,
     );
-    response.json({ occupancy: result.rows.map((row) => ({ sitterId: `sitter-${row.sitter_id}`, date: row.date })) });
+    response.json({
+      occupancy: result.rows.map((row) => ({
+        sitterId: `sitter-${row.sitter_id}`,
+        date: row.date,
+      })),
+    });
   });
 
   app.get("/v1/sitter-ratings", async (_request, response) => {
-    const result = await pool.query<{ sitter_id: string; average: string; count: string }>(
+    const result = await pool.query<{
+      sitter_id: string;
+      average: string;
+      count: string;
+    }>(
       `select sitter_id, avg(rating_score)::text as average, count(*)::text as count
        from public.petsy_bookings where rating_score is not null group by sitter_id`,
     );
-    response.json({ ratings: result.rows.map((row) => ({
-      sitterId: `sitter-${row.sitter_id}`, average: Number(row.average), count: Number(row.count),
-    })) });
+    response.json({
+      ratings: result.rows.map((row) => ({
+        sitterId: `sitter-${row.sitter_id}`,
+        average: Number(row.average),
+        count: Number(row.count),
+      })),
+    });
   });
 
   app.post("/v1/bookings", async (request, response) => {
     const parsed = bookingRequestSchema.safeParse(request.body);
     if (!parsed.success) {
-      response.status(422).json({ error: "Choose valid care dates, a service, and a time." });
+      response
+        .status(422)
+        .json({ error: "Choose valid care dates, a service, and a time." });
       return;
     }
     const userId = response.locals.userId as string;
     const input = parsed.data;
     if (input.serviceName === "Overnight care" && !input.overnightStay) {
-      response.status(422).json({ error: "Choose a continuous overnight stay with check-in and check-out." });
+      response.status(422).json({
+        error:
+          "Choose a continuous overnight stay with check-in and check-out.",
+      });
       return;
     }
     const sitterId = input.sitterId.slice("sitter-".length);
@@ -291,8 +492,16 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
            for update of profile`,
           [userId],
         );
-        if (!owner.rows[0]) throw new BookingError(403, "Complete your owner profile before requesting care.");
-        if (sitterId === userId) throw new BookingError(403, "You cannot book your own sitter listing.");
+        if (!owner.rows[0])
+          throw new BookingError(
+            403,
+            "Complete your owner profile before requesting care.",
+          );
+        if (sitterId === userId)
+          throw new BookingError(
+            403,
+            "You cannot book your own sitter listing.",
+          );
         const sitter = await client.query<SitterRow>(
           "select profile from public.petsy_sitter_profiles where account_id = $1 for update",
           [sitterId],
@@ -300,23 +509,45 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
         const profile = sitter.rows[0].profile;
         const dates = [...input.dates].sort();
-        const primaryTime = input.timePreferences?.[dates[0]] ?? input.timePreference;
-        const allDates = [...new Set(dates.flatMap((date) => [date, followingDate(date)]))];
+        const primaryTime =
+          input.timePreferences?.[dates[0]] ?? input.timePreference;
+        const allDates = [
+          ...new Set(dates.flatMap((date) => [date, followingDate(date)])),
+        ];
         const overrides = await dateOverrides(client, sitterId, allDates);
         const ownerPets = owner.rows[0].pets;
-        const selectedPetIndices = input.selectedPetIndices ?? ownerPets.map((_, index) => index);
+        const selectedPetIndices =
+          input.selectedPetIndices ?? ownerPets.map((_, index) => index);
         if (selectedPetIndices.some((index) => index >= ownerPets.length))
           throw new BookingError(422, "Choose pets from your saved profile.");
         const pets = selectedPetIndices.map((index) => {
-          const { imageUri: _imageUri, photoPath: _photoPath, ...pet } = ownerPets[index];
+          const {
+            imageUri: _imageUri,
+            photoPath: _photoPath,
+            ...pet
+          } = ownerPets[index];
           return pet;
         });
-        const reserved = await client.query<ReservationRow>(reservationsSql, [sitterId]);
-        const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [sitterId, allDates]);
-        const checked = validateBookingAgainstSitter({ ...input, dates }, profile, overrides, pets.length,
-          undefined, reservedAppointments(reserved.rows), new Set(legacy.rows.map((row) => row.date)));
+        const reserved = await client.query<ReservationRow>(reservationsSql, [
+          sitterId,
+        ]);
+        const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [
+          sitterId,
+          allDates,
+        ]);
+        const checked = validateBookingAgainstSitter(
+          { ...input, dates },
+          profile,
+          overrides,
+          pets.length,
+          undefined,
+          reservedAppointments(reserved.rows),
+          new Set(legacy.rows.map((row) => row.date)),
+        );
         if (typeof checked === "string") throw new BookingError(409, checked);
-        const service = profile.listing.services.find((item) => item.name === input.serviceName)!;
+        const service = profile.listing.services.find(
+          (item) => item.name === input.serviceName,
+        )!;
         const duplicate = await client.query<{ id: string }>(
           `select id from public.petsy_bookings
            where owner_id = $1 and sitter_id = $2 and status in ('pending', 'accepted')
@@ -326,14 +557,26 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
              and coalesce(details->'timePreferences', '{}'::jsonb) = $7::jsonb
              and coalesce(details->>'checkOutTime', '') = $8
            limit 1`,
-          [userId, sitterId, input.serviceName, primaryTime,
-            JSON.stringify(dates), JSON.stringify(input.selectedPetIndices ?? []),
-            JSON.stringify(input.timePreferences ?? {}), input.checkOutTime ?? ""],
+          [
+            userId,
+            sitterId,
+            input.serviceName,
+            primaryTime,
+            JSON.stringify(dates),
+            JSON.stringify(input.selectedPetIndices ?? []),
+            JSON.stringify(input.timePreferences ?? {}),
+            input.checkOutTime ?? "",
+          ],
         );
         if (duplicate.rows.length)
-          throw new BookingError(409, "You already sent this request. Check your bookings before trying again.");
+          throw new BookingError(
+            409,
+            "You already sent this request. Check your bookings before trying again.",
+          );
         const details: BookingDetails = {
-          ...input, dates, timePreference: primaryTime,
+          ...input,
+          dates,
+          timePreference: primaryTime,
           sitterName: profile.name,
           ownerName: owner.rows[0].name,
           ownerAddress: owner.rows[0].address,
@@ -374,15 +617,25 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         return { booking: saved.rows[0], schedule };
       });
       await notifications.flush();
-      response.status(201).json({ booking: toBooking(row.booking, userId, row.schedule) });
-    } catch (error) { replyError(response, error); }
+      response
+        .status(201)
+        .json({ booking: toBooking(row.booking, userId, row.schedule) });
+    } catch (error) {
+      replyError(response, error);
+    }
   });
 
   app.put("/v1/bookings/:id/status", async (request, response) => {
     const id = request.params.id;
     const parsed = bookingStatusSchema.safeParse(request.body);
-    if (typeof id !== "string" || !z.uuid().safeParse(id).success || !parsed.success) {
-      response.status(422).json({ error: "Choose a valid booking and status." });
+    if (
+      typeof id !== "string" ||
+      !z.uuid().safeParse(id).success ||
+      !parsed.success
+    ) {
+      response
+        .status(422)
+        .json({ error: "Choose a valid booking and status." });
       return;
     }
     const userId = response.locals.userId as string;
@@ -390,58 +643,119 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
     try {
       const row = await inTransaction(pool, async (client) => {
         const found = await client.query<BookingRow>(
-          `select ${columns} from public.petsy_bookings where id = $1 for update`, [id],
+          `select ${columns} from public.petsy_bookings where id = $1 for update`,
+          [id],
         );
         const current = found.rows[0];
         if (!current) throw new BookingError(404, "Booking unavailable.");
         const sitterAction = status === "accepted" || status === "declined";
-        if (sitterAction ? current.sitter_id !== userId : current.owner_id !== userId)
-          throw new BookingError(403, "This booking belongs to another account.");
+        if (
+          sitterAction
+            ? current.sitter_id !== userId
+            : current.owner_id !== userId
+        )
+          throw new BookingError(
+            403,
+            "This booking belongs to another account.",
+          );
         const actor = await client.query<{ active_role: string | null }>(
-          "select active_role from public.petsy_accounts where id = $1", [userId],
+          "select active_role from public.petsy_accounts where id = $1",
+          [userId],
         );
         if (actor.rows[0]?.active_role !== (sitterAction ? "sitter" : "owner"))
-          throw new BookingError(403, "Choose the matching role before changing this booking.");
-        if (sitterAction ? current.status !== "pending"
-          : status === "completed" ? current.status !== "accepted"
-            : current.status !== "pending" && current.status !== "accepted")
-          throw new BookingError(409, "This booking can no longer change to that status.");
+          throw new BookingError(
+            403,
+            "Choose the matching role before changing this booking.",
+          );
+        if (
+          sitterAction
+            ? current.status !== "pending"
+            : status === "completed"
+              ? current.status !== "accepted"
+              : current.status !== "pending" && current.status !== "accepted"
+        )
+          throw new BookingError(
+            409,
+            "This booking can no longer change to that status.",
+          );
         if (status === "accepted") {
           const sitter = await client.query<SitterRow>(
             "select profile from public.petsy_sitter_profiles where account_id = $1 for update",
             [current.sitter_id],
           );
-          if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
+          if (!sitter.rows[0])
+            throw new BookingError(404, "Sitter unavailable.");
           const input = bookingRequestSchema.safeParse(current.details);
-          if (!input.success) throw new BookingError(409, "This request is no longer valid.");
-          const allDates = [...new Set(input.data.dates.flatMap((date) => [date, followingDate(date)]))];
-          const overrides = await dateOverrides(client, current.sitter_id, allDates);
-          const reserved = await client.query<ReservationRow>(reservationsSql, [current.sitter_id]);
-          const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [current.sitter_id, allDates]);
+          if (!input.success)
+            throw new BookingError(409, "This request is no longer valid.");
+          const allDates = [
+            ...new Set(
+              input.data.dates.flatMap((date) => [date, followingDate(date)]),
+            ),
+          ];
+          const overrides = await dateOverrides(
+            client,
+            current.sitter_id,
+            allDates,
+          );
+          const reserved = await client.query<ReservationRow>(reservationsSql, [
+            current.sitter_id,
+          ]);
+          const legacy = await client.query<OccupiedRow>(legacyOccupiedSql, [
+            current.sitter_id,
+            allDates,
+          ]);
           const checked = validateBookingAgainstSitter(
-            input.data, sitter.rows[0].profile, overrides, current.details.petCount,
+            input.data,
+            sitter.rows[0].profile,
+            overrides,
+            current.details.petCount,
             current.details.serviceDurationMinutes ?? 60,
-            reservedAppointments(reserved.rows), new Set(legacy.rows.map((row) => row.date)),
+            reservedAppointments(reserved.rows),
+            new Set(legacy.rows.map((row) => row.date)),
           );
           if (typeof checked === "string") throw new BookingError(409, checked);
           const service = sitter.rows[0].profile.listing.services.find(
             (item) => item.name === current.details.serviceName,
           )!;
-          const requestedEntries = bookingScheduleEntries(current.details, service);
+          const requestedEntries = bookingScheduleEntries(
+            current.details,
+            service,
+          );
           const validEntries = bookingScheduleEntries(
-            { ...current.details, timeEnds: checked.timeEnds }, service, checked.timeEnd);
-          if ((current.details.timeEnd || current.details.timeEnds) &&
-            requestedEntries.some((entry, index) => !sameScheduleEntry(entry, validEntries[index])))
-            throw new BookingError(409, "The requested timeframe has changed. Ask the owner to send a new request.");
+            { ...current.details, timeEnds: checked.timeEnds },
+            service,
+            checked.timeEnd,
+          );
+          if (
+            (current.details.timeEnd || current.details.timeEnds) &&
+            requestedEntries.some(
+              (entry, index) => !sameScheduleEntry(entry, validEntries[index]),
+            )
+          )
+            throw new BookingError(
+              409,
+              "The requested timeframe has changed. Ask the owner to send a new request.",
+            );
           const storedEntries = await client.query<StoredScheduleEntry>(
             `select care_date::text as care_date, starts_at, ends_at, service_name,
                duration_minutes, rate_amount, rate_unit
              from public.petsy_booking_schedule_entries where booking_id = $1
-             order by care_date for update`, [id],
+             order by care_date for update`,
+            [id],
           );
-          if (storedEntries.rows.length && (storedEntries.rows.length !== validEntries.length ||
-            storedEntries.rows.some((entry, index) => !sameScheduleEntry(entry, validEntries[index]))))
-            throw new BookingError(409, "This request has an incomplete or changed schedule. Ask the owner to send a new request.");
+          if (
+            storedEntries.rows.length &&
+            (storedEntries.rows.length !== validEntries.length ||
+              storedEntries.rows.some(
+                (entry, index) =>
+                  !sameScheduleEntry(entry, validEntries[index]),
+              ))
+          )
+            throw new BookingError(
+              409,
+              "This request has an incomplete or changed schedule. Ask the owner to send a new request.",
+            );
           if (!storedEntries.rows.length)
             await insertScheduleEntries(client, id, validEntries);
           await client.query(
@@ -458,38 +772,42 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
            where id = $1 returning ${columns}`,
           [id, status],
         );
-        const recipientId = status === "accepted" || status === "declined" ? current.owner_id : current.sitter_id;
-        const statusContent = status === "accepted"
-          ? {
-            subject: "Your Petsy booking request was accepted",
-            heading: "Your request was accepted",
-            message: `${current.details.sitterName} accepted your request for ${current.details.serviceName}.`,
-            buttonLabel: "View booking",
-            path: `/bookings/status/${id}`,
-          }
-          : status === "declined"
+        const recipientId =
+          status === "accepted" || status === "declined"
+            ? current.owner_id
+            : current.sitter_id;
+        const statusContent =
+          status === "accepted"
             ? {
-              subject: "Your Petsy booking request was declined",
-              heading: "Your request was declined",
-              message: `${current.details.sitterName} declined your request for ${current.details.serviceName}.`,
-              buttonLabel: "View bookings",
-              path: "/bookings",
-            }
-            : status === "cancelled"
-              ? {
-                subject: "A Petsy booking was cancelled",
-                heading: "A booking was cancelled",
-                message: `${current.details.ownerName} cancelled the booking for ${current.details.serviceName}.`,
-                buttonLabel: "View inbox",
-                path: "/sitters/inbox",
+                subject: "Your Petsy booking request was accepted",
+                heading: "Your request was accepted",
+                message: `${current.details.sitterName} accepted your request for ${current.details.serviceName}.`,
+                buttonLabel: "View booking",
+                path: `/bookings/status/${id}`,
               }
-              : {
-                subject: "Petsy booking marked complete",
-                heading: "A booking was marked complete",
-                message: `The booking for ${current.details.serviceName} with ${current.details.ownerName} was marked complete.`,
-                buttonLabel: "View inbox",
-                path: "/sitters/inbox",
-              };
+            : status === "declined"
+              ? {
+                  subject: "Your Petsy booking request was declined",
+                  heading: "Your request was declined",
+                  message: `${current.details.sitterName} declined your request for ${current.details.serviceName}.`,
+                  buttonLabel: "View bookings",
+                  path: "/bookings",
+                }
+              : status === "cancelled"
+                ? {
+                    subject: "A Petsy booking was cancelled",
+                    heading: "A booking was cancelled",
+                    message: `${current.details.ownerName} cancelled the booking for ${current.details.serviceName}.`,
+                    buttonLabel: "View inbox",
+                    path: "/sitters/inbox",
+                  }
+                : {
+                    subject: "Petsy booking marked complete",
+                    heading: "A booking was marked complete",
+                    message: `The booking for ${current.details.serviceName} with ${current.details.ownerName} was marked complete.`,
+                    buttonLabel: "View inbox",
+                    path: "/sitters/inbox",
+                  };
         await enqueueForAccount(client, notifications, recipientId, {
           eventKey: `booking:${id}:status:${status}`,
           ...statusContent,
@@ -505,24 +823,36 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
           });
         }
         if (status === "cancelled" && current.status === "accepted") {
-          await client.query("delete from public.petsy_booking_occupancy where booking_id = $1", [id]);
+          await client.query(
+            "delete from public.petsy_booking_occupancy where booking_id = $1",
+            [id],
+          );
         }
         const schedule = await client.query<StoredScheduleEntry>(
           `select ${scheduleColumns} from public.petsy_booking_schedule_entries
-           where booking_id = $1 order by care_date`, [id],
+           where booking_id = $1 order by care_date`,
+          [id],
         );
         return { booking: updated.rows[0], schedule: schedule.rows };
       });
       await notifications.flush();
       response.json({ booking: toBooking(row.booking, userId, row.schedule) });
-    } catch (error) { replyError(response, error); }
+    } catch (error) {
+      replyError(response, error);
+    }
   });
 
   app.post("/v1/bookings/:id/rating", async (request, response) => {
     const id = request.params.id;
     const parsed = sitterRatingSchema.safeParse(request.body);
-    if (typeof id !== "string" || !z.uuid().safeParse(id).success || !parsed.success) {
-      response.status(422).json({ error: "Choose 1–5 stars and a comment of up to 500 characters." });
+    if (
+      typeof id !== "string" ||
+      !z.uuid().safeParse(id).success ||
+      !parsed.success
+    ) {
+      response.status(422).json({
+        error: "Choose 1–5 stars and a comment of up to 500 characters.",
+      });
       return;
     }
     const userId = response.locals.userId as string;
@@ -537,37 +867,61 @@ export function registerBookingRoutes(app: Express, pool: pg.Pool, notifications
         [id, userId, parsed.data.score, parsed.data.comment],
       );
       if (result.rows[0]) {
-        await enqueueForAccount(client, notifications, result.rows[0].sitter_id, {
-          eventKey: `booking:${id}:sitter-review`,
-          subject: "You received a new Petsy review",
-          heading: "A pet owner reviewed your care",
-          message: `${result.rows[0].details.ownerName} left a ${parsed.data.score}-star rating.`,
-          buttonLabel: "Open sitter workspace",
-          path: "/sitters/home",
-        });
+        await enqueueForAccount(
+          client,
+          notifications,
+          result.rows[0].sitter_id,
+          {
+            eventKey: `booking:${id}:sitter-review`,
+            subject: "You received a new Petsy review",
+            heading: "A pet owner reviewed your care",
+            message: `${result.rows[0].details.ownerName} left a ${parsed.data.score}-star rating.`,
+            buttonLabel: "Open sitter workspace",
+            path: "/sitters/home",
+          },
+        );
       }
       return result.rows[0];
     });
     if (!saved) {
-      const found = await pool.query<Pick<BookingRow, "owner_id" | "status" | "rating_score"> & { active_role: string | null }>(
+      const found = await pool.query<
+        Pick<BookingRow, "owner_id" | "status" | "rating_score"> & {
+          active_role: string | null;
+        }
+      >(
         `select booking.owner_id, booking.status, booking.rating_score, account.active_role
          from public.petsy_bookings booking join public.petsy_accounts account on account.id = booking.owner_id
-         where booking.id = $1`, [id],
+         where booking.id = $1`,
+        [id],
       );
       const current = found.rows[0];
-      response.status(!current ? 404 : current.owner_id !== userId || current.active_role !== "owner" ? 403 : 409).json({
-        error: !current ? "Booking unavailable." : current.owner_id !== userId
-          ? "Only the booking owner can rate this sitter."
-          : current.active_role !== "owner" ? "Choose the owner role before rating."
-          : "This booking is not ready for a new rating.",
-      });
+      response
+        .status(
+          !current
+            ? 404
+            : current.owner_id !== userId || current.active_role !== "owner"
+              ? 403
+              : 409,
+        )
+        .json({
+          error: !current
+            ? "Booking unavailable."
+            : current.owner_id !== userId
+              ? "Only the booking owner can rate this sitter."
+              : current.active_role !== "owner"
+                ? "Choose the owner role before rating."
+                : "This booking is not ready for a new rating.",
+        });
       return;
     }
     await notifications.flush();
     const schedule = await pool.query<StoredScheduleEntry>(
       `select ${scheduleColumns} from public.petsy_booking_schedule_entries
-       where booking_id = $1 order by care_date`, [id],
+       where booking_id = $1 order by care_date`,
+      [id],
     );
-    response.status(201).json({ booking: toBooking(saved, userId, schedule.rows) });
+    response
+      .status(201)
+      .json({ booking: toBooking(saved, userId, schedule.rows) });
   });
 }
