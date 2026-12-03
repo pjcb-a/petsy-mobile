@@ -125,6 +125,30 @@ test("accepted intervals, travel buffers and notice limit available appointment 
     new Set(), clock).slice(0, 2).map((item) => item.start), ["10:00", "10:30"]);
 });
 
+test("current sitter services remain exclusive despite configured concurrency or pet capacity", () => {
+  const date = nextWeekday(1);
+  const profile: SitterInput = { ...validSitter, listing: { ...validSitter.listing,
+    services: [
+      { name: "Drop-in visits", description: "Care for pets together", price: 300, unit: "visit",
+        scheduling: { durationMinutes: 60, maxConcurrentAppointments: 3 } },
+      { name: "Dog walking", description: "One hour neighborhood walk", price: 350, unit: "walk",
+        scheduling: { durationMinutes: 60, maxConcurrentAppointments: 3 } },
+    ] },
+  } as SitterInput;
+  const slot = { start: "09:00", end: "10:00", overnight: false };
+  const reserved = [{ startsAt: new Date(`${date}T09:00:00+08:00`).toISOString(),
+    endsAt: new Date(`${date}T10:00:00+08:00`).toISOString(),
+    serviceName: "Drop-in visits", petCount: 1 }];
+  assert.equal(slotFitsReservations(profile, "Drop-in visits", date, slot, 1, reserved), false);
+  assert.equal(slotFitsReservations(profile, "Drop-in visits", date, slot, 2, reserved), false);
+  assert.equal(slotFitsReservations(profile, "Drop-in visits", date, slot, 1, [...reserved, reserved[0]]), false);
+  assert.equal(slotFitsReservations(profile, "Dog walking", date, slot, 1, reserved), false);
+  assert.equal(slotFitsReservations(profile, "Drop-in visits", date, slot, 1,
+    [{ ...reserved[0], serviceName: "Dog walking" }]), false);
+  assert.equal(slotFitsReservations(profile, "Drop-in visits", date,
+    { start: "10:00", end: "11:00", overnight: false }, 1, reserved), true);
+});
+
 test("one booking can carry separately validated times for each selected date", () => {
   const monday = nextWeekday(1);
   const tuesday = followingDate(monday);

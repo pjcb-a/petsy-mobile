@@ -89,3 +89,18 @@ test("sitter weekly schedule accepts multiple windows and rejects empty or overl
     ...schedule, weeklyWindows: { ...schedule.weeklyWindows, "2": [morning] },
   } }).success, false);
 });
+
+test("all seven weekdays retain distinct hours and split windows", () => {
+  const windows = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [String(day), [
+    { start: `${String(day + 7).padStart(2, "0")}:00`, end: `${String(day + 9).padStart(2, "0")}:00`, overnight: false },
+    { start: `${String(day + 10).padStart(2, "0")}:00`, end: `${String(day + 12).padStart(2, "0")}:00`, overnight: false },
+  ]]));
+  const schedule = { mode: "weekly", dates: [], weekdays: [0, 1, 2, 3, 4, 5, 6], weeklyWindows: windows };
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule }).success, true);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: { ...schedule,
+    weeklyWindows: { ...windows, "6": [windows[6][0], { ...windows[6][1], start: windows[6][0].start.slice(0, 2) + ":30" }] },
+  } }).success, false);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, schedule: { ...schedule,
+    weekdays: schedule.weekdays.filter((day) => day !== 0) },
+  }).success, false);
+});

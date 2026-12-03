@@ -10,6 +10,7 @@ import type { BackendConfig } from "../../infrastructure/config.js";
 
 const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
 const ownerId = "c33576f1-0371-45a8-865e-829ee990174e";
+const otherSitterId = "e22576f1-0371-45a8-865e-829ee990174e";
 const futureDate = new Date();
 futureDate.setUTCDate(futureDate.getUTCDate() + 14);
 const date = futureDate.toISOString().slice(0, 10);
@@ -23,10 +24,12 @@ const config: BackendConfig = {
 test("sitter availability writes require sitter role and are readable across accounts", async () => {
   const writes: { accountId: string; date: string; closed: boolean | null; range: typeof range | null;
     overrideType?: "closed" | "custom"; ranges?: typeof range[] | null }[] = [];
+  const otherWriteTargets: string[] = [];
   let booked = false;
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("for update of sitter"))
-      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId }] : [] };
+      return { rows: values?.[0] === sitterId || values?.[0] === otherSitterId
+        ? [{ account_id: values[0] }] : [] };
     if (sql.includes("from public.petsy_booking_occupancy"))
       return { rows: booked ? [{ care_date: date }] : [] };
     if (sql.includes("delete from public.petsy_sitter_availability")) {
@@ -35,6 +38,10 @@ test("sitter availability writes require sitter role and are readable across acc
       return { rows: [] };
     }
     if (sql.includes("insert into public.petsy_sitter_availability")) {
+      if (values?.[0] === otherSitterId) {
+        otherWriteTargets.push(values[0] as string);
+        return { rows: [{ date: values[1] }] };
+      }
       if (values?.[0] !== sitterId) return { rows: [] };
       if (sql.includes("override_type, time_ranges")) {
         const existing = writes.find((item) => item.date === values?.[1]);
@@ -70,8 +77,9 @@ test("sitter availability writes require sitter role and are readable across acc
   };
   const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool;
   const auth = { auth: { getUser: async (token: string) => ({
-    data: { user: token === "sitter" ? { id: sitterId } : token === "owner" ? { id: ownerId } : null },
-    error: token === "sitter" || token === "owner" ? null : new Error("Invalid"),
+    data: { user: token === "sitter" ? { id: sitterId } : token === "owner" ? { id: ownerId }
+      : token === "other-sitter" ? { id: otherSitterId } : null },
+    error: ["sitter", "owner", "other-sitter"].includes(token) ? null : new Error("Invalid"),
   }) } } as unknown as SupabaseClient;
   const server = createApp({ config, pool, auth }).listen(0);
   await once(server, "listening");
@@ -87,6 +95,10 @@ test("sitter availability writes require sitter role and are readable across acc
     assert.equal((await put("/v1/me/sitter/availability", "owner", { dates: [date], range })).status, 403);
     assert.equal(writes.length, 0);
     assert.equal((await put("/v1/me/sitter/availability", "sitter", { dates: [date], range })).status, 200);
+    assert.equal((await put("/v1/me/sitter/availability", "other-sitter",
+      { sitterId, dates: [date], range })).status, 200);
+    assert.deepEqual(otherWriteTargets, [otherSitterId]);
+    assert.equal(writes.length, 1);
     assert.equal((await put(`/v1/me/sitter/availability/${date}`, "owner", { closed: true })).status, 403);
     assert.equal((await put(`/v1/me/sitter/availability/${date}`, "sitter", { closed: true })).status, 200);
     const listing = await fetch(`${base}/v1/sitter-availability`, { headers: { Authorization: "Bearer owner" } });
