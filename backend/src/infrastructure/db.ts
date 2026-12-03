@@ -10,7 +10,8 @@ export function connectionStringForPool(databaseUrl: string): string {
   url.hostname = SESSION_POOLER_HOST;
   url.username = "postgres.wsokusthgpeslymriegx";
   url.port = "5432";
-  if (!url.searchParams.has("sslmode")) url.searchParams.set("sslmode", "require");
+  if (!url.searchParams.has("sslmode"))
+    url.searchParams.set("sslmode", "require");
   if (url.searchParams.get("sslmode") === "require")
     url.searchParams.set("uselibpqcompat", "true");
   return url.toString();
@@ -19,7 +20,7 @@ export function connectionStringForPool(databaseUrl: string): string {
 export function createPool(databaseUrl: string) {
   return new pg.Pool({
     connectionString: connectionStringForPool(databaseUrl),
-    max: 10,
+    max: 1,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
   });
