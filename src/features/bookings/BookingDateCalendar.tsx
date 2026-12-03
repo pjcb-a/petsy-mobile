@@ -6,7 +6,7 @@ import { Calendar, type CalendarProps } from "react-native-calendars";
 import { calendarTheme } from "@/features/availability/calendarTheme";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
-import { datesInCalendarMonth, datesInCalendarWeek, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { datesInCalendarMonth, datesInCalendarWeek, datesInRange, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates, hasBookingDateConflict } from "./bookingDates";
@@ -28,6 +28,10 @@ function followingDate(date: string): string {
 type Props = {
   sitterId: string;
   serviceName: string;
+  initialMonth?: string;
+  minimumDate?: string;
+  availabilityLoading?: boolean;
+  onMonthChange?: (month: string) => void;
   maxDates: number;
   bookings: Booking[];
   isBlocked: (sitterId: string, date: string) => boolean;
@@ -39,6 +43,10 @@ type Props = {
 export function BookingDateCalendar({
   sitterId,
   serviceName,
+  initialMonth,
+  minimumDate,
+  availabilityLoading = false,
+  onMonthChange,
   maxDates,
   bookings,
   isBlocked,
@@ -47,26 +55,27 @@ export function BookingDateCalendar({
   onChange,
 }: Props) {
   const [visibleMonth, setVisibleMonth] = useState(() => {
+    if (initialMonth) return initialMonth;
     const now = new Date();
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [mode, setMode] = useState<SelectionMode>("days");
   const modeIndex = selectionModes.findIndex((option) => option.key === mode);
-  const today = todayIso();
+  const today = minimumDate ?? todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
 
   const canSelect = useCallback((date: string): boolean =>
-    date >= today &&
+    !availabilityLoading && date >= today &&
       !isBlocked(sitterId, date) &&
       !isDateOccupied(sitterId, date) &&
       !(serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) &&
       !hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"),
-  [today, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
+  [availabilityLoading, today, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
 
-  const invalidSelection = selectedDates.some((date) => !canSelect(date));
+  const invalidSelection = !availabilityLoading && selectedDates.some((date) => !canSelect(date));
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
@@ -75,12 +84,15 @@ export function BookingDateCalendar({
       (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
       hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
     const blocked = isBlocked(sitterId, date);
-    const selected = selectedDates.includes(date) && !past && !booked && !blocked;
-    const status = booked ? "booked" : blocked ? "unavailable" : "open";
+    const selected = selectedDates.includes(date) && !availabilityLoading && !past && !booked && !blocked;
+    const status = availabilityLoading ? "checking availability"
+      : booked ? "booked" : blocked ? "unavailable" : "open";
 
     markedDates[date] = {
       selected: true,
-      selectedColor: selected
+      selectedColor: availabilityLoading
+        ? colors.surfaceMuted
+        : selected
         ? colors.primary
         : past
           ? colors.surfaceMuted
@@ -89,7 +101,9 @@ export function BookingDateCalendar({
           : blocked
             ? colors.warningSoft
             : colors.surface,
-      selectedTextColor: selected
+      selectedTextColor: availabilityLoading
+        ? colors.textMuted
+        : selected
         ? colors.textOnPrimary
         : past
           ? colors.textMuted
@@ -98,7 +112,7 @@ export function BookingDateCalendar({
           : blocked
             ? colors.warning
             : colors.text,
-      disableTouchEvent: past || booked || blocked,
+      disableTouchEvent: availabilityLoading || past || booked || blocked,
       accessibilityLabel: `${readableDate(date)}: ${selected ? "selected" : status}`,
     };
   }
@@ -108,6 +122,27 @@ export function BookingDateCalendar({
     setSelectionError(null);
     if (mode === "days") {
       const current = invalidSelection ? [] : selectedDates;
+      if (serviceName === "Overnight care") {
+        if (current.includes(date)) {
+          onChange([]);
+          return;
+        }
+        const first = current.length ? current[0] < date ? current[0] : date : date;
+        const last = current.length ? current[current.length - 1] > date
+          ? current[current.length - 1] : date : date;
+        const stay = datesInRange(first, last);
+        if (stay.length > maxDates) {
+          setSelectionError(`Choose up to ${maxDates} nights.`);
+          return;
+        }
+        const unavailable = stay.find((night) => !canSelect(night));
+        if (unavailable) {
+          setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a different stay.`);
+          return;
+        }
+        onChange(stay);
+        return;
+      }
       if (current.includes(date)) {
         onChange(current.filter((selected) => selected !== date));
       } else if (current.length >= maxDates) {
@@ -182,9 +217,9 @@ export function BookingDateCalendar({
         markedDates={markedDates}
         onDayPress={(day) => chooseDate(day.dateString)}
         onMonthChange={(date) => {
-          setVisibleMonth(
-            localIsoDate(new Date(date.year, date.month - 1, 1, 12)),
-          );
+          const month = localIsoDate(new Date(date.year, date.month - 1, 1, 12));
+          setVisibleMonth(month);
+          onMonthChange?.(month);
         }}
         disableArrowLeft={visibleMonth.slice(0, 7) <= today.slice(0, 7)}
         disableAllTouchEventsForDisabledDays
@@ -214,7 +249,7 @@ export function BookingDateCalendar({
       <View style={styles.dateSummary}>
         <Text accessibilityLiveRegion="polite" style={styles.summaryText}>
           <Text style={styles.summaryLabel}>Care dates: </Text>
-          {selectedDates.length > 0 ? formatBookingDates(selectedDates) : "None selected"}
+          {selectedDates.length > 0 ? formatBookingDates(selectedDates, serviceName === "Overnight care") : "None selected"}
         </Text>
         {selectedDates.length > 0 ? (
           <Pressable

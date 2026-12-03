@@ -16,10 +16,12 @@ export function TimeRangeEditor({
   value,
   onSave,
   disabled = false,
+  allowOvernight = true,
 }: {
   value: TimeRange | null;
   onSave: (range: TimeRange) => void;
   disabled?: boolean;
+  allowOvernight?: boolean;
 }) {
   const [draft, setDraft] = useState<TimeRange>(
     value ?? { start: "09:00", end: "17:00", overnight: false },
@@ -28,7 +30,7 @@ export function TimeRangeEditor({
   const [error, setError] = useState("");
 
   function save() {
-    const valid: boolean = isValidTimeRange(draft);
+    const valid: boolean = isValidTimeRange(draft) && (allowOvernight || !draft.overnight);
     if (!valid) {
       setError(
         draft.overnight
@@ -84,7 +86,7 @@ export function TimeRangeEditor({
           />
         </View>
       ) : null}
-      <Pressable
+      {allowOvernight ? <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: draft.overnight }}
         disabled={disabled}
@@ -106,7 +108,7 @@ export function TimeRangeEditor({
           <Text style={styles.label}>Overnight stay</Text>
           <Text style={styles.help}>End time is on the following day.</Text>
         </View>
-      </Pressable>
+      </Pressable> : null}
       <Text style={styles.summary}>Selected: {formatTimeRange(draft)}</Text>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>

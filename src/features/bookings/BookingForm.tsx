@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -22,6 +23,7 @@ import {
 import {
   formatTimeRange,
   formatTimeSlot,
+  formatClock,
   minuteOf,
   type TimeRange,
 } from "@/features/availability/timeSlots";
@@ -41,6 +43,8 @@ import { combinedPetNotes } from "@/features/profiles/petNotes";
 import {
   capacityLabel,
   exceedsKnownCapacity,
+  formatPeso,
+  serviceDurationMinutes,
   type Sitter,
 } from "@/features/sitters/model";
 import {
@@ -53,11 +57,20 @@ import {
 } from "@/styles/global";
 
 import { BookingDateCalendar } from "./BookingDateCalendar";
+import { useServerSlots, useServerStayOptions, type ServerSlot } from "./useServerSlots";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return localIsoDate(new Date(year, month - 1, day + 1, 12));
+}
+
+function timesInWindow(window: { start: string; end: string }): string[] {
+  const times: string[] = [];
+  for (let minute = minuteOf(window.start); minute <= minuteOf(window.end); minute += 30)
+    times.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+  if (times.at(-1) !== window.end) times.push(window.end);
+  return times;
 }
 
 type Field =
@@ -106,11 +119,20 @@ function commonAvailableTimes(
   });
 }
 
+function commonServerTimes(dates: string[], slots: Record<string, ServerSlot[]>, overnight: boolean): string[] {
+  if (!dates.length) return [];
+  return (slots[dates[0]] ?? []).filter((slot) => dates.every((date) =>
+    (slots[date] ?? []).some((candidate) => candidate.start === slot.start &&
+      (!overnight || candidate.end === slot.end)))).map((slot) => slot.start);
+}
+
 function validate(
   input: BookingInput,
   sitter: Sitter,
   isBlocked: (sitterId: string, date: string) => boolean,
   availableTimes: string[],
+  availableTimesByDate: Record<string, string[]>,
+  minimumDate = todayIso(),
 ): FormErrors {
   const errors: FormErrors = {};
   if (input.ownerName.length < 2 || input.ownerName.length > 80)
@@ -134,7 +156,7 @@ function validate(
     errors.petDetails = "Complete the selected pet profiles in Settings.";
   if (input.dates.length === 0) errors.dates = "Choose at least one care date.";
   else if (
-    input.dates.some((date) => !isValidIsoDate(date) || date < todayIso())
+    input.dates.some((date) => !isValidIsoDate(date) || date < minimumDate)
   )
     errors.dates = "Choose today or future dates.";
   else if (new Set(input.dates).size !== input.dates.length)
@@ -148,10 +170,10 @@ function validate(
     errors.dates = `This sitter offers up to ${sitter.longStayNights} nights.`;
   else if (input.dates.some((date) => isBlocked(sitter.id, date)))
     errors.dates = "This sitter is unavailable on one or more selected dates.";
-  if (input.dates.length && !availableTimes.includes(input.timePreference))
-    errors.timePreference = availableTimes.length
-      ? "Choose a time within this sitter’s saved availability for every selected date."
-      : "No available time fits these dates and this service. Choose other dates.";
+  if (input.dates.length && (input.timePreferences
+    ? input.dates.some((date) => !availableTimesByDate[date]?.includes(input.timePreferences![date]))
+    : !availableTimes.includes(input.timePreference)))
+    errors.timePreference = "Choose an available time for every selected care date.";
   if (input.careNotes.length > 1000)
     errors.careNotes = "Keep care notes under 1,000 characters.";
   return errors;
@@ -163,6 +185,29 @@ function ErrorText({ message }: { message?: string }) {
       {message}
     </Text>
   ) : null;
+}
+
+function TimeSelector({ label, times, selected, open, onToggle, onSelect,
+  format }: { label: string; times: string[]; selected: string; open: boolean;
+  onToggle: () => void; onSelect: (time: string) => void;
+  format: (time: string) => string }) {
+  if (!times.length) return <Text style={styles.helper}>No valid timeframes are available for this date.</Text>;
+  return <>
+    <Pressable accessibilityLabel={label} accessibilityRole="button"
+      accessibilityState={{ expanded: open }} onPress={onToggle} style={styles.select}>
+      <Text style={styles.selectText}>{selected ? format(selected) : "Choose an available time"}</Text>
+      <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+    </Pressable>
+    {open ? <ScrollView style={styles.timeOptions} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+      {times.map((time) => <Pressable key={time} accessibilityRole="button"
+        accessibilityLabel={`${label}: ${format(time)}`}
+        accessibilityState={{ selected: selected === time }}
+        onPress={() => onSelect(time)} style={styles.option}>
+        <Text style={styles.optionText}>{format(time)}</Text>
+        {selected === time ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+      </Pressable>)}
+    </ScrollView> : null}
+  </>;
 }
 
 export function BookingForm({ sitter }: { sitter: Sitter }) {
@@ -177,11 +222,13 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   } = useBookings();
   const {
     isReady: availabilityReady,
+    revision: availabilityRevision,
     error: availabilityError,
     isBlocked,
     isDateOccupied,
     getBookableTimes,
     getRanges,
+    getDateAvailability,
     retryLoad: retryAvailability,
   } = useAvailability();
   const ownerName = owner?.name.trim() ?? "";
@@ -195,28 +242,98 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [serviceName, setServiceName] = useState(
     sitter.services[0]?.name ?? "",
   );
+  const selectedService = sitter.services.find((service) => service.name === serviceName);
+  const durationMinutes = serviceDurationMinutes(selectedService);
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const [visibleMonth, setVisibleMonth] = useState(() => `${todayIso().slice(0, 7)}-01`);
+  const [firstMonth] = useState(visibleMonth);
+  const [monthNavigated, setMonthNavigated] = useState(false);
+  const monthCorrected = useRef(false);
   const [timePreference, setTimePreference] = useState("");
-  const [timeOpen, setTimeOpen] = useState(false);
+  const [checkOutTime, setCheckOutTime] = useState("");
+  const [timePreferences, setTimePreferences] = useState<Record<string, string>>({});
+  const [bulkTime, setBulkTime] = useState("");
+  const [scheduleMode, setScheduleMode] = useState<"same" | "individual">("same");
+  const [openTimeField, setOpenTimeField] = useState<string | null>(null);
   const [careNotes, setCareNotes] = useState("");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
+  const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
+    selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes, introPreferred });
+  const selectionKeyRef = useRef(selectionKey);
+  useEffect(() => { selectionKeyRef.current = selectionKey; }, [selectionKey]);
+  const serverSlots = useServerSlots({ sitterId: sitter.id, serviceName,
+    petCount: Math.max(1, petCount), visibleMonth, selectedDates,
+    invalidationKey: `${availabilityRevision}|${selectedService?.price}|${selectedService?.scheduling?.durationMinutes}` +
+      `|${JSON.stringify(selectedService?.scheduling?.overnightAvailability ?? null)}` +
+      `|${sitter.maxPets}|${sitter.maxPetsPlus}|${sitter.longStayNights}|` +
+      bookings.map((booking) => `${booking.id}:${booking.status}`).join("|"),
+    enabled: isBackendConfigured && isReady });
+  const serverStay = useServerStayOptions({ sitterId: sitter.id, petCount,
+    selectedDates, invalidationKey: `${availabilityRevision}|${selectedService?.price}|` +
+      `${JSON.stringify(selectedService?.scheduling?.overnightAvailability ?? null)}|` +
+      bookings.map((booking) => `${booking.id}:${booking.status}`).join("|"),
+    enabled: isBackendConfigured && isReady && serviceName === "Overnight care" });
+  const localStayOptions = useMemo(() => {
+    if (isBackendConfigured || serviceName !== "Overnight care" || !selectedDates.length ||
+      selectedDates.some((date, index) => index > 0 && followingDate(selectedDates[index - 1]) !== date))
+      return [] as { checkIn: string; checkOut: string }[];
+    const config = selectedService?.scheduling?.overnightAvailability;
+    const checkIns = getBookableTimes(sitter.id, selectedDates[0], "Overnight care");
+    const checkOuts = config ? timesInWindow(config.checkOut)
+      : getRanges(sitter.id, selectedDates[0]).filter((range) => range.overnight).map((range) => range.end);
+    if (getDateAvailability(sitter.id, followingDate(selectedDates.at(-1)!)).mode === "closed" ||
+      selectedDates.some((date) => !getBookableTimes(sitter.id, date, "Overnight care").length ||
+      isDateOccupied(sitter.id, date) || isDateOccupied(sitter.id, followingDate(date)) ||
+      hasBookingDateConflict(bookings, sitter.id, date, true))) return [];
+    return checkIns.flatMap((checkIn) => checkOuts.filter((checkOut) => config ||
+      selectedDates.every((date) => getRanges(sitter.id, date).some((range) =>
+        range.overnight && range.start === checkIn && range.end === checkOut)))
+      .map((checkOut) => ({ checkIn, checkOut })));
+  // Availability overrides live in refs; the revision invalidates this derived list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serviceName, selectedDates, selectedService, sitter.id, bookings, availabilityRevision,
+    getBookableTimes, getRanges, getDateAvailability, isDateOccupied]);
+  const stayOptions = isBackendConfigured ? serverStay.options : localStayOptions;
+  const stayLoading = isBackendConfigured && serverStay.loading;
+  const stayError = isBackendConfigured ? serverStay.error : null;
+  const displayedService = isBackendConfigured ? serverSlots.service : selectedService;
+  const serverSlotsLoaded = Object.keys(serverSlots.slots).length > 0;
+  const bookingAvailabilityReady = isBackendConfigured
+    ? serverSlotsLoaded && !serverSlots.loading && !serverSlots.error : availabilityReady;
   useEffect(() => {
-    void retryAvailability();
-    void retryLoad();
+    if (!isBackendConfigured) {
+      void retryAvailability();
+      void retryLoad();
+    }
   }, [retryAvailability, retryLoad]);
+  useEffect(() => {
+    if (!isBackendConfigured || monthCorrected.current || monthNavigated ||
+      !serverSlotsLoaded || serverSlots.loading) return;
+    const serverMonth = `${serverSlots.today.slice(0, 7)}-01`;
+    if (firstMonth === serverMonth) {
+      monthCorrected.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      monthCorrected.current = true;
+      setVisibleMonth(serverMonth);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [firstMonth, monthNavigated, serverSlots.today, serverSlots.loading, serverSlotsLoaded]);
   const crossesDate = (time: string) =>
-    serviceName === "Overnight care" || minuteOf(time) + 60 > 1440;
+    serviceName === "Overnight care" || minuteOf(time) + durationMinutes > 1440;
   const hasConflict = (records: typeof bookings, sitterId: string, date: string, crosses: boolean) =>
     isDateOccupied(sitterId, date) ||
     (crosses && isDateOccupied(sitterId, followingDate(date))) ||
     hasBookingDateConflict(records, sitterId, date, crosses);
-  const availableTimes = availabilityReady
-    ? commonAvailableTimes(
+  const availableTimes = !bookingAvailabilityReady ? [] : isBackendConfigured
+    ? commonServerTimes(selectedDates, serverSlots.slots, serviceName === "Overnight care")
+    : commonAvailableTimes(
         selectedDates,
         sitter.id,
         serviceName,
@@ -232,20 +349,74 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               crossesDate(time),
             ),
         ),
-      )
-    : [];
+      );
 
   const selectedTime = availableTimes.includes(timePreference)
     ? timePreference
     : "";
-  const timeLabel = (time: string) =>
-    serviceName === "Overnight care"
+  const dateTimes = (date: string, slots = serverSlots.slots, records = bookings) =>
+    isBackendConfigured ? (slots[date] ?? []).map((slot) => slot.start)
+      : isBlocked(sitter.id, date) ? [] : getBookableTimes(sitter.id, date, serviceName).filter((time) =>
+        !hasConflict(records, sitter.id, date, crossesDate(time)));
+  const availableTimesByDate = Object.fromEntries(selectedDates.map((date) => [date, dateTimes(date)]));
+  const bulkFrames: Record<string, { date: string; start: string; end?: string }> = {};
+  for (const date of selectedDates) for (const start of availableTimesByDate[date] ?? []) {
+    const end = serviceName === "Overnight care" ? isBackendConfigured
+      ? serverSlots.slots[date]?.find((slot) => slot.start === start)?.end
+      : getRanges(sitter.id, date).find((range) => range.overnight && range.start === start)?.end
+      : undefined;
+    bulkFrames[serviceName === "Overnight care" ? `${start}|${end}` : start] = { date, start, end };
+  }
+  const bulkTimes = Object.keys(bulkFrames).sort();
+  const selectedForDate = (date: string) => scheduleMode === "same"
+    ? selectedTime : availableTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : "";
+  const scheduleValid = bookingAvailabilityReady && selectedDates.length > 0 &&
+    (serviceName === "Overnight care"
+      ? !stayLoading && !stayError && stayOptions.some((option) =>
+        option.checkIn === timePreference && option.checkOut === checkOutTime)
+      : selectedDates.every((date) => Boolean(selectedForDate(date)) &&
+        availableTimesByDate[date]?.includes(selectedForDate(date))));
+  useEffect(() => {
+    if (!bookingAvailabilityReady || serviceName === "Overnight care") return;
+    const timer = setTimeout(() => {
+      setTimePreference((current) => availableTimes.includes(current) ? current : "");
+      setBulkTime((current) => bulkTimes.includes(current) ? current : "");
+      setTimePreferences((current) => {
+        const valid = Object.fromEntries(selectedDates.filter((date) =>
+          dateTimes(date).includes(current[date])).map((date) => [date, current[date]]));
+        return JSON.stringify(valid) === JSON.stringify(current) ? current : valid;
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+    // Reconcile saved selections only after the current service and availability have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingAvailabilityReady, serviceName, selectedDates, serverSlots.slots, bookings]);
+  useEffect(() => {
+    if (serviceName !== "Overnight care" || stayLoading) return;
+    const timer = setTimeout(() => {
+      setTimePreference((current) => stayOptions.some((option) => option.checkIn === current)
+        ? current : "");
+      setCheckOutTime((current) => stayOptions.some((option) => option.checkOut === current)
+        ? current : "");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [serviceName, stayLoading, stayOptions]);
+  const timeLabel = (date: string, time: string) => {
+    const serverSlot = serverSlots.slots[date]?.find((slot) => slot.start === time);
+    if (isBackendConfigured && serverSlot)
+      return formatTimeRange(serverSlot);
+    return serviceName === "Overnight care"
       ? formatTimeRange(
-          getRanges(sitter.id, selectedDates[0]).find(
+          getRanges(sitter.id, date).find(
             (range) => range.overnight && range.start === time,
           ) ?? { start: time, end: time, overnight: true },
         )
-      : formatTimeSlot(time);
+      : formatTimeSlot(time, durationMinutes);
+  };
+  const availableHours = (date: string) => {
+    const windows = isBackendConfigured ? serverSlots.windows[date] ?? [] : getRanges(sitter.id, date);
+    return windows.length ? windows.map(formatTimeRange).join(" · ") : "No available hours";
+  };
 
   function clearError(field: Field) {
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -253,15 +424,27 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
-    if (savingRef.current || !profileReady || !isReady || !availabilityReady)
+    if (savingRef.current || !profileReady || !isReady || !bookingAvailabilityReady)
       return;
     savingRef.current = true;
     setIsSaving(true);
-    const [availabilityLoaded, bookingsLoaded] = await Promise.all([
-      retryAvailability(),
+    const submittedSelection = selectionKey;
+    const [availabilityLoaded, bookingsLoaded, freshServerResponse] = await Promise.all([
+      isBackendConfigured ? Promise.resolve(true) : retryAvailability(),
       retryLoad(),
+      isBackendConfigured && selectedDates.length
+        ? (serviceName === "Overnight care"
+          ? serverStay.loadFresh(selectedDates) : serverSlots.loadFresh(selectedDates))
+          .catch(() => null) : Promise.resolve(null),
     ]);
-    if (!availabilityLoaded || !bookingsLoaded) {
+    if (selectionKeyRef.current !== submittedSelection) {
+      setSaveError("Your schedule changed while availability was refreshing. Review it and try again.");
+      savingRef.current = false;
+      setIsSaving(false);
+      return;
+    }
+    if (!availabilityLoaded || !bookingsLoaded ||
+      (isBackendConfigured && selectedDates.length > 0 && !freshServerResponse)) {
       setSaveError(
         "Current availability or bookings could not be refreshed. Try again.",
       );
@@ -270,7 +453,15 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       return;
     }
     const freshBookings = getCurrentBookings();
-    const freshTimes = commonAvailableTimes(
+    const freshSlots: Record<string, ServerSlot[]> = Object.fromEntries((freshServerResponse?.availability ?? [])
+      .map((item) => [item.date, item.slots]));
+    const freshStayOptions = isBackendConfigured
+      ? freshServerResponse?.stay?.options ?? [] : localStayOptions;
+    const freshTimes = serviceName === "Overnight care"
+      ? [...new Set(freshStayOptions.map((option) => option.checkIn))]
+      : isBackendConfigured
+      ? commonServerTimes(selectedDates, freshSlots, serviceName === "Overnight care")
+      : commonAvailableTimes(
       selectedDates,
       sitter.id,
       serviceName,
@@ -287,12 +478,16 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           ),
       ),
     );
-    const freshOvernightRange =
-      serviceName === "Overnight care" && selectedDates[0]
-        ? getRanges(sitter.id, selectedDates[0]).find(
-            (range) => range.overnight && range.start === timePreference,
-          )
-        : undefined;
+    const freshTimesByDate = Object.fromEntries(selectedDates.map((date) =>
+      [date, serviceName === "Overnight care" ? freshTimes : dateTimes(date, freshSlots, freshBookings)]));
+    const individual = serviceName !== "Overnight care" && scheduleMode === "individual" && selectedDates.length > 1;
+    const chosenTimes = individual ? Object.fromEntries(selectedDates.map((date) =>
+      [date, freshTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : ""])) : undefined;
+    const primaryTime = serviceName !== "Overnight care" && scheduleMode === "individual"
+      ? chosenTimes?.[selectedDates[0]] ?? timePreferences[selectedDates[0]] ?? ""
+      : timePreference;
+    const freshOvernightRange = serviceName !== "Overnight care" ? undefined
+      : { end: checkOutTime, overnight: true };
     const pets: BookingPet[] = selectedPets.map(
       ({
         name,
@@ -330,9 +525,15 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         .map((pet) => `${pet.name}${pet.breed ? ` (${pet.breed})` : ""}`)
         .join(" · "),
       dates: selectedDates,
-      timePreference,
+      timePreference: primaryTime,
+      ...(serviceName === "Overnight care" ? { overnightStay: true, checkOutTime } : {}),
+      ...(chosenTimes ? { timePreferences: chosenTimes } : {}),
       timeEnd: freshOvernightRange?.end,
       timeOvernight: freshOvernightRange?.overnight,
+      servicePrice: isBackendConfigured ? freshServerResponse?.service.price : selectedService?.price,
+      serviceUnit: isBackendConfigured ? freshServerResponse?.service.unit : selectedService?.unit,
+      serviceDurationMinutes: serviceName === "Overnight care" ? undefined
+        : isBackendConfigured ? freshServerResponse?.service.durationMinutes : durationMinutes,
       careNotes: careNotes.trim(),
       introPreferred,
     };
@@ -343,6 +544,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       booking.sitterId === input.sitterId &&
       booking.serviceName === input.serviceName &&
       booking.timePreference === input.timePreference &&
+      booking.checkOutTime === input.checkOutTime &&
+      JSON.stringify(booking.timePreferences ?? {}) === JSON.stringify(input.timePreferences ?? {}) &&
       JSON.stringify([...booking.dates].sort()) === sameDates &&
       JSON.stringify([...(booking.selectedPetIndices ?? [])].sort((a, b) => a - b)) === samePets
     )) {
@@ -355,16 +558,22 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       input,
       sitter,
       (sitterId, date) =>
-        isBlocked(sitterId, date) ||
-        !getBookableTimes(sitterId, date, serviceName).length ||
-        hasConflict(
-          freshBookings,
-          sitterId,
-          date,
-          crossesDate(timePreference),
-        ),
+        isBackendConfigured
+          ? !freshSlots[date]?.length
+          : (serviceName !== "Overnight care" && isBlocked(sitterId, date)) ||
+            !getBookableTimes(sitterId, date, serviceName).length ||
+            hasConflict(freshBookings, sitterId, date, crossesDate(chosenTimes?.[date] ?? primaryTime)),
       freshTimes,
+      freshTimesByDate,
+      isBackendConfigured ? freshServerResponse?.today : todayIso(),
     );
+    if (serviceName === "Overnight care") {
+      if (selectedDates.some((date, index) => index > 0 && followingDate(selectedDates[index - 1]) !== date))
+        nextErrors.dates = "Choose consecutive nights for one stay.";
+      if (!freshStayOptions.some((option) => option.checkIn === primaryTime &&
+        option.checkOut === checkOutTime))
+        nextErrors.timePreference = "Choose an available check-in and check-out for the whole stay.";
+    }
     setErrors(nextErrors);
     setSaveError(null);
     if (Object.keys(nextErrors).length > 0) {
@@ -461,8 +670,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                   accessibilityRole="button"
                   onPress={() => {
                     setServiceName(service.name);
-                    setTimePreference("");
-                    setSelectedDates([]);
+                    setOpenTimeField(null);
                     setServiceOpen(false);
                     clearError("serviceName");
                   }}
@@ -480,6 +688,11 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               ))}
             </View>
           )}
+          {displayedService ? <Text style={styles.helper}>
+            {formatPeso(displayedService.price)} /{displayedService.unit}
+            {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
+              ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
+          </Text> : null}
           <ErrorText message={errors.serviceName} />
         </View>
         <View style={styles.field}>
@@ -566,30 +779,46 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           </View>
           <Text style={styles.sectionTitle}>When do you need care?</Text>
         </View>
-        {isReady && availabilityReady ? (
+        {isReady && (isBackendConfigured ? serverSlotsLoaded : availabilityReady) ? (
           <BookingDateCalendar
             sitterId={sitter.id}
             serviceName={serviceName}
+            initialMonth={isBackendConfigured && !monthNavigated && visibleMonth === firstMonth &&
+              serverSlots.today.slice(0, 7) !== firstMonth.slice(0, 7)
+              ? `${serverSlots.today.slice(0, 7)}-01` : visibleMonth}
+            minimumDate={isBackendConfigured ? serverSlots.today : undefined}
+            availabilityLoading={isBackendConfigured && serverSlots.loading}
+            onMonthChange={isBackendConfigured ? (month) => {
+              setVisibleMonth(month);
+              setMonthNavigated(true);
+            } : undefined}
             maxDates={serviceName === "Overnight care" ? Math.min(60, sitter.longStayNights) : 60}
-            bookings={bookings}
-            isDateOccupied={isDateOccupied}
+            bookings={isBackendConfigured ? [] : bookings}
+            isDateOccupied={isBackendConfigured ? () => false : isDateOccupied}
             isBlocked={(sitterId, date) =>
-              isBlocked(sitterId, date) ||
-              !getBookableTimes(sitterId, date, serviceName).some(
-                (time) =>
-                  !hasConflict(
-                    bookings,
-                    sitterId,
-                    date,
-                    crossesDate(time),
-                  ),
-              )
+              isBackendConfigured
+                ? !serverSlots.slots[date]?.length
+                : (serviceName !== "Overnight care" && isBlocked(sitterId, date)) ||
+                  !getBookableTimes(sitterId, date, serviceName).some(
+                    (time) => !hasConflict(bookings, sitterId, date, crossesDate(time)),
+                  )
             }
             selectedDates={selectedDates}
             onChange={(dates) => {
+              setTimePreferences((current) => {
+                const retained = Object.fromEntries(dates.filter((date) => current[date] &&
+                  dateTimes(date).includes(current[date])).map((date) => [date, current[date]]));
+                if (timePreference) for (const date of selectedDates) {
+                  if (dates.includes(date) && !retained[date] && dateTimes(date).includes(timePreference))
+                    retained[date] = timePreference;
+                }
+                return retained;
+              });
               setSelectedDates(dates);
-              setTimeOpen(false);
-              const nextTimes = commonAvailableTimes(
+              setOpenTimeField(null);
+              const nextTimes = isBackendConfigured
+                ? commonServerTimes(dates, serverSlots.slots, serviceName === "Overnight care")
+                : commonAvailableTimes(
                 dates,
                 sitter.id,
                 serviceName,
@@ -606,9 +835,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                     ),
                 ),
               );
-              setTimePreference((current) =>
-                nextTimes.includes(current) ? current : "",
-              );
+              setTimePreference((current) => serviceName === "Overnight care" ||
+                nextTimes.includes(current) ? current : "");
               setErrors((current) => ({
                 ...current,
                 dates: undefined,
@@ -617,73 +845,139 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               setSaveError(null);
             }}
           />
-        ) : storageError || availabilityError ? (
+        ) : storageError || (isBackendConfigured ? serverSlots.error : availabilityError) ? (
           <Text style={styles.helper}>
             The sitter calendar could not load. Use the retry options below.
           </Text>
         ) : (
           <ActivityIndicator color={colors.primary} />
         )}
+        {isBackendConfigured && serverSlots.loading && serverSlotsLoaded ? (
+          <Text style={styles.helper}>Checking current availability…</Text>
+        ) : null}
         <ErrorText message={errors.dates} />
         <View style={styles.field}>
-          <Text style={styles.label}>Preferred time</Text>
+          <Text style={styles.label}>{serviceName === "Overnight care"
+            ? "Check-in and check-out" : "Preferred time"}</Text>
           {selectedDates.length === 0 ? (
             <Text style={styles.helper}>
               Choose care dates to see the sitter&apos;s available times.
             </Text>
-          ) : availableTimes.length === 0 ? (
-            <Text style={styles.helper}>
-              No available time fits all selected dates. Choose other dates or
-              another service.
-            </Text>
+          ) : isBackendConfigured && serverSlots.loading ? (
+            <Text style={styles.helper}>Checking available times…</Text>
+          ) : isBackendConfigured && serverSlots.error ? (
+            <Text style={styles.helper}>Available times could not load. Retry availability below.</Text>
+          ) : serviceName === "Overnight care" ? (
+            <>
+              <Text style={styles.helper}>Choose consecutive nights. The sitter is reserved from check-in through check-out.</Text>
+              {stayLoading ? <Text style={styles.helper}>Checking the complete stay…</Text>
+                : stayError ? <Text style={styles.helper}>{stayError}</Text>
+                : stayOptions.length === 0 ? <Text style={styles.helper}>
+                  No check-in and check-out combination is available for this stay.
+                </Text> : <>
+                  <Text style={styles.helper}>Check-in · {readableDate(selectedDates[0])}</Text>
+                  <TimeSelector label="Choose check-in time"
+                    times={[...new Set(stayOptions.map((option) => option.checkIn))]}
+                    selected={timePreference} open={openTimeField === "checkin"}
+                    onToggle={() => setOpenTimeField(openTimeField === "checkin" ? null : "checkin")}
+                    onSelect={(time) => {
+                      setTimePreference(time);
+                      if (!stayOptions.some((option) => option.checkIn === time && option.checkOut === checkOutTime))
+                        setCheckOutTime("");
+                      setOpenTimeField(null);
+                      clearError("timePreference");
+                    }} format={formatClock} />
+                  <Text style={styles.helper}>Check-out · {readableDate(followingDate(selectedDates.at(-1)!))}</Text>
+                  <TimeSelector label="Choose check-out time"
+                    times={[...new Set(stayOptions.filter((option) => option.checkIn === timePreference)
+                      .map((option) => option.checkOut))]}
+                    selected={checkOutTime} open={openTimeField === "checkout"}
+                    onToggle={() => setOpenTimeField(openTimeField === "checkout" ? null : "checkout")}
+                    onSelect={(time) => {
+                      setCheckOutTime(time);
+                      setOpenTimeField(null);
+                      clearError("timePreference");
+                    }} format={formatClock} />
+                </>}
+            </>
           ) : (
             <>
-              <Pressable
-                accessibilityLabel="Choose an available time"
-                accessibilityRole="button"
-                accessibilityState={{ expanded: timeOpen }}
-                onPress={() => setTimeOpen(!timeOpen)}
-                style={styles.select}
-              >
-                <Text style={styles.selectText}>
-                  {selectedTime
-                    ? timeLabel(selectedTime)
-                    : "Choose an available time"}
-                </Text>
-                <Ionicons
-                  name={timeOpen ? "chevron-up" : "chevron-down"}
-                  size={18}
-                  color={colors.textMuted}
-                />
-              </Pressable>
-              {timeOpen ? (
-                <View style={styles.options}>
-                  {availableTimes.map((time) => (
-                    <Pressable
-                      key={time}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setTimePreference(time);
-                        setTimeOpen(false);
-                        clearError("timePreference");
-                      }}
-                      style={styles.option}
-                    >
-                      <Text style={styles.optionText}>{timeLabel(time)}</Text>
-                      {selectedTime === time ? (
-                        <Ionicons
-                          name="checkmark"
-                          size={18}
-                          color={colors.primary}
-                        />
-                      ) : null}
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-              {selectedDates.length > 1 && selectedTime ? (
-                <Text style={styles.helper}>This time applies to every selected date.</Text>
-              ) : null}
+              {selectedDates.length > 1 ? <View style={styles.modeRow}>
+                {(["same", "individual"] as const).map((mode) => <Pressable key={mode}
+                  accessibilityRole="button" accessibilityState={{ selected: scheduleMode === mode }}
+                  onPress={() => {
+                    if (mode === "individual" && scheduleMode === "same" && selectedTime)
+                      setTimePreferences((current) => ({ ...Object.fromEntries(selectedDates.map((date) =>
+                        [date, current[date] ?? selectedTime])), ...current }));
+                    if (mode === "same" && scheduleMode === "individual") {
+                      const first = timePreferences[selectedDates[0]];
+                      setTimePreference(first && selectedDates.every((date) => timePreferences[date] === first) &&
+                        availableTimes.includes(first) ? first : "");
+                    }
+                    setScheduleMode(mode);
+                    setOpenTimeField(null);
+                    clearError("timePreference");
+                  }} style={[styles.modeButton, scheduleMode === mode && styles.modeButtonSelected]}>
+                  <Text style={styles.modeText}>{mode === "same" ? "Same time for all" : "Different time per date"}</Text>
+                </Pressable>)}
+              </View> : null}
+              {scheduleMode === "individual" && selectedDates.length > 1 ? <>
+                <Text style={styles.label}>Apply to compatible dates</Text>
+                <Text style={styles.helper}>Choose once to fill every date where that timeframe fits. Adjust any date below.</Text>
+                <TimeSelector label="Apply a time to compatible dates" times={bulkTimes}
+                  selected={bulkTimes.includes(bulkTime) ? bulkTime : ""} open={openTimeField === "bulk"}
+                  onToggle={() => setOpenTimeField(openTimeField === "bulk" ? null : "bulk")}
+                  onSelect={(key) => {
+                    const frame = bulkFrames[key];
+                    setBulkTime(key);
+                    setTimePreferences((current) => ({ ...current, ...Object.fromEntries(selectedDates
+                      .filter((date) => availableTimesByDate[date]?.includes(frame.start) &&
+                        (serviceName !== "Overnight care" || (isBackendConfigured
+                          ? serverSlots.slots[date]?.some((slot) => slot.start === frame.start && slot.end === frame.end)
+                          : getRanges(sitter.id, date).some((range) => range.overnight &&
+                            range.start === frame.start && range.end === frame.end))))
+                      .map((date) => [date, frame.start])) }));
+                    setOpenTimeField(null);
+                    clearError("timePreference");
+                  }} format={(key) => timeLabel(bulkFrames[key].date, bulkFrames[key].start)} />
+                {selectedDates.map((date) =>
+                <View key={date} style={styles.field}>
+                  <Text style={styles.label}>{readableDate(date)}</Text>
+                  <Text style={styles.helper}>Sitter hours: {availableHours(date)}</Text>
+                  <TimeSelector label={`Preferred time for ${readableDate(date)}`}
+                    times={availableTimesByDate[date] ?? []} selected={selectedForDate(date)}
+                    open={openTimeField === date}
+                    onToggle={() => setOpenTimeField(openTimeField === date ? null : date)}
+                    onSelect={(time) => {
+                      setTimePreferences((current) => ({ ...current, [date]: time }));
+                      setOpenTimeField(null);
+                      clearError("timePreference");
+                    }} format={(time) => timeLabel(date, time)} />
+                </View>)}
+              </> : <>
+                  {selectedDates.length === 1 ? <Text style={styles.helper}>
+                    Sitter hours: {availableHours(selectedDates[0])}
+                  </Text> : <ScrollView style={styles.hoursList} nestedScrollEnabled>
+                    {selectedDates.map((date) => <Text key={date} style={styles.helper}>
+                      {readableDate(date)} · {availableHours(date)}
+                    </Text>)}
+                  </ScrollView>}
+                  {selectedDates.length > 1 && availableTimes.length === 0 ? <Text style={styles.helper}>
+                    No common timeframe fits every selected date. Choose different times per date.
+                  </Text> : <TimeSelector label="Choose an available time" times={availableTimes}
+                    selected={selectedForDate(selectedDates[0])} open={openTimeField === "same"}
+                    onToggle={() => setOpenTimeField(openTimeField === "same" ? null : "same")}
+                    onSelect={(time) => {
+                      if (scheduleMode === "individual")
+                        setTimePreferences((current) => ({ ...current, [selectedDates[0]]: time }));
+                      else setTimePreference(time);
+                      setOpenTimeField(null);
+                      clearError("timePreference");
+                    }} format={(time) => timeLabel(selectedDates[0], time)} />}
+                  {selectedDates.length > 1 ? <Text style={styles.helper}>
+                    Sitter hours vary by date; the listed time fits every selected date.
+                  </Text> : null}
+                </>}
             </>
           )}
           <ErrorText message={errors.timePreference} />
@@ -741,6 +1035,30 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       </View>
 
       <View style={styles.saveSection}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Schedule summary</Text>
+          <Text style={styles.helper}>Service: {serviceName || "Choose a service"}</Text>
+          <Text style={styles.helper}>Care dates: {selectedDates.length}</Text>
+          {serviceName !== "Overnight care" && displayedService ?
+            <Text style={styles.helper}>Appointment duration: {isBackendConfigured
+              ? serverSlots.service?.durationMinutes : durationMinutes} minutes</Text> : null}
+          {displayedService ? <Text style={styles.helper}>
+            Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
+          </Text> : null}
+          {displayedService && selectedDates.length ? <Text style={styles.helper}>
+            Estimated total for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}
+          </Text> : null}
+          {serviceName === "Overnight care" && selectedDates.length ? <>
+            <Text style={styles.helper}>Check-in: {readableDate(selectedDates[0])} · {timePreference
+              ? formatClock(timePreference) : "Choose a time"}</Text>
+            <Text style={styles.helper}>Check-out: {readableDate(followingDate(selectedDates.at(-1)!))} · {checkOutTime
+              ? formatClock(checkOutTime) : "Choose a time"}</Text>
+          </> : selectedDates.length ? <ScrollView style={styles.summaryDates} nestedScrollEnabled>
+            {selectedDates.map((date) => <Text key={date} style={styles.helper}>
+              {readableDate(date)} · {selectedForDate(date) ? timeLabel(date, selectedForDate(date)) : "Choose a valid time"}
+            </Text>)}
+          </ScrollView> : null}
+        </View>
         <View style={styles.localNote}>
           <Ionicons
             name="document-text-outline"
@@ -767,13 +1085,17 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             </Pressable>
           </View>
         )}
-        {availabilityError && (
+        {(isBackendConfigured ? serverSlots.error || stayError : availabilityError) && (
           <View style={styles.storageError}>
-            <ErrorText message={availabilityError} />
+            <ErrorText message={isBackendConfigured ? serverSlots.error ?? stayError ?? undefined : availabilityError ?? undefined} />
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                void retryAvailability();
+                if (isBackendConfigured) {
+                  serverSlots.retry();
+                  serverStay.retry();
+                }
+                else void retryAvailability();
               }}
               style={styles.retryButton}
             >
@@ -785,7 +1107,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         <PrimaryButton
           label={isSaving ? "Recording request…" : "Request booking"}
           busy={isSaving}
-          disabled={!profileReady || !isReady || !availabilityReady || isSaving}
+          disabled={!profileReady || !isReady || !scheduleValid || isSaving}
           onPress={() => {
             void handleSave();
           }}
@@ -933,6 +1255,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
+  timeOptions: {
+    maxHeight: 224,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.input,
+    backgroundColor: colors.surface,
+  },
+  summaryDates: { maxHeight: 180 },
+  hoursList: { maxHeight: 120 },
+  modeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  modeButton: {
+    minHeight: layout.minimumTouchTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.input,
+  },
+  modeButtonSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  modeText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: fontSize.sm },
   option: {
     minHeight: layout.minimumTouchTarget,
     flexDirection: "row",

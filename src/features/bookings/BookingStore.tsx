@@ -73,8 +73,15 @@ export type BookingInput = {
   petDetails: string;
   dates: string[];
   timePreference: string;
+  overnightStay?: boolean;
+  checkOutTime?: string;
+  timePreferences?: Record<string, string>;
   timeEnd?: string;
+  timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
+  servicePrice?: number;
+  serviceUnit?: "visit" | "walk" | "night";
+  serviceDurationMinutes?: number;
   careNotes: string;
   introPreferred: boolean;
 };
@@ -83,6 +90,15 @@ export type Booking = BookingInput & {
   id: string;
   createdAt: string;
   status: BookingStatus;
+  scheduleEntries?: {
+    date: string;
+    startsAt: string;
+    endsAt: string;
+    serviceName: string;
+    durationMinutes: number;
+    rateAmount: number;
+    rateUnit: "visit" | "walk" | "night";
+  }[];
   ownerAccountId?: string;
   completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
@@ -197,10 +213,27 @@ function isStoredBooking(
         legacyDates(item.startDate, item.endDate, String(item.serviceName))
           .length > 0)) &&
     typeof item.timePreference === "string" &&
+    (item.overnightStay === undefined || typeof item.overnightStay === "boolean") &&
+    (item.checkOutTime === undefined ||
+      (typeof item.checkOutTime === "string" && isValidTimeSlot(item.checkOutTime))) &&
+    (item.timePreferences === undefined ||
+      (typeof item.timePreferences === "object" && item.timePreferences !== null &&
+        Object.entries(item.timePreferences).every(([date, time]) =>
+          isValidIsoDate(date) && typeof time === "string" && isValidTimeSlot(time)))) &&
+    (item.timeEnds === undefined ||
+      (typeof item.timeEnds === "object" && item.timeEnds !== null &&
+        Object.entries(item.timeEnds).every(([date, time]) =>
+          isValidIsoDate(date) && typeof time === "string" && isValidTimeSlot(time)))) &&
     (item.timeEnd === undefined ||
       (typeof item.timeEnd === "string" && isValidTimeSlot(item.timeEnd))) &&
     (item.timeOvernight === undefined ||
       typeof item.timeOvernight === "boolean") &&
+    (item.servicePrice === undefined ||
+      (Number.isInteger(item.servicePrice) && Number(item.servicePrice) >= 1)) &&
+    (item.serviceUnit === undefined ||
+      item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
+    (item.serviceDurationMinutes === undefined ||
+      (Number.isInteger(item.serviceDurationMinutes) && Number(item.serviceDurationMinutes) >= 1 && Number(item.serviceDurationMinutes) <= 1440)) &&
     typeof item.careNotes === "string" &&
     typeof item.introPreferred === "boolean" &&
     (item.completedAt === undefined ||

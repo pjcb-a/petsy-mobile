@@ -3,7 +3,24 @@ export type CareService = {
   description: string;
   price: number;
   unit: "visit" | "walk" | "night";
+  scheduling?: {
+    durationMinutes?: number;
+    maxConcurrentAppointments?: number;
+    minNoticeMinutes?: number;
+    bufferMinutes?: number;
+    overnightAvailability?: {
+      weekdays: number[];
+      checkIn: { start: string; end: string };
+      checkOut: { start: string; end: string };
+    };
+  };
 };
+
+export function serviceDurationMinutes(service: CareService | undefined): number {
+  const duration = service?.scheduling?.durationMinutes;
+  return typeof duration === "number" && Number.isInteger(duration) && duration > 0 && duration <= 1440
+    ? duration : 60;
+}
 
 export type Sitter = {
   id: string;

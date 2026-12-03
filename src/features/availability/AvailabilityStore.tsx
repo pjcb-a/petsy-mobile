@@ -14,6 +14,7 @@ import { useProfiles, type Schedule } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import { serviceDurationMinutes } from "@/features/sitters/model";
 import { apiRequest, publicApiRequest } from "@/lib/api";
 import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 
@@ -21,10 +22,13 @@ import { isValidIsoDate, todayIso } from "./dates";
 import {
   isValidTimeRange,
   isValidTimeSlot,
+  isValidTimeWindows,
+  minuteOf,
   rangesFromSlots,
   startsWithinRanges,
   type TimeRange,
 } from "./timeSlots";
+import { weeklyWindowsForDay } from "./weeklySchedule";
 
 export const AVAILABILITY_STORAGE_KEYS = {
   overrides: "@petsy/availability-overrides/v2",
@@ -36,10 +40,15 @@ const KEY = AVAILABILITY_STORAGE_KEYS.overrides;
 const OLD_KEY = AVAILABILITY_STORAGE_KEYS.legacy;
 const TIME_KEY = AVAILABILITY_STORAGE_KEYS.times;
 const RANGE_KEY = AVAILABILITY_STORAGE_KEYS.ranges;
-type Overrides = Record<string, Record<string, boolean>>;
+export type DateAvailability = { mode: "regular" | "closed" | "custom"; windows: TimeRange[] };
+type SavedOverride = boolean | { mode: "closed" } | { mode: "custom"; windows: TimeRange[] };
+type Overrides = Record<string, Record<string, SavedOverride>>;
 type Times = Record<string, Record<string, string[]>>;
 type Ranges = Record<string, Record<string, TimeRange>>;
-type RemoteAvailability = { sitterId: string; date: string; closed: boolean | null; range: TimeRange | null };
+type RemoteAvailability = {
+  sitterId: string; date: string; closed: boolean | null; range: TimeRange | null;
+  overrideType?: "closed" | "custom"; ranges?: TimeRange[] | null;
+};
 type RemoteOccupancy = { sitterId: string; date: string };
 const OLD_LOCAL_SITTER_ID = "mika-reyes";
 
@@ -56,6 +65,8 @@ type AvailabilityValue = {
     serviceName: string,
   ) => string[];
   getRanges: (sitterId: string, date: string) => TimeRange[];
+  getDateAvailability: (sitterId: string, date: string) => DateAvailability;
+  setDateAvailability: (sitterId: string, date: string, availability: DateAvailability) => Promise<void>;
   setDateRanges: (
     sitterId: string,
     dates: string[],
@@ -92,7 +103,11 @@ function parseOverrides(raw: string): Overrides {
     if (!dates || typeof dates !== "object" || Array.isArray(dates))
       throw new Error("Invalid dates");
     for (const [date, blocked] of Object.entries(dates))
-      if (!isValidIsoDate(date) || typeof blocked !== "boolean")
+      if (!isValidIsoDate(date) || !(typeof blocked === "boolean" ||
+        (!!blocked && typeof blocked === "object" && !Array.isArray(blocked) &&
+          (("mode" in blocked && blocked.mode === "closed") ||
+            ("mode" in blocked && blocked.mode === "custom" && "windows" in blocked &&
+              Array.isArray(blocked.windows) && blocked.windows.length > 0 && isValidTimeWindows(blocked.windows))))))
         throw new Error("Invalid override");
   }
   return parsed as Overrides;
@@ -171,6 +186,10 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     () => new Map(directoryProfiles.map((item) => [item.id, item.profile.schedule])),
     [directoryProfiles],
   );
+  const directoryServices = useMemo(
+    () => new Map(directoryProfiles.map((item) => [item.id, item.profile.listing?.services ?? []])),
+    [directoryProfiles],
+  );
   const { accountId } = useRole();
   const overrideKey = deviceStorageKey(KEY, accountId);
   const timeKey = deviceStorageKey(TIME_KEY, accountId);
@@ -206,8 +225,16 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         }
         for (const item of result.availability) {
           const id = item.sitterId === ownId ? CURRENT_SITTER_ID : item.sitterId;
-          if (item.closed !== null) (nextOverrides[id] ??= {})[item.date] = item.closed;
-          if (item.range) (nextRanges[id] ??= {})[item.date] = item.range;
+          if (item.overrideType === "closed")
+            (nextOverrides[id] ??= {})[item.date] = { mode: "closed" };
+          else if (item.overrideType === "custom") {
+            if (!item.ranges?.length || !isValidTimeWindows(item.ranges))
+              throw new Error("Invalid date availability");
+            (nextOverrides[id] ??= {})[item.date] = { mode: "custom", windows: item.ranges };
+          } else {
+            if (item.closed !== null) (nextOverrides[id] ??= {})[item.date] = item.closed;
+            if (item.range) (nextRanges[id] ??= {})[item.date] = item.range;
+          }
         }
         overridesRef.current = nextOverrides;
         rangesRef.current = nextRanges;
@@ -268,8 +295,11 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     [sitter, directorySchedules],
   );
   const isDateClosed = useCallback(
-    (sitterId: string, date: string) =>
-      overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date),
+    (sitterId: string, date: string) => {
+      const override = overridesRef.current[sitterId]?.[date];
+      return typeof override === "boolean" ? override
+        : override ? override.mode === "closed" : baseBlocked(sitterId, date);
+    },
     [baseBlocked],
   );
   const isDateOccupied = useCallback(
@@ -288,6 +318,9 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   );
   const getRanges = useCallback(
     (sitterId: string, date: string): TimeRange[] => {
+      const override = overridesRef.current[sitterId]?.[date];
+      if (override && typeof override !== "boolean")
+        return override.mode === "custom" ? override.windows : [];
       const dateRange = rangesRef.current[sitterId]?.[date];
       if (dateRange) return [dateRange];
       const legacyDateSlots = timesRef.current[sitterId]?.[date];
@@ -301,16 +334,25 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           return savedDate ? [savedDate] : [];
         }
         if (schedule.mode !== "weekly") return [];
-        const weekly = schedule.weeklyRanges?.[String(weekdayFor(date))];
-        if (weekly) return [weekly];
-        return rangesFromSlots(
-          schedule.weeklyTimeSlots?.[String(weekdayFor(date))] ?? [],
-        );
+        return weeklyWindowsForDay(schedule, weekdayFor(date));
       }
       return [];
     },
     [sitter, directorySchedules],
   );
+  const getDateAvailability = useCallback((sitterId: string, date: string): DateAvailability => {
+    const override = overridesRef.current[sitterId]?.[date];
+    if (override && typeof override !== "boolean")
+      return override.mode === "custom"
+        ? { mode: "custom", windows: override.windows }
+        : { mode: "closed", windows: [] };
+    if (override === true) return { mode: "closed", windows: [] };
+    const range = rangesRef.current[sitterId]?.[date];
+    if (range) return { mode: "custom", windows: [range] };
+    const slots = timesRef.current[sitterId]?.[date];
+    if (slots?.length) return { mode: "custom", windows: rangesFromSlots(slots) };
+    return { mode: "regular", windows: [] };
+  }, []);
   const isBlocked = useCallback(
     (sitterId: string, date: string) => {
       return (
@@ -322,6 +364,9 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
   const getTimeSlots = useCallback(
     (sitterId: string, date: string) => {
       if (isBlocked(sitterId, date)) return [];
+      const override = overridesRef.current[sitterId]?.[date];
+      if (override && typeof override !== "boolean" && override.mode === "custom")
+        return startsWithinRanges(override.windows);
       const dateRange = rangesRef.current[sitterId]?.[date];
       if (dateRange) return startsWithinRanges([dateRange]);
       const legacyDate = timesRef.current[sitterId]?.[date];
@@ -331,6 +376,13 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
           ? sitter.schedule.dateRanges?.[date]
           : undefined;
       if (savedDate) return startsWithinRanges([savedDate]);
+      const schedule = sitterId === CURRENT_SITTER_ID
+        ? sitter?.schedule
+        : directorySchedules.get(sitterId);
+      const weeklyWindows = schedule?.mode === "weekly"
+        ? schedule.weeklyWindows?.[String(weekdayFor(date))]
+        : undefined;
+      if (weeklyWindows) return startsWithinRanges(weeklyWindows);
       const weekly =
         sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "weekly"
           ? sitter.schedule.weeklyRanges?.[String(weekdayFor(date))]
@@ -344,10 +396,27 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         ? configured
         : startsWithinRanges(getRanges(sitterId, date));
     },
-    [isBlocked, sitter, getConfiguredTimeSlots, getRanges],
+    [isBlocked, sitter, directorySchedules, getConfiguredTimeSlots, getRanges],
   );
   const getBookableTimes = useCallback(
     (sitterId: string, date: string, serviceName: string): string[] => {
+      const service = (sitterId === CURRENT_SITTER_ID
+        ? sitter?.listing?.services : directoryServices.get(sitterId))
+        ?.find((item) => item.name === serviceName);
+      if (!service) return [];
+      const overnight = service.scheduling?.overnightAvailability;
+      if (serviceName === "Overnight care" && overnight) {
+        const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+        if (!overnight.weekdays.includes(weekday) ||
+          getDateAvailability(sitterId, date).mode === "closed") return [];
+        const times: string[] = [];
+        const first = minuteOf(overnight.checkIn.start);
+        const last = minuteOf(overnight.checkIn.end);
+        for (let minute = first; minute <= last; minute += 30)
+          times.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+        if (times.at(-1) !== overnight.checkIn.end) times.push(overnight.checkIn.end);
+        return times;
+      }
       if (isBlocked(sitterId, date)) return [];
       if (serviceName === "Overnight care")
         return [
@@ -357,9 +426,66 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
               .map((range) => range.start),
           ),
         ].sort();
-      return getTimeSlots(sitterId, date);
+      return service.scheduling?.durationMinutes === undefined
+        ? getTimeSlots(sitterId, date)
+        : startsWithinRanges(getRanges(sitterId, date), serviceDurationMinutes(service));
     },
-    [isBlocked, getRanges, getTimeSlots],
+    [isBlocked, sitter, directoryServices, getRanges, getTimeSlots, getDateAvailability],
+  );
+
+  const setDateAvailability = useCallback(
+    (sitterId: string, date: string, availability: DateAvailability): Promise<void> => {
+      if (!isReady) return Promise.reject(new Error("Availability is still loading."));
+      if (isBackendRequested && !isBackendConfigured)
+        return Promise.reject(new Error("Petsy is not connected to its API."));
+      if (!isValidIsoDate(date) || date < todayIso())
+        return Promise.reject(new Error("Choose a current or future date."));
+      if (availability.mode === "custom"
+        ? availability.windows.length === 0 || !isValidTimeWindows(availability.windows)
+        : availability.windows.length > 0)
+        return Promise.reject(new Error("Choose valid, non-overlapping availability windows."));
+      const operation = queueRef.current.then(async () => {
+        if (isBackendConfigured && sitterId !== CURRENT_SITTER_ID)
+          throw new Error("Only your calendar can be changed.");
+        const sitterOverrides = { ...(overridesRef.current[sitterId] ?? {}) };
+        const sitterRanges = { ...(rangesRef.current[sitterId] ?? {}) };
+        const sitterTimes = { ...(timesRef.current[sitterId] ?? {}) };
+        if (availability.mode === "regular") delete sitterOverrides[date];
+        else sitterOverrides[date] = availability.mode === "closed"
+          ? { mode: "closed" }
+          : { mode: "custom", windows: availability.windows.map((window) => ({ ...window })) };
+        delete sitterRanges[date];
+        delete sitterTimes[date];
+        const nextOverrides = { ...overridesRef.current, [sitterId]: sitterOverrides };
+        const nextRanges = { ...rangesRef.current, [sitterId]: sitterRanges };
+        const nextTimes = { ...timesRef.current, [sitterId]: sitterTimes };
+        if (isBackendConfigured) {
+          await apiRequest(`/v1/me/sitter/availability/${date}`, {
+            method: "PUT",
+            body: JSON.stringify(availability.mode === "custom"
+              ? { mode: "custom", windows: availability.windows }
+              : { mode: availability.mode === "regular" ? "weekly" : "closed" }),
+          });
+        } else {
+          await AsyncStorage.multiSet([
+            [overrideKey, JSON.stringify(nextOverrides)],
+            [rangeKey, JSON.stringify(nextRanges)],
+            [timeKey, JSON.stringify(nextTimes)],
+          ]);
+        }
+        overridesRef.current = nextOverrides;
+        rangesRef.current = nextRanges;
+        timesRef.current = nextTimes;
+        setError(null);
+        setRevision((current) => current + 1);
+      });
+      queueRef.current = operation.then(() => undefined, () => undefined);
+      return operation.catch((cause) => {
+        setError("Availability could not be saved. Please try again.");
+        throw cause;
+      });
+    },
+    [isReady, overrideKey, rangeKey, timeKey],
   );
 
   const setDateRanges = useCallback(
@@ -423,7 +549,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       const operation = queueRef.current.then(async () => {
         const current =
           overridesRef.current[sitterId]?.[date] ?? baseBlocked(sitterId, date);
-        const newValue = !current;
+        const newValue = !(typeof current === "boolean" ? current : current.mode === "closed");
         const sitterOverrides = { ...(overridesRef.current[sitterId] ?? {}) };
         if (newValue === baseBlocked(sitterId, date))
           delete sitterOverrides[date];
@@ -463,6 +589,8 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       isDateOccupied,
       getBookableTimes,
       getRanges,
+      getDateAvailability,
+      setDateAvailability,
       setDateRanges,
       toggleDate,
       retryLoad,
@@ -476,6 +604,8 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       isDateOccupied,
       getBookableTimes,
       getRanges,
+      getDateAvailability,
+      setDateAvailability,
       setDateRanges,
       toggleDate,
       retryLoad,

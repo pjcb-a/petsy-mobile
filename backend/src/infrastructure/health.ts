@@ -14,6 +14,7 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
                'public.petsy_email_outbox',
                'public.petsy_sitter_profiles', 'public.petsy_sitter_availability',
                'public.petsy_bookings', 'public.petsy_booking_occupancy',
+               'public.petsy_booking_schedule_entries',
                'public.petsy_booking_revision_seq'
              ]) as required(name)), false)
            and exists (select 1 from pg_attribute

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { weeklyWindowMapSchema } from "./availability-schema.js";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -15,11 +16,12 @@ const range = z.object({
   : minutes(value.end) > minutes(value.start));
 
 const schedule = z.object({
-  mode: z.enum(["custom", "weekly"]),
+  mode: z.enum(["none", "custom", "weekly"]),
   dates: z.array(isoDate).max(366),
   weekdays: z.array(z.number().int().min(0).max(6)).max(7),
   weeklyTimeSlots: z.record(z.string(), z.array(clock).max(48)).optional(),
   weeklyRanges: z.record(z.string(), range).optional(),
+  weeklyWindows: weeklyWindowMapSchema.optional(),
   dateRanges: z.record(z.string(), range).optional(),
 }).superRefine((value, context) => {
   if (new Set(value.dates).size !== value.dates.length ||
@@ -34,17 +36,48 @@ const schedule = z.object({
     context.addIssue({ code: "custom", message: "Every selected date needs a time range." });
   if (value.mode === "weekly" &&
       (value.weekdays.length === 0 || value.weekdays.some((day) =>
-        !value.weeklyRanges?.[String(day)] && !value.weeklyTimeSlots?.[String(day)]?.length)))
+        value.weeklyWindows?.[String(day)] !== undefined
+          ? !value.weeklyWindows[String(day)].length
+          : !value.weeklyRanges?.[String(day)] && !value.weeklyTimeSlots?.[String(day)]?.length)))
     context.addIssue({ code: "custom", message: "Every selected weekday needs available times." });
+  if (value.mode === "weekly" && Object.entries(value.weeklyWindows ?? {}).some(
+    ([day, windows]) => windows.length > 0 && !value.weekdays.includes(Number(day)),
+  ))
+    context.addIssue({ code: "custom", message: "Unavailable weekdays cannot have recurring windows." });
+  if (value.mode === "none" && (value.dates.length || value.weekdays.length))
+    context.addIssue({ code: "custom", message: "An empty daytime schedule cannot select dates." });
 });
 
 const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;
+const dayWindow = z.object({ start: clock, end: clock })
+  .refine((value) => minutes(value.end) > minutes(value.start));
+export const overnightAvailabilitySchema = z.object({
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7)
+    .refine((days) => new Set(days).size === days.length),
+  checkIn: dayWindow,
+  checkOut: dayWindow,
+});
+export const serviceSchedulingSchema = z.object({
+  durationMinutes: z.number().int().min(1).max(1440).optional(),
+  maxConcurrentAppointments: z.number().int().positive().optional(),
+  minNoticeMinutes: z.number().int().nonnegative().optional(),
+  bufferMinutes: z.number().int().nonnegative().optional(),
+  overnightAvailability: overnightAvailabilitySchema.optional(),
+});
+
+export type ServiceScheduling = z.infer<typeof serviceSchedulingSchema>;
+
 const service = z.object({
   name: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
   description: z.string().trim().min(5).max(120),
   price: z.number().int().min(1).max(100000),
   unit: z.enum(["visit", "walk", "night"]),
-}).refine((value) => value.unit === units[value.name]);
+  scheduling: serviceSchedulingSchema.optional(),
+}).superRefine((value, context) => {
+  if (value.unit !== units[value.name] ||
+    (value.name !== "Overnight care" && value.scheduling?.overnightAvailability))
+    context.addIssue({ code: "custom", message: "Invalid service configuration." });
+});
 
 const listing = z.object({
   petTypes: z.array(z.enum(["Dogs", "Cats", "Other animals"])).min(1).max(3),
@@ -76,6 +109,12 @@ export const sitterSchema = z.object({
   photoPath: photoPath.nullish(),
   schedule,
   listing,
+}).superRefine((value, context) => {
+  if (value.schedule.mode === "none" &&
+    (value.listing.services.length !== 1 ||
+      value.listing.services[0].name !== "Overnight care" ||
+      !value.listing.services[0].scheduling?.overnightAvailability))
+    context.addIssue({ code: "custom", message: "An overnight-only profile needs overnight availability." });
 });
 
 export type SitterInput = z.infer<typeof sitterSchema>;

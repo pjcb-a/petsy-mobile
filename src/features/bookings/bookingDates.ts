@@ -16,13 +16,11 @@ export function isDateBooked(
     )
       return false;
     if (booking.dates.includes(date)) return true;
-    if (
-      booking.serviceName !== "Overnight care" &&
-      (!isValidTimeSlot(booking.timePreference) ||
-        minuteOf(booking.timePreference) + 60 <= 1440)
-    )
-      return false;
     return booking.dates.some((night) => {
+      const time = booking.timePreferences?.[night] ?? booking.timePreference;
+      if (booking.serviceName !== "Overnight care" &&
+        (!isValidTimeSlot(time) || minuteOf(time) + (booking.serviceDurationMinutes ?? 60) <= 1440))
+        return false;
       const [year, month, day] = night.split("-").map(Number);
       return localIsoDate(new Date(year, month - 1, day + 1, 12)) === date;
     });
@@ -43,7 +41,7 @@ export function hasBookingDateConflict(
   return isDateBooked(bookings, sitterId, followingDay, excludingId);
 }
 
-export function formatBookingDates(dates: string[]): string {
+export function formatBookingDates(dates: string[], overnightStay = false): string {
   if (dates.length === 0) return "No dates selected";
   const sorted = [...new Set(dates)].sort();
   if (sorted.length === 1) return readableDate(sorted[0]);
@@ -52,6 +50,6 @@ export function formatBookingDates(dates: string[]): string {
   const continuous = datesInRange(first, last);
   const span = `${readableDate(first)} – ${readableDate(last)}`;
   return continuous.length === sorted.length && continuous.every((date, index) => date === sorted[index])
-    ? `${span} (${sorted.length} days)`
+    ? `${span} (${sorted.length} ${overnightStay ? "nights" : "days"})`
     : `${sorted.length} dates between ${span}`;
 }

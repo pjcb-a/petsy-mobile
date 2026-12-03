@@ -1,8 +1,10 @@
 import {
   isValidTimeRange,
   isValidTimeSlot,
+  isValidTimeWindows,
   type TimeRange,
 } from "@/features/availability/timeSlots";
+import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
 import {
   isBusinessProfile,
   type BusinessProfile,
@@ -49,6 +51,7 @@ export type Schedule = {
   weekdays: number[];
   weeklyTimeSlots?: Record<string, string[]>;
   weeklyRanges?: Record<string, TimeRange>;
+  weeklyWindows?: Record<string, TimeRange[]>;
   dateRanges?: Record<string, TimeRange>;
 };
 export type PetProfile = {
@@ -285,6 +288,14 @@ function isSchedule(value: unknown): value is Schedule {
         Object.entries(item.weeklyRanges).every(
           ([day, range]) => /^[0-6]$/.test(day) && isValidTimeRange(range),
         ))) &&
+    (item.weeklyWindows === undefined ||
+      (!!item.weeklyWindows &&
+        typeof item.weeklyWindows === "object" &&
+        !Array.isArray(item.weeklyWindows) &&
+        Object.entries(item.weeklyWindows).every(
+          ([day, windows]) => /^[0-6]$/.test(day) &&
+            Array.isArray(windows) && isValidTimeWindows(windows),
+        ))) &&
     (item.dateRanges === undefined ||
       (!!item.dateRanges &&
         typeof item.dateRanges === "object" &&
@@ -420,6 +431,33 @@ export function isSitterListing(value: unknown): value is SitterListing {
       Number(entry.price) > 100000
     )
       return false;
+    if (entry.scheduling !== undefined) {
+      if (!entry.scheduling || typeof entry.scheduling !== "object" || Array.isArray(entry.scheduling))
+        return false;
+      const scheduling = entry.scheduling as Record<string, unknown>;
+      const overnight = scheduling.overnightAvailability;
+      if (overnight !== undefined && (entry.name !== "Overnight care" ||
+        !overnight || typeof overnight !== "object" || Array.isArray(overnight) ||
+        !Array.isArray((overnight as Record<string, unknown>).weekdays) ||
+        !(overnight as { weekdays: unknown[] }).weekdays.length ||
+        !(overnight as { weekdays: unknown[] }).weekdays.every((day) =>
+          Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6) ||
+        new Set((overnight as { weekdays: unknown[] }).weekdays).size !==
+          (overnight as { weekdays: unknown[] }).weekdays.length ||
+        !(["checkIn", "checkOut"] as const).every((key) => {
+          const window = (overnight as Record<string, unknown>)[key];
+          if (!window || typeof window !== "object") return false;
+          const { start, end } = window as { start?: unknown; end?: unknown };
+          return typeof start === "string" && typeof end === "string" &&
+            isValidTimeSlot(start) && isValidTimeSlot(end) && start < end;
+        }))) return false;
+      if (!Object.entries(scheduling).every(([key, amount]) =>
+        key === "overnightAvailability" ? true :
+        ["durationMinutes", "maxConcurrentAppointments", "minNoticeMinutes", "bufferMinutes"].includes(key) &&
+        Number.isInteger(amount) && Number(amount) >= (key === "minNoticeMinutes" || key === "bufferMinutes" ? 0 : 1) &&
+        (key !== "durationMinutes" || Number(amount) <= 1440)))
+        return false;
+    }
     names.add(entry.name);
   }
   if (names.has("Overnight care") !== Number(item.longStayNights) > 0)
@@ -451,16 +489,10 @@ export function hasCompleteSitterProfile(
       schedule.dates.length > 0 &&
       schedule.dates.every((date) => !!schedule.dateRanges?.[date])
     );
-  if (schedule.mode === "weekly")
-    return (
-      schedule.weekdays.length > 0 &&
-      schedule.weekdays.every(
-        (day) =>
-          !!schedule.weeklyRanges?.[String(day)] ||
-          !!schedule.weeklyTimeSlots?.[String(day)]?.length,
-      )
-    );
-  return false;
+  if (schedule.mode === "weekly") return hasValidWeeklySchedule(schedule);
+  return schedule.mode === "none" && profile.listing.services.length === 1 &&
+    profile.listing.services[0].name === "Overnight care" &&
+    !!profile.listing.services[0].scheduling?.overnightAvailability;
 }
 
 function parseProfiles(raw: string | null): Profiles {

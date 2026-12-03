@@ -19,10 +19,14 @@ export function SchedulePicker({
   value,
   onChange,
   audience,
+  showWeekdays = true,
+  allowNone = false,
 }: {
   value: Schedule;
   onChange: (next: Schedule) => void;
   audience: "owner" | "sitter";
+  showWeekdays?: boolean;
+  allowNone?: boolean;
 }) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
@@ -44,7 +48,7 @@ export function SchedulePicker({
   );
 
   function chooseMode(mode: Schedule["mode"]) {
-    onChange({ ...value, mode });
+    onChange(mode === "none" ? { ...value, mode, dates: [], weekdays: [] } : { ...value, mode });
   }
   function toggleWeekday(day: number) {
     onChange({
@@ -91,13 +95,14 @@ export function SchedulePicker({
     <View style={styles.wrapper}>
       <Text style={styles.help}>
         {audience === "sitter"
-          ? "Pick one or more dates, or choose weekdays for a repeating schedule. Set one time range for the selection below."
+          ? "Pick specific dates or set repeating hours for each weekday."
           : "Add dates if you already know when you may need care."}
       </Text>
       <View style={styles.modeRow}>
         {(
           audience === "sitter"
             ? ([
+                ...(allowNone ? [["none", "Overnight only"]] as const : []),
                 ["custom", "Pick dates"],
                 ["weekly", "Repeat weekly"],
               ] as const)
@@ -128,7 +133,7 @@ export function SchedulePicker({
           </Pressable>
         ))}
       </View>
-      {value.mode === "weekly" && (
+      {value.mode === "weekly" && showWeekdays && (
         <View style={styles.weekRow}>
           {DAYS.map((day, index) => (
             <Pressable

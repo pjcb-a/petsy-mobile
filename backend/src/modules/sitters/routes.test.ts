@@ -68,6 +68,15 @@ test("sitter route saves only for the verified sitter account and returns direct
       body: JSON.stringify({ ...validSitter, photoPath: ownPhoto }) });
     assert.equal(savedPhoto.status, 200);
     assert.equal(JSON.parse(writes.at(-1)?.[1] as string).photoPath, ownPhoto);
+    const weeklyWindows = { "1": [
+      { start: "08:00", end: "11:00", overnight: false },
+      { start: "13:00", end: "17:00", overnight: false },
+    ] };
+    const savedHours = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule, weeklyWindows } }) });
+    assert.equal(savedHours.status, 200);
+    assert.deepEqual(JSON.parse(writes.at(-1)?.[1] as string).schedule.weeklyWindows, weeklyWindows);
     assert.equal(writes[0]?.[0], "c33576f1-0371-45a8-865e-829ee990174e");
     assert.equal(writes[1]?.[0], sitterId);
     booked = true;
@@ -77,6 +86,15 @@ test("sitter route saves only for the verified sitter account and returns direct
         weeklyRanges: { ...validSitter.schedule.weeklyRanges,
           "1": { start: "09:00", end: "17:00", overnight: false } } } }) });
     assert.equal(scheduleChange.status, 409);
+    const serviceChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, listing: { ...validSitter.listing,
+        services: [{ ...validSitter.listing.services[0], price: 450,
+          scheduling: { durationMinutes: 120 } }],
+      } }) });
+    assert.equal(serviceChange.status, 200);
+    assert.deepEqual(JSON.parse(writes.at(-1)?.[1] as string).listing.services[0].scheduling,
+      { durationMinutes: 120 });
     const textChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
       body: JSON.stringify({ ...validSitter, description: "I care for pets at home and on walks every weekend." }) });

@@ -27,6 +27,19 @@ export function isValidTimeRange(value: unknown): value is TimeRange {
     : minuteOf(range.end) > minuteOf(range.start);
 }
 
+export function isValidTimeWindows(windows: TimeRange[]): boolean {
+  if (windows.length > 48) return false;
+  let previousEnd = -1;
+  for (const window of windows) {
+    if (!isValidTimeRange(window)) return false;
+    const start = minuteOf(window.start);
+    const end = minuteOf(window.end) + (window.overnight ? 1440 : 0);
+    if (start < previousEnd) return false;
+    previousEnd = end;
+  }
+  return true;
+}
+
 export function rangesFromSlots(slots: string[]): TimeRange[] {
   const sorted = [...new Set(slots.filter(isValidTimeSlot))].sort(
     (a, b) => minuteOf(a) - minuteOf(b),
@@ -109,10 +122,10 @@ function timeLabel(minutes: number): string {
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
-export function formatTimeSlot(start: string): string {
+export function formatTimeSlot(start: string, durationMinutes = 60): string {
   if (!isValidTimeSlot(start)) return start;
   const [hour, minute] = start.split(":").map(Number);
   const startMinutes = hour * 60 + minute;
-  const endMinutes = startMinutes + 60;
+  const endMinutes = startMinutes + durationMinutes;
   return `${timeLabel(startMinutes)}–${timeLabel(endMinutes)}${endMinutes >= 1440 ? " (next day)" : ""}`;
 }
