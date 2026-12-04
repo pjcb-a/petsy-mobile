@@ -32,6 +32,7 @@ export function PetsyLogo({
 }: PetsyLogoProps) {
   const imageWidth = width ?? height ?? size;
   const imageHeight = height ?? width ?? size;
+  const markSize = Math.min(imageWidth, imageHeight);
 
   return (
     <View accessible accessibilityLabel={accessibilityLabel} accessibilityRole="image" style={[styles.row, style]}>
@@ -43,7 +44,10 @@ export function PetsyLogo({
         style={{ width: imageWidth, height: imageHeight }}
       />
       {showWordmark ? (
-        <Text style={[styles.wordmark, imageHeight < 34 && styles.compactWordmark, variant === "inverse" && styles.inverseWordmark]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.wordmark, markSize < 34 && styles.compactWordmark, variant === "inverse" && styles.inverseWordmark]}
+        >
           petsy
         </Text>
       ) : null}
