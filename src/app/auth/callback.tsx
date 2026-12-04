@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BrandMark } from "@/components/branding/BrandMark";
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAuth } from "@/features/auth/AuthStore";
 import { AuthBackButton } from "@/features/auth/AuthBackButton";
@@ -51,7 +51,7 @@ export default function AuthCallbackRoute() {
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
     <View style={styles.back}><AuthBackButton fallback="/sign-in" label="Back to sign in" useHistory={false} /></View>
     <View style={styles.card}>
-      <BrandMark />
+      <PetsyLogo variant="primary" showWordmark />
       <View style={[styles.statusIcon, error && styles.errorIcon]}>
         {error ? <Ionicons name="alert-circle-outline" size={28} color={colors.error} /> : <ActivityIndicator color={colors.primary} />}
       </View>

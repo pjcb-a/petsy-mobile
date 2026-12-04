@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BrandMark } from "@/components/branding/BrandMark";
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { useAuth } from "@/features/auth/AuthStore";
@@ -72,7 +72,7 @@ export function WelcomeScreen() {
       <ScrollView ref={scroll} contentContainerStyle={styles.scrollContent}>
         <View style={[styles.shell, desktop && styles.shellDesktop]}>
           <View style={styles.header}>
-            <BrandMark />
+            <PetsyLogo variant="primary" showWordmark />
             {desktop ? (
               <View style={styles.headerLinks}>
                 <Pressable

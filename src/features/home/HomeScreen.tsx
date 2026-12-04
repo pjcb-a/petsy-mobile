@@ -4,7 +4,7 @@ import { type ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { BrandMark } from "@/components/branding/BrandMark";
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
@@ -89,7 +89,7 @@ export function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topRow}>
-          <BrandMark compact />
+          <PetsyLogo variant="primary" size={28} showWordmark />
           <View style={styles.location}>
             <Ionicons
               color={colors.primary}

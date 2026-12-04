@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 
-import { BrandMark } from "@/components/branding/BrandMark";
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { AuthBackButton } from "@/features/auth/AuthBackButton";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { MotionPressable } from "@/components/ui/MotionPressable";
@@ -93,7 +93,7 @@ export function RoleChoiceScreen() {
   return (
     <Screen>
       <AuthBackButton fallback="/" label="Back to Petsy" useHistory={false} />
-      <BrandMark />
+      <PetsyLogo variant="primary" showWordmark />
       <Text style={styles.eyebrow}>WELCOME TO PETSY</Text>
       <Text style={styles.title}>{continuingAction ? "Continue as a pet owner" : "How will you use Petsy?"}</Text>
       <Text style={styles.subtitle}>
