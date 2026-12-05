@@ -2,6 +2,8 @@
 
 These are approved target outcomes. [Business rules](business-rules.md) define their invariants; [decision log](../planning/decision-log.md) tracks unresolved policy. Current implementation is documented separately in the [V2 index](../README.md).
 
+The finalized provisioning, non-destructive migration, provider defaults, status transitions, and activation conditions are in the authoritative [provider status specification](provider-statuses.md).
+
 | ID | Approved requirement |
 | --- | --- |
 | BR-01 | Each authenticated account has exactly one account role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. Visitors may browse without an account or role. |

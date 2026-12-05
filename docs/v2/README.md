@@ -1,6 +1,6 @@
 # Petsy V2 specification
 
-**Status:** approved business direction; Phase 01 source audit completed. The existing app still uses switchable owner, sitter, and business workspaces. Nothing in this directory claims that V2 is implemented.
+**Status:** approved business direction; Phase 01 source audit complete and Phase 02 data model staged but not deployed. The existing app still uses switchable owner, sitter, and business workspaces. Nothing in this directory claims that V2 is implemented.
 
 ## Read by task
 
@@ -8,6 +8,7 @@
 | --- | --- |
 | Approved scope and outcomes | [Business requirements](requirements/business-requirements.md) |
 | Invariants and Pet Nanny boundary | [Business rules](requirements/business-rules.md) |
+| Approved roles, statuses, transitions, and eligibility | [Provider statuses](requirements/provider-statuses.md) |
 | Functional and access requirements | [System requirements](requirements/system-requirements.md) |
 | Target architecture | [System design](architecture/system-design.md) |
 | Verified current architecture and impact | [Existing system audit](architecture/existing-system-audit.md) |

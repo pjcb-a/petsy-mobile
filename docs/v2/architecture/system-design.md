@@ -2,6 +2,8 @@
 
 **Target only.** The Expo Router app, Supabase Auth and Storage, Express API, and PostgreSQL remain the current technical baseline. This design describes required boundaries; it does not prescribe routes, columns, or a migration to execute in Phase 00.
 
+The [approved provider status specification](../requirements/provider-statuses.md) governs role provisioning, legacy restriction, state transitions, and public eligibility.
+
 ## Identity and access boundary
 
 `auth.users` identifies an account. Petsy's account record carries exactly one role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. An unauthenticated visitor may read public listings. Role checks happen in the API; the app may mirror them for navigation but cannot grant access. Role correction is a controlled administrative/migration path, never a client workspace toggle.

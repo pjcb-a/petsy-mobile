@@ -5,10 +5,12 @@ This is dependency order, not a claim that a phase is implemented. [Acceptance](
 | Phase | Scope and exit |
 | --- | --- |
 | 00 — Specification | Audit current documentation; record approved rules, Pet Nanny boundary, open decisions, and migration risks. Documentation only. |
-| 01 — Foundations | Inventory existing multi-workspace data; decide migration and initial role-provisioning policies (O-07, O-09); design and enforce one account role, visitor reads, server authorization, and provider onboarding/publication gates. Preserve existing records and deny role-switch paths. No speculative provider launch. |
-| 02 — Admin | **Highest-priority new feature after foundations.** Provide dedicated Admin access, provider review/authorization controls, and auditable decisions with negative access tests. |
-| 03 — Provider onboarding | Build distinct Pet Sitter and Pet Business Owner onboarding using the foundation and Admin decisions. Keep unpublished/unauthorized providers out of dashboard and discovery. Add independent/organization classification and separate verification/partnership facts. |
-| 04 — Pet Nanny release flow | Provision one organization Pet Sitter account/profile and direct owner requests to it. Resolve O-01 through O-04 and O-08 before committing partner booking behavior. Do not build employee accounts or assignment. |
+| 01 — Architecture audit | Trace current identity, provider, booking, and persistence dependencies without changing behavior. |
+| 02 — Data model foundations | Inventory existing multi-workspace data; decide migration and initial role-provisioning policies (O-07, O-09); introduce safe account/provider/application model migrations without discarding records. Do not execute unresolved migrations. |
+| Next — Foundation enforcement | Enforce one permanent role, visitor reads, server authorization, and provider onboarding/publication gates after Phase 02 data policy is resolved. Preserve existing records and deny role-switch paths. No speculative provider launch. |
+| Next — Admin | **Highest-priority new feature after foundations.** Provide dedicated Admin access, provider review/authorization controls, and auditable decisions with negative access tests. |
+| Later — Provider onboarding | Build distinct Pet Sitter and Pet Business Owner onboarding using the foundation and Admin decisions. Keep unpublished/unauthorized providers out of dashboard and discovery. |
+| Later — Pet Nanny release flow | Provision one organization Pet Sitter account/profile and direct owner requests to it. Resolve O-01 through O-04 and O-08 before committing partner booking behavior. Do not build employee accounts or assignment. |
 | Later — Hybrid expansion | Decide O-05 and admit additional independent/organization providers under the same core model when approved. |
 
 Cross-platform regression, access-control testing, data migration verification, and live service checks belong at each implementation milestone. Phase 00 changes no application behavior.

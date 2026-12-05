@@ -1,6 +1,6 @@
 # V2 acceptance criteria
 
-These criteria are verification targets. Only Phase 00 may be marked complete by this documentation work; later criteria require implementation and executed tests.
+These criteria are verification targets. A staged migration is not a deployed feature; mark behavior complete only after implementation and executed tests.
 
 ## Phase 00 — documentation
 
@@ -11,23 +11,37 @@ These criteria are verification targets. Only Phase 00 may be marked complete by
 - [x] Agent guidance points to the V2 index, preserves current implementation context, and requires phase-scoped work.
 - [x] Only documentation files changed; lint and typecheck were actually run and their results recorded in [progress](progress.md).
 
-## Phase 01 — foundations
+## Phase 01 — architecture audit
+
+- [x] Current role lifecycle, provider assumptions, booking references, and persistence boundaries are recorded with source references in the [audit](../architecture/existing-system-audit.md).
+
+## Phase 02 — data model foundations
+
+- [x] Canonical account roles, sitter classification, and independent application/verification/partnership/operational values are defined in the [status specification](../requirements/provider-statuses.md).
+- [x] Read-only live inventory identifies multi-profile accounts and associated records without changing them.
+- [x] Reviewable migrations preserve legacy relationships, hold ambiguous accounts for resolution, and add provider application, review, status, and audit structures.
+- [x] Model tests check approved state values, transition predicates, and provider eligibility inputs.
+- [ ] Apply migrations only with coordinated V2 account APIs, authorization, and image storage policy updates; verify actual records after application.
+- [x] Define separate model-only development fixtures for owner, sitter, business, Admin, and Pet Nanny, plus provider status scenarios; do not seed credentials or real accounts.
+- [ ] Verify new-account role assignment and restricted provisioning through trusted endpoints in the foundation phase.
+
+## Next — foundation enforcement
 
 - [ ] Each authenticated V2 account has one server-enforced role; visitors browse authorized public profiles without a role.
 - [ ] Self-service role acquisition and ordinary switching are unavailable in UI and API; existing accounts are reconciled without silent data loss.
 - [ ] Incomplete or unauthorized providers cannot enter operational dashboards, mutate operational data, or appear publicly.
 
-## Phase 02 — Admin
+## Next — Admin
 
 - [ ] Admin role is dedicated and controlled; non-Admins cannot perform Admin operations.
 - [ ] Provider decisions record actor, target, outcome, and time; authorization revocation closes dashboard and publication access.
 
-## Phase 03 — onboarding
+## Later — onboarding
 
 - [ ] Pet Sitter and Pet Business Owner complete distinct onboarding paths and pass authorization before operation/publication.
 - [ ] Sitter classification, verification, partnership, and authorization can vary independently without changing account role.
 
-## Phase 04 — Pet Nanny
+## Later — Pet Nanny
 
 - [ ] One Pet Nanny Pet Sitter account has one public organization profile and receives owner requests directly.
 - [ ] No Pet Nanny worker account, public worker profile, roster, or automatic assignment exists in Petsy.

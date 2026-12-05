@@ -2,6 +2,8 @@
 
 **Normative target.** These rules reflect approved decisions. Detailed values and procedures that have not been approved remain in [decision log](../planning/decision-log.md).
 
+Use [provider statuses](provider-statuses.md) for the approved role names, status values, transitions, defaults, and eligibility rule.
+
 | ID | Rule |
 | --- | --- |
 | RULE-01 | An authenticated account has exactly one account role. A visitor has no account role. Account role is not an active workspace selector. |

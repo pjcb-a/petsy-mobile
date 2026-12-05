@@ -2,6 +2,8 @@
 
 **Target workflow.** The two provider roles have separate forms and review criteria. Exact evidence requirements, review service levels, and exceptional role-correction procedure await operational definition.
 
+The exact application, verification, partnership, and operational states, transitions, defaults, and activation conditions are in [provider statuses](../requirements/provider-statuses.md). Existing ambiguous accounts stay restricted until authorized resolution.
+
 ## Account entry
 
 1. A visitor can browse public provider profiles without an account. Authentication is required for protected actions.

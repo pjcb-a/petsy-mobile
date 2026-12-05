@@ -2,6 +2,8 @@
 
 These are target requirements, not a statement of completed functionality. The [roadmap](../planning/roadmap.md) assigns implementation phases.
 
+The exact role/status values, transitions, defaults, and activation conditions are defined once in [provider statuses](provider-statuses.md).
+
 ## Identity and access
 
 | ID | Requirement |

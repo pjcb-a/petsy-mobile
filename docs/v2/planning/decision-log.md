@@ -22,6 +22,13 @@ The following business decisions are approved for the V2 target. They do not mea
 | D-16 | Keep classification, verification, and partnership status independent. |
 | D-17 | Prioritize Admin as the first new feature after required foundations. |
 
+## Phase 02 decisions (2026-12-05)
+
+- Preserve every existing multi-profile account and associated record; hold it for explicit owner/Admin resolution. No role is selected or profile split automatically. The final resolution procedure remains open under O-07.
+- Approved provider application state names: `draft`, `submitted`, `under_review`, `changes_requested`, `approved`, `rejected`; their transitions are now specified in [provider statuses](../requirements/provider-statuses.md).
+
+The [finalized account and provider state policy](../requirements/provider-statuses.md) supersedes the earlier open transition/default questions: canonical roles, application/verification/partnership/operational values and transitions, public eligibility, and non-destructive legacy restriction are approved. Dedicated provider registration follows launch policy; Admin and Pet Nanny use restricted provisioning. Application transitions and defaults are specified there.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.
@@ -33,9 +40,9 @@ These are **not approved requirements** and must not be inferred from the curren
 | O-03 | Organization booking capacity and concurrency rules | Booking commit logic |
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
 | O-05 | Criteria and rollout timing for future independent sitter onboarding | Independent sitter launch |
-| O-06 | Exact provider evidence, verification standards, authorization procedure, and appeal/re-review handling | Admin/onboarding implementation detail |
-| O-07 | Controlled handling of existing multi-profile or null-role accounts | Single-role data migration |
+| O-06 | Exact provider evidence and review standards; appeal/re-review details beyond approved transitions | Admin/onboarding implementation detail |
+| O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Single-role data migration |
 | O-08 | Pet Nanny response process and communications, without internal worker assignment | Partner booking release |
-| O-09 | Initial account-role assignment and controlled provider/Admin provisioning, without self-service role acquisition | Single-role foundation and onboarding |
+| O-09 | Exact trusted provider/Admin provisioning mechanism and independent-sitter launch eligibility; role assignment policy is approved | Provider registration implementation |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.
