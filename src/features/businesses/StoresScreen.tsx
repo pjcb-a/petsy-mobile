@@ -32,8 +32,7 @@ import type { BusinessProfile } from "./model";
 import type { BusinessServiceCategory } from "./serviceCategories";
 import { useBusinesses } from "./useBusinesses";
 import { isBackendConfigured } from "@/lib/backendConfig";
-import { useAuth } from "@/features/auth/AuthStore";
-import { useRole } from "@/features/roles/RoleStore";
+import { useAccountState } from "@/features/roles/useAccountState";
 
 function renderBusiness({ item }: ListRenderItemInfo<BusinessProfile>) {
   return <BusinessCard business={item} />;
@@ -45,9 +44,8 @@ function ListSeparator() {
 
 export function StoresScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { user } = useAuth();
-  const { role } = useRole();
-  const visitor = role === null;
+  const { user, role, status, navigationMode, error: accountError } = useAccountState();
+  const visitor = status === "visitor";
   const businesses = useBusinesses();
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { error, retryLoad } = useBusinessReviews();
@@ -76,6 +74,9 @@ export function StoresScreen() {
     Keyboard.dismiss();
   }
 
+  if (status === "initializing" || status === "resolving-role")
+    return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}><LoadingState label="Restoring your account…" /></SafeAreaView>;
+
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
@@ -92,7 +93,7 @@ export function StoresScreen() {
             <Text style={styles.eyebrow}>EXPLORE PET BUSINESSES</Text>
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
-              {visitor
+              {!role
                 ? user ? "Browse pet businesses. Finish account setup when you want to send an inquiry." : "Browse pet businesses and services. Sign in only when you want to ask about a service."
                 : isBackendConfigured
                 ? "Browse business profiles and services shared by Petsy members."
@@ -100,6 +101,7 @@ export function StoresScreen() {
                 ? "Explore pet businesses and profiles created on this device."
                 : "Business profiles created on this device will appear here."}
             </Text>
+            {accountError ? <View style={styles.reviewError}><Text accessibilityRole="alert" style={styles.errorText}>{accountError}</Text></View> : null}
             {directoryError ? <View style={styles.reviewError}>
               <Text accessibilityRole="alert" style={styles.errorText}>{directoryError}</Text>
               <PrimaryButton label="Retry businesses" onPress={() => { void retryDirectory(); }} />
@@ -203,7 +205,7 @@ export function StoresScreen() {
         }
         renderItem={renderBusiness}
       />
-      <AppTabBar active="stores" mode="visitor" />
+      {navigationMode ? <AppTabBar active={navigationMode === "owner" || navigationMode === "visitor" ? "stores" : null} mode={navigationMode} /> : null}
     </SafeAreaView>
   );
 }

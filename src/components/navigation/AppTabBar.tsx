@@ -139,7 +139,7 @@ export function AppTabBar({
   active,
   mode,
 }: {
-  active: TabName;
+  active: TabName | null;
   mode: AppRole | "visitor";
 }) {
   const { role } = useRole();
