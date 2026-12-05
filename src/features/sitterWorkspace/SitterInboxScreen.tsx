@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -152,6 +153,7 @@ function IncomingCard({
 }
 
 export function SitterInboxScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { showFeedback } = useFeedback();
   const {
     bookings,
@@ -321,7 +323,7 @@ export function SitterInboxScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
         data={isReady ? incoming : []}
         keyExtractor={(item) => item.id}

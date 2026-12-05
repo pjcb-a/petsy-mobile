@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
@@ -55,11 +56,12 @@ function WeeklyPatternEditor({ profile, save }: {
 }
 
 export function SitterCalendarScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { activeSitterId } = useRole();
   const { sitter: profile, saveSitter } = useProfiles();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>YOUR AVAILABILITY</Text>
         <Text style={styles.title}>Set your open dates and times</Text>

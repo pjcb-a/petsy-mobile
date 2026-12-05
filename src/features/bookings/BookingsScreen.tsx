@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -94,6 +95,7 @@ function BookingSeparator() {
 }
 
 export function BookingsScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { bookings, isReady, error, syncError, retryLoad } = useBookings();
   const { owner } = useProfiles();
   const { accountId } = useRole();
@@ -166,7 +168,7 @@ export function BookingsScreen() {
   );
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
         data={isReady && !error ? listItems : []}
         keyExtractor={(item) =>

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useProfiles } from "@/features/profiles/ProfileStore";
@@ -15,6 +16,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 
 export function SitterHomeScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { activeSitterId } = useRole();
   const { sitter: profile } = useProfiles();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
@@ -32,7 +34,7 @@ export function SitterHomeScreen() {
         : "Choose dates and times";
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>SITTER SPACE</Text>
         <Text style={styles.title}>Your home</Text>

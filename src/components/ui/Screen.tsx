@@ -2,13 +2,15 @@ import type { PropsWithChildren } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { colors, layout, spacing } from "@/styles/global";
 
 import { MotionReveal } from "./MotionReveal";
 
 export function Screen({ children }: PropsWithChildren) {
+  const edges = useScreenSafeAreaEdges();
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={edges} style={styles.safeArea}>
       <MotionReveal style={styles.fill}>
       <ScrollView
         contentContainerStyle={styles.content}

@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges, useUtilityHeaderVisible } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
@@ -73,6 +74,8 @@ function CareOption({
 }
 
 export function HomeScreen() {
+  const hasHeader = useUtilityHeaderVisible();
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { bookings, isReady, error: bookingsError } = useBookings();
   const { owner } = useProfiles();
   const { accountId } = useRole();
@@ -83,13 +86,13 @@ export function HomeScreen() {
   ).length;
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topRow}>
-          <PetsyLogo variant="primary" size={28} showWordmark />
+        <View style={[styles.topRow, hasHeader && styles.topRowEnd]}>
+          {!hasHeader ? <PetsyLogo variant="primary" size={28} showWordmark /> : null}
           <View style={styles.location}>
             <Ionicons
               color={colors.primary}
@@ -250,6 +253,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  topRowEnd: { justifyContent: "flex-end" },
   location: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,13 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { Screen } from "@/components/ui/Screen";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -22,7 +20,7 @@ const titles: Record<AppNotification["kind"], string> = {
   business_inquiry: "New customer inquiry",
 };
 
-export function NotificationsScreen() {
+export function NotificationsPanel({ onClose }: { onClose: () => void }) {
   const { role } = useRole();
   const { notifications, unreadCount, isReady, error, refresh, markRead, markAllRead } = useNotifications();
   const readyOnMount = useRef(isReady);
@@ -48,6 +46,7 @@ export function NotificationsScreen() {
       else if (item.kind === "booking_requested" || item.kind === "booking_cancelled" || item.kind === "booking_completed")
         router.push("/sitters/inbox");
       else router.push({ pathname: "/bookings/status/[id]", params: { id: item.referenceId } });
+      onClose();
     } catch {
       setActionError("Notification could not be opened. Try again.");
     } finally {
@@ -57,9 +56,16 @@ export function NotificationsScreen() {
 
   if (!role) return null;
   return <View style={styles.fill}>
-    <Screen>
-      <Text style={styles.eyebrow}>YOUR UPDATES</Text>
-      <Text style={styles.title}>Notifications</Text>
+    <View style={styles.header}>
+      <View style={styles.heading}>
+        <Text style={styles.eyebrow}>YOUR UPDATES</Text>
+        <Text style={styles.title}>Notifications</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close notifications" onPress={onClose} style={styles.close}>
+        <Ionicons name="close" size={layout.iconSize} color={colors.primary} />
+      </Pressable>
+    </View>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {unreadCount > 0 ? <Pressable accessibilityRole="button" onPress={() => { void readAll(); }} style={styles.readAll}><Text style={styles.readAllText}>Mark all as read</Text></Pressable> : null}
       {error ? <View style={styles.errorCard}>
         <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
@@ -85,16 +91,19 @@ export function NotificationsScreen() {
         </Pressable>)}
       </View>
       <View style={styles.refresh}><PrimaryButton label="Refresh notifications" onPress={() => { void refresh(); }} /></View>
-      <View style={styles.clearance} />
-    </Screen>
-    <AppTabBar active="notifications" mode={role} />
+    </ScrollView>
   </View>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  scroll: { flex: 1 },
+  content: { padding: spacing.xl, paddingBottom: spacing.xxl },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: spacing.xl, paddingBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  heading: { flex: 1, gap: spacing.xs },
+  close: { width: layout.minimumTouchTarget, height: layout.minimumTouchTarget, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.primarySoft },
   eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
-  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28, marginTop: spacing.sm, marginBottom: spacing.lg },
+  title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28 },
   list: { gap: spacing.md },
   item: { flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   unread: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
@@ -106,5 +115,4 @@ const styles = StyleSheet.create({
   readAll: { alignSelf: "flex-start", minHeight: layout.minimumTouchTarget, justifyContent: "center" },
   readAllText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
   refresh: { marginTop: spacing.lg },
-  clearance: { height: layout.floatingNavClearance },
 });
