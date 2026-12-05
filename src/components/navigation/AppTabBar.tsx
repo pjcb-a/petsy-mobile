@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { NotificationBadge } from "@/components/ui/NotificationBadge";
@@ -18,11 +18,12 @@ export function AppTabBar({
   mode: NavigationMode;
 }) {
   const { pendingRequestCount } = useNotifications();
+  const { width } = useWindowDimensions();
   const [hovered, setHovered] = useState<TabName | null>(null);
   const tabs: readonly NavigationItem[] = navigationConfig[mode].items;
 
   return (
-    <View pointerEvents="box-none" style={styles.positioner}>
+    <View pointerEvents="box-none" style={[styles.positioner, width < 360 && styles.narrowPositioner]}>
       <View accessibilityRole="tablist" style={styles.bar}>
         {tabs.map((tab) => {
           const selected = active === tab.id;
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
     bottom: spacing.md,
     alignItems: "center",
   },
+  narrowPositioner: { left: spacing.xs, right: spacing.xs },
   bar: {
     width: "100%",
     maxWidth: 430,
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
   tab: {
     flexGrow: 1,
     flexBasis: 0,
-    minWidth: 0,
+    minWidth: layout.minimumTouchTarget,
     minHeight: 56,
     borderRadius: radius.pill,
     alignItems: "center",
