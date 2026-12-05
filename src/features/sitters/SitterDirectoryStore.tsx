@@ -46,7 +46,7 @@ function toListing(profile: SitterProfile, id: string): Sitter {
 }
 
 export function SitterDirectoryProvider({ children }: PropsWithChildren) {
-  const { accountId } = useRole();
+  const { accountId, providerOperational } = useRole();
   const { sitter } = useProfiles();
   const [remote, setRemote] = useState<SavedSitter[]>([]);
   const [ratings, setRatings] = useState<Record<string, { average: number; count: number }>>({});
@@ -88,14 +88,14 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
   }, [retryLoad, sitter]);
 
   const sitters = useMemo(() => {
-    const own = sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
+    const own = providerOperational && sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
     if (!accountId) return remote.map((item) => toListing(item.profile, item.id));
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const listings = remote.map((item) => item.id === ownServerId && own
       ? own : toListing(item.profile, item.id));
     if (own && !remote.some((item) => item.id === ownServerId)) listings.unshift(own);
     return listings;
-  }, [remote, sitter, accountId]);
+  }, [remote, sitter, accountId, providerOperational]);
   const value = useMemo(() => ({ sitters, profiles: remote, ratings, isReady, error, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }

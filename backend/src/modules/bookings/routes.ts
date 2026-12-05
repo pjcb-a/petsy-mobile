@@ -267,7 +267,8 @@ export function registerBookingRoutes(
       parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
-      "select profile from public.petsy_sitter_profiles where account_id = $1",
+      `select profile from public.petsy_sitter_profiles
+       where account_id = $1 and public.petsy_provider_public_eligible(account_id)`,
       [accountId],
     );
     const profile = sitter.rows[0]?.profile;
@@ -434,6 +435,7 @@ export function registerBookingRoutes(
     const result = await pool.query<{ sitter_id: string; date: string }>(
       `select distinct sitter_id, care_date::text as date from public.petsy_booking_occupancy
        where care_date >= (now() at time zone 'Asia/Manila')::date
+         and public.petsy_provider_public_eligible(sitter_id)
        order by sitter_id, care_date::text`,
     );
     response.json({
@@ -451,7 +453,8 @@ export function registerBookingRoutes(
       count: string;
     }>(
       `select sitter_id, avg(rating_score)::text as average, count(*)::text as count
-       from public.petsy_bookings where rating_score is not null group by sitter_id`,
+       from public.petsy_bookings where rating_score is not null
+         and public.petsy_provider_public_eligible(sitter_id) group by sitter_id`,
     );
     response.json({
       ratings: result.rows.map((row) => ({
@@ -488,7 +491,7 @@ export function registerBookingRoutes(
                from public.petsy_pets pet where pet.owner_id = profile.account_id), '[]'::jsonb) as pets
            from public.petsy_owner_profiles profile
            join public.petsy_accounts account on account.id = profile.account_id
-           where profile.account_id = $1 and account.active_role = 'owner'
+           where profile.account_id = $1 and account.active_role = 'pet_owner'
            for update of profile`,
           [userId],
         );
@@ -503,7 +506,11 @@ export function registerBookingRoutes(
             "You cannot book your own sitter listing.",
           );
         const sitter = await client.query<SitterRow>(
-          "select profile from public.petsy_sitter_profiles where account_id = $1 for update",
+          `select sitter.profile from public.petsy_sitter_profiles sitter
+           join public.petsy_provider_statuses state on state.account_id = sitter.account_id
+           where sitter.account_id = $1
+             and public.petsy_provider_public_eligible(sitter.account_id)
+           for update of sitter, state`,
           [sitterId],
         );
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
@@ -662,10 +669,10 @@ export function registerBookingRoutes(
           "select active_role from public.petsy_accounts where id = $1",
           [userId],
         );
-        if (actor.rows[0]?.active_role !== (sitterAction ? "sitter" : "owner"))
+        if (actor.rows[0]?.active_role !== (sitterAction ? "pet_sitter" : "pet_owner"))
           throw new BookingError(
             403,
-            "Choose the matching role before changing this booking.",
+            "This account role cannot change this booking.",
           );
         if (
           sitterAction
@@ -862,7 +869,7 @@ export function registerBookingRoutes(
            rated_at = now(), updated_at = now(), revision = nextval('public.petsy_booking_revision_seq')
          where id = $1 and owner_id = $2 and status = 'completed' and rating_score is null
            and exists (select 1 from public.petsy_accounts account
-                       where account.id = $2 and account.active_role = 'owner')
+                       where account.id = $2 and account.active_role = 'pet_owner')
          returning ${columns}`,
         [id, userId, parsed.data.score, parsed.data.comment],
       );
@@ -899,7 +906,7 @@ export function registerBookingRoutes(
         .status(
           !current
             ? 404
-            : current.owner_id !== userId || current.active_role !== "owner"
+            : current.owner_id !== userId || current.active_role !== "pet_owner"
               ? 403
               : 409,
         )
@@ -908,8 +915,8 @@ export function registerBookingRoutes(
             ? "Booking unavailable."
             : current.owner_id !== userId
               ? "Only the booking owner can rate this sitter."
-              : current.active_role !== "owner"
-                ? "Choose the owner role before rating."
+              : current.active_role !== "pet_owner"
+                ? "A Pet Owner account is required to rate this booking."
                 : "This booking is not ready for a new rating.",
         });
       return;

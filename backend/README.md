@@ -1,6 +1,6 @@
 # Petsy API
 
-This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet text and private pet photo paths, sitter listings and schedules, booking requests and ratings, business listings with image paths, private business inquiries, and business reviews. Pet files use owner-only Supabase Storage; business and service images use a separate authenticated-readable bucket.
+This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet profiles, provider listings and schedules, bookings and ratings, business inquiries, and reviews. Supabase Storage holds private pet and provider images; V2 Storage policies restrict reads and writes by account role and provider eligibility.
 
 ## Source layout
 
@@ -11,7 +11,7 @@ src/
   app.test.ts              Whole-app behavior checks
   infrastructure/          Environment config, PostgreSQL, authentication, health
   modules/
-    accounts/              Account and active-role endpoints
+    accounts/              Assigned account-role and Admin status endpoints
     owners/                Owner and pet profile endpoints and validation
     sitters/               Sitter profiles, schedules, availability, validation
     bookings/              Booking endpoints and authoritative booking rules
@@ -27,7 +27,7 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 ## Configure
 
 1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.
-2. Apply [`0001_accounts_and_owner_profiles.sql`](migrations/0001_accounts_and_owner_profiles.sql) through [`0014_interval_booking_occupancy.sql`](migrations/0014_interval_booking_occupancy.sql) in numeric order in the Supabase SQL editor. The API's database connection must be able to read and write the app tables; public Data API roles have no access to them. Migrations 0006–0007 create private 5 MB image buckets and Storage policies. Migration 0008 assigns monotonic revisions to existing and new bookings. Migration 0009 adds private business inquiries. Migration 0010 adds a private, retryable email outbox. Migration 0011 adds inquiry handling and account-scoped in-app notifications. Migration 0012 adds optional sitter picture and business logo references, plus a separate private 5 MB profile image bucket. Only an owner's role-specific folder accepts uploads; public signed reads require a saved profile reference. Migration 0013 adds validated multi-window storage and child booking schedule records; accepted bookings now write Manila-time appointment records there. Migration 0014 permits multiple nonconflicting appointments on a care date. Apply through 0014 before running the current backend app. Proposed V2 migrations [`0015`](migrations/0015_v2_account_roles_and_sitter_classification.sql), [`0016`](migrations/0016_v2_provider_applications.sql), and [`0017`](migrations/0017_v2_provider_statuses.sql) have not been deployed; deploy them only with coordinated V2 API changes.
+2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0018`](migrations/0018_v2_auth_and_access.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0018 are staged and have **not** been applied to the connected project. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
 3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
 4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
 
@@ -51,7 +51,9 @@ npm ci
 npm run dev
 ```
 
-In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required app tables, notification table, inquiry handling column, business image column, or booking revision schema are missing. It does not verify Supabase Storage buckets or policies.
+In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required V2 tables, columns, or public eligibility function are missing. It does not verify Supabase Storage buckets or policies.
+
+To provision an Admin **after** applying migration 0018, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend process environment, then run `npm run provision:admin` from `backend/` in a trusted local/server environment. The script uses Supabase Auth Admin `createUser`, supplies the role through server-controlled `app_metadata`, and verifies the resulting Petsy account row. Keep the service key and password out of mobile/public environment variables and source control. The minimal `/v1/admin/status` endpoint verifies authorization; the Admin dashboard and review actions are future work.
 
 ## Current API
 
@@ -60,8 +62,9 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 | Route | Purpose |
 | --- | --- |
 | `GET /health` | PostgreSQL connection and core app schema readiness |
-| `GET /v1/me` | Read account ID and active workspace |
-| `PUT /v1/me/role` | Set the active `owner`, `sitter`, or `pet-business` workspace for the same account |
+| `GET /v1/me` | Read the resolved canonical role, migration restriction, and provider operation eligibility |
+| `PUT /v1/me/role` | Retired; always rejects self-service role changes |
+| `GET /v1/admin/status` | Minimal Admin-only authorization check |
 | `GET /v1/me/owner` | Read owner profile and pets |
 | `PUT /v1/me/owner` | Validate and save owner profile and pets in one transaction |
 | `GET /v1/me/business` | Read the signed-in account's business |

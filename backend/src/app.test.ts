@@ -22,7 +22,7 @@ test("API requires a verified token and writes owner data in one transaction", a
   let connects = 0;
   let schemaReady = true;
   let databaseAvailable = true;
-  let savedRole: string | null = null;
+  let savedRole: string | null = "pet_owner";
   const client = {
     query: async (sql: string) => { queries.push(sql); return { rows: [] }; },
     release: () => undefined,
@@ -35,11 +35,7 @@ test("API requires a verified token and writes owner data in one transaction", a
         return { rows: [{ ready: schemaReady }] };
       }
       if (sql.includes("select active_role"))
-        return { rows: savedRole === null ? [] : [{ active_role: savedRole }] };
-      if (sql.includes("insert into public.petsy_accounts")) {
-        savedRole = values?.[1] as string;
-        return { rows: [{ active_role: savedRole }] };
-      }
+        return { rows: savedRole === null ? [] : [{ active_role: savedRole, migration_resolution_required: false }] };
       return { rows: [] };
     },
     connect: async () => { connects++; return client; },
@@ -83,37 +79,26 @@ test("API requires a verified token and writes owner data in one transaction", a
 
     const newAccount = await fetch(`${base}/v1/me`, { headers: { Authorization: "Bearer valid" } });
     assert.equal(newAccount.status, 200);
-    assert.deepEqual(await newAccount.json(), { accountId, role: null });
+    assert.deepEqual(await newAccount.json(), { accountId, role: "pet_owner", restricted: false, providerOperational: false });
     assert.equal(queries.filter((sql) => sql.includes("insert into public.petsy_accounts")).length, 0);
     const invalidRole = await fetch(`${base}/v1/me/role`, { method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ role: "admin" }) });
-    assert.equal(invalidRole.status, 422);
+    assert.equal(invalidRole.status, 403);
     const role = await fetch(`${base}/v1/me/role`, { method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ role: "owner" }) });
-    assert.equal(role.status, 200);
-    assert.deepEqual(await role.json(), { accountId, role: "owner" });
-    const repeatedRole = await fetch(`${base}/v1/me/role`, { method: "PUT",
-      headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "owner" }) });
-    assert.equal(repeatedRole.status, 200);
+    assert.equal(role.status, 403);
     const changedRole = await fetch(`${base}/v1/me/role`, { method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ role: "sitter" }) });
-    assert.equal(changedRole.status, 200);
-    assert.deepEqual(await changedRole.json(), { accountId, role: "sitter" });
+    assert.equal(changedRole.status, 403);
     const businessRole = await fetch(`${base}/v1/me/role`, { method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ role: "pet-business" }) });
-    assert.equal(businessRole.status, 200);
-    assert.deepEqual(await businessRole.json(), { accountId, role: "pet-business" });
-    const ownerAgain = await fetch(`${base}/v1/me/role`, { method: "PUT",
-      headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "owner" }) });
-    assert.equal(ownerAgain.status, 200);
+    assert.equal(businessRole.status, 403);
     const me = await fetch(`${base}/v1/me`, { headers: { Authorization: "Bearer valid" } });
-    assert.deepEqual(await me.json(), { accountId, role: "owner" });
+    assert.deepEqual(await me.json(), { accountId, role: "pet_owner", restricted: false, providerOperational: false });
     const emptyOwner = await fetch(`${base}/v1/me/owner`, { headers: { Authorization: "Bearer valid" } });
     assert.deepEqual(await emptyOwner.json(), { owner: null });
 
@@ -132,22 +117,14 @@ test("API requires a verified token and writes owner data in one transaction", a
         ageRange: null, breed: "Mixed breed", temperament: "Playful",
         details: "Enjoys short walks.", careNeeds: "", imageUri: null }],
     };
-    const sitterWorkspace = await fetch(`${base}/v1/me/role`, { method: "PUT",
-      headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "sitter" }),
-    });
-    assert.equal(sitterWorkspace.status, 200);
+    savedRole = "pet_sitter";
     const wrongRoleOwner = await fetch(`${base}/v1/me/owner`, {
       method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify(owner),
     });
     assert.equal(wrongRoleOwner.status, 403);
-    const ownerWorkspace = await fetch(`${base}/v1/me/role`, { method: "PUT",
-      headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "owner" }),
-    });
-    assert.equal(ownerWorkspace.status, 200);
+    savedRole = "pet_owner";
     const otherAccountPhoto = await fetch(`${base}/v1/me/owner`, {
       method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },

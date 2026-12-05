@@ -23,7 +23,7 @@ test("notification counts and reads stay within the verified account and active 
   const calls: { sql: string; values?: unknown[] }[] = [];
   let readAt: Date | null = null;
   let inquiryReadAt: Date | null = null;
-  let sitterRole = "sitter";
+  let sitterRole = "pet_sitter";
   const notification = {
     id: notificationId, kind: "booking_requested", reference_id: bookingId,
     created_at: new Date("2026-11-22T08:00:00Z"), read_at: readAt,
@@ -31,14 +31,15 @@ test("notification counts and reads stay within the verified account and active 
   const pool = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
-      if (sql.includes("select active_role from public.petsy_accounts"))
-        return { rows: [{ active_role: values?.[0] === sitterId ? sitterRole : values?.[0] === businessId ? "pet-business" : "owner" }] };
+      if (sql.includes("select active_role"))
+        return { rows: [{ active_role: values?.[0] === sitterId ? sitterRole : values?.[0] === businessId ? "pet_business_owner" : "pet_owner",
+          migration_resolution_required: false }] };
       if (sql.includes("select id, kind, reference_id"))
-        return { rows: values?.[0] === sitterId && values?.[1] === "sitter" ? [{ ...notification, read_at: readAt }]
-          : values?.[0] === businessId && values?.[1] === "pet-business"
+        return { rows: values?.[0] === sitterId && values?.[1] === "pet_sitter" ? [{ ...notification, read_at: readAt }]
+          : values?.[0] === businessId && values?.[1] === "pet_business_owner"
             ? [{ ...notification, kind: "business_inquiry", read_at: inquiryReadAt }] : [] };
       if (sql.includes("count(*)::text as count from public.petsy_notifications"))
-        return { rows: [{ count: values?.[0] === sitterId && values?.[1] === "sitter" && !readAt
+        return { rows: [{ count: values?.[0] === sitterId && values?.[1] === "pet_sitter" && !readAt
           ? "1" : values?.[0] === businessId && !inquiryReadAt ? "1" : "0" }] };
       if (sql.includes("count(*)::text as count from public.petsy_business_inquiries"))
         return { rows: [{ count: values?.[0] === businessId ? "2" : "0" }] };
@@ -48,11 +49,11 @@ test("notification counts and reads stay within the verified account and active 
         return { rows: [] };
       }
       if (sql.includes("set read_at = now()")) {
-        if (values?.[0] === sitterId && sitterRole === "sitter") readAt = new Date("2026-11-22T09:00:00Z");
+        if (values?.[0] === sitterId && sitterRole === "pet_sitter") readAt = new Date("2026-11-22T09:00:00Z");
         return { rows: [] };
       }
       if (sql.includes("update public.petsy_notifications")) {
-        if (values?.[0] !== notificationId || values?.[1] !== sitterId || sitterRole !== "sitter") return { rows: [] };
+        if (values?.[0] !== notificationId || values?.[1] !== sitterId || sitterRole !== "pet_sitter") return { rows: [] };
         readAt ??= new Date("2026-11-22T09:00:00Z");
         return { rows: [{ ...notification, read_at: readAt }] };
       }
@@ -76,7 +77,7 @@ test("notification counts and reads stay within the verified account and active 
     assert.equal(sitter.status, 200);
     const initial = await sitter.json() as { accountId: string; role: string; unreadCount: number; notifications: { id: string }[] };
     assert.equal(initial.accountId, sitterId);
-    assert.equal(initial.role, "sitter");
+    assert.equal(initial.role, "pet_sitter");
     assert.equal(initial.unreadCount, 1);
     assert.equal(initial.notifications[0]?.id, notificationId);
     const owner = await get("owner");
@@ -113,7 +114,7 @@ test("notification counts and reads stay within the verified account and active 
     assert.equal((await get("sitter").then((response) => response.json()) as { unreadCount: number }).unreadCount, 1);
     assert.equal((await fetch(`${base}/v1/me/notifications/read-all`, { method: "PUT", headers: { Authorization: "Bearer sitter" } })).status, 200);
     assert.equal((await get("sitter").then((response) => response.json()) as { unreadCount: number }).unreadCount, 0);
-    sitterRole = "owner";
+    sitterRole = "pet_owner";
     assert.equal((await read("sitter")).status, 404);
     assert.ok(calls.some(({ sql, values }) => sql.includes("notification.recipient_id = $2") && values?.[1] === sitterId));
   } finally {

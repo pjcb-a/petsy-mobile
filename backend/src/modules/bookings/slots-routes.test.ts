@@ -37,7 +37,9 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
   const reservations: { starts_at: string; ends_at: string; service_name: string; pet_count: number }[] = [];
   const pool = { query: async (sql: string, values: unknown[] = []) => {
     queries.push({ sql, values });
-    if (sql.includes("from public.petsy_sitter_profiles where account_id"))
+    if (sql.includes("select active_role, migration_resolution_required"))
+      return { rows: [{ active_role: "pet_owner", migration_resolution_required: false }] };
+    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id"))
       return { rows: values[0] === sitterId ? [{ profile }]
         : values[0] === otherSitterId ? [{ profile: otherProfile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
@@ -84,8 +86,9 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
         slots: [{ start: "09:00", end: "10:00", overnight: false }] },
       { date: second, windows: [], slots: [] },
     ]);
-    assert.equal(queries.length, 4);
-    assert.ok(queries.every((item) => item.values[0] === sitterId));
+    assert.equal(queries.length, 5);
+    assert.ok(queries.filter((item) => !item.sql.includes("select active_role, migration_resolution_required"))
+      .every((item) => item.values[0] === sitterId));
     occupied.add(first);
     const booked = await call(sitterId, [first]);
     assert.deepEqual((await booked.json() as typeof body).availability[0].slots, []);

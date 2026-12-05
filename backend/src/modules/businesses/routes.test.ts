@@ -33,6 +33,8 @@ test("business API derives ownership and review identity from the verified sessi
   const pool = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
+      if (sql.includes("select active_role, migration_resolution_required"))
+        return { rows: [{ active_role: values?.[0] === ownerId ? "pet_owner" : "pet_business_owner", migration_resolution_required: false }] };
       if (sql.includes("from auth.users")) return { rows: [{ email: `${values?.[0]}@example.com` }] };
       if (sql.includes("insert into public.petsy_email_outbox")) {
         emailEvents.push(values?.[0] as string);
@@ -46,9 +48,9 @@ test("business API derives ownership and review identity from the verified sessi
         return { rows: [businessRow] };
       }
       if (sql.includes("from public.petsy_businesses where account_id")) return { rows: values?.[0] === businessOwnerId ? [businessRow] : [] };
-      if (sql.includes("from public.petsy_businesses order by")) return { rows: [businessRow] };
       if (sql.includes("insert into public.petsy_business_reviews")) return { rows: [reviewRow] };
-      if (sql.includes("from public.petsy_business_reviews order by")) return { rows: [reviewRow] };
+      if (sql.includes("from public.petsy_businesses") && sql.includes("petsy_provider_public_eligible")) return { rows: [businessRow] };
+      if (sql.includes("from public.petsy_business_reviews") && sql.includes("petsy_provider_public_eligible")) return { rows: [reviewRow] };
       return { rows: [] };
     },
   } as unknown as pg.Pool;
@@ -73,7 +75,7 @@ test("business API derives ownership and review identity from the verified sessi
       headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
       body: JSON.stringify(input) });
     assert.equal(denied.status, 403);
-    assert.deepEqual(calls.find((call) => call.sql.includes("insert into public.petsy_businesses"))?.values?.[0], ownerId);
+    assert.equal(calls.some((call) => call.sql.includes("insert into public.petsy_businesses")), false);
     const photo = `${businessOwnerId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`;
     const wrongOwner = await fetch(`${base}/v1/me/business`, { method: "PUT",
       headers: { Authorization: "Bearer business", "Content-Type": "application/json" },

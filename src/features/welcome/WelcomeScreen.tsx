@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Pressable,
@@ -46,15 +46,17 @@ export function WelcomeScreen() {
   const desktop = width >= 900;
   const narrow = width < 360;
   const compactDesktop = desktop && width < 1100;
-  const { role } = useRole();
+  const { role, providerOperational } = useRole();
   const { user } = useAuth();
   const accountRoute =
     role === "owner"
       ? "/home"
       : role === "sitter"
-        ? "/sitters/home"
+        ? providerOperational ? "/sitters/home" : "/settings"
         : role === "pet-business"
-          ? "/business/home"
+          ? providerOperational ? "/business/home" : "/settings"
+          : role === "admin"
+            ? "/admin"
           : user
             ? "/choose-role"
             : "/sign-in";
@@ -93,7 +95,7 @@ export function WelcomeScreen() {
             ) : null}
             <MotionPressable
               accessibilityRole="button"
-              onPress={() => router.push(accountRoute)}
+              onPress={() => router.push(accountRoute as Href)}
               style={styles.signIn}
             >
               <Text style={styles.signInText}>

@@ -12,7 +12,6 @@ import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
-import { WorkspaceOptions } from "@/features/roles/WorkspaceOptions";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -230,7 +229,6 @@ export function HomeScreen() {
         ) : (
           <EmptyState compact icon="storefront-outline" title="No businesses available yet" description={isBackendConfigured ? "Published business profiles will appear here." : "Business profiles created on this device will appear here."} />
         )}
-        <WorkspaceOptions providersOnly />
       </ScrollView>
     </SafeAreaView>
   );

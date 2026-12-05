@@ -1,6 +1,6 @@
 # Petsy V2 specification
 
-**Status:** approved business direction; Phase 01 source audit complete and Phase 02 data model staged but not deployed. The existing app still uses switchable owner, sitter, and business workspaces. Nothing in this directory claims that V2 is implemented.
+**Status:** approved business direction; Phase 01 audit complete, Phase 02 data model and Phase 03 access changes staged but not deployed. Migrations 0015–0018 have not been applied. Admin review and separate provider registration remain future work.
 
 ## Read by task
 

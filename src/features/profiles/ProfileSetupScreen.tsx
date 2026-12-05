@@ -1,4 +1,4 @@
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams, type Href } from "expo-router";
 import { ActivityIndicator, Text } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -21,7 +21,7 @@ export function ProfileSetupScreen() {
     bookingSitterId?: string;
     inquiryBusinessId?: string;
   }>();
-  const { role, accountId, isReady: roleReady } = useRole();
+  const { role, restricted, accountId, isReady: roleReady } = useRole();
   const { user, isReady: authReady } = useAuth();
   const metadata = user?.user_metadata;
   const registeredName = typeof metadata?.full_name === "string" ? metadata.full_name : typeof metadata?.name === "string" ? metadata.name : "";
@@ -57,7 +57,8 @@ export function ProfileSetupScreen() {
       </Screen>
     );
   }
-  if (!role) return <Redirect href="/choose-role" />;
+  if (!role || restricted) return <Redirect href="/choose-role" />;
+  if (role === "admin") return <Redirect href={"/admin" as Href} />;
   if (
     role === "pet-business" &&
     business &&

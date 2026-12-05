@@ -1,5 +1,5 @@
 import { useBookings } from "@/features/bookings/BookingStore";
-import { useRole, type AppRole } from "@/features/roles/RoleStore";
+import { useRole, workspaceForRole } from "@/features/roles/RoleStore";
 import { apiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import type { PropsWithChildren } from "react";
@@ -41,7 +41,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     .filter((booking) => role === "sitter" ? booking.sitterId === activeSitterId
       : role === "owner" ? booking.ownerAccountId === accountId : false)
     .map((booking) => `${booking.id}:${booking.status}`).join("|");
-  const key = accountId && role ? `${accountId}:${role}` : null;
+  const key = accountId && role && role !== "admin" ? `${accountId}:${role}` : null;
   const [loaded, setLoaded] = useState<{ key: string; data: NotificationResponse } | null>(null);
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const refreshVersion = useRef(0);
@@ -55,8 +55,8 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     if (!isBackendConfigured || !key) return;
     const version = ++refreshVersion.current;
     try {
-      const next = await apiRequest<NotificationResponse & { accountId: string; role: AppRole }>("/v1/me/notifications");
-      if (`${next.accountId}:${next.role}` !== key) throw new Error("Notification workspace changed.");
+      const next = await apiRequest<NotificationResponse & { accountId: string; role: unknown }>("/v1/me/notifications");
+      if (`${next.accountId}:${workspaceForRole(next.role)}` !== key) throw new Error("Notification workspace changed.");
       if (version === refreshVersion.current && key === currentKey.current) {
         setLoaded({ key, data: next });
         setLoadError(null);

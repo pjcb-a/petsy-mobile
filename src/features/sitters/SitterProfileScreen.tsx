@@ -197,8 +197,7 @@ export function SitterProfileScreen({
       </View></> : role !== "owner" ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         {isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
-        <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Open your pet owner workspace to request care."}</Text></View>
-        {sitter.id !== CURRENT_SITTER_ID ? <PrimaryButton label="Open pet owner workspace" onPress={() => router.push({ pathname: "/settings", params: { bookingSitterId: sitter.id } })} /> : null}
+        <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Care requests require a separate Pet Owner account."}</Text></View>
       </View></> : remoteListing ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         <AvailabilityCalendar sitterId={sitter.id} />

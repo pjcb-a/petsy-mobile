@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 
 import type { AppRole } from "@/features/roles/RoleStore";
 
-export type NavigationMode = AppRole | "visitor";
+export type NavigationMode = AppRole | "provider-pending" | "visitor";
 export type TabName = "home" | "dashboard" | "sitters" | "stores" | "bookings" | "inbox" | "calendar" | "requests" | "settings";
 
 export type NavigationItem = {
@@ -60,6 +60,23 @@ export const navigationConfig = {
       { id: "dashboard", label: "Home", href: "/business/home", icon: "storefront-outline", activeIcon: "storefront", matches: (path) => path === "/business/home", access: "pet-business" },
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
       { id: "requests", label: "Requests", href: "/business/inquiries", icon: "mail-outline", activeIcon: "mail", matches: (path) => path === "/business/inquiries", access: "pet-business", badge: "pending-requests" },
+      { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
+    ],
+  },
+  "provider-pending": {
+    items: [
+      { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
+      { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
+      { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
+      { id: "settings", label: "Status", href: "/settings", icon: "person-outline", activeIcon: "person", matches: isSettings, access: "authenticated" },
+    ],
+  },
+  admin: {
+    items: [
+      { id: "dashboard", label: "Admin", href: "/admin" as Href, icon: "shield-outline", activeIcon: "shield", matches: (path) => path === "/admin", access: "admin" },
+      { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
+      { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
+      { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
       { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
     ],
   },

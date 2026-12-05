@@ -82,6 +82,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: [] };
     }
     if (sql.includes("from auth.users")) return { rows: [{ email: `${values[0]}@example.com` }] };
+    if (sql.includes("select active_role, migration_resolution_required"))
+      return { rows: [{ active_role: roles.get(values[0] as string) === "owner" ? "pet_owner" : "pet_sitter",
+        migration_resolution_required: false }] };
+    if (sql.includes("select public.petsy_provider_public_eligible")) return { rows: [{ eligible: true }] };
     if (sql.includes("insert into public.petsy_email_outbox")) {
       emailEvents.push(values[0] as string);
       return { rows: [] };
@@ -98,7 +102,9 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
         ],
       }] : [] };
     }
-    if (sql.includes("from public.petsy_sitter_profiles where account_id = $1"))
+    if (sql.includes("select sitter.profile from public.petsy_sitter_profiles sitter"))
+      return { rows: values[0] === sitterId ? [{ profile }] : [] };
+    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id = $1"))
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
       return { rows: dateOverrides.filter((item) => (values[1] as string[]).includes(item.date)) };
@@ -138,7 +144,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     if (sql.includes("where id = $1 for update"))
       return { rows: bookings.filter((row) => row.id === values[0]).map((row) => ({ ...row })) };
     if (sql.includes("select active_role from public.petsy_accounts"))
-      return { rows: [{ active_role: roles.get(values[0] as string) ?? null }] };
+      return { rows: [{ active_role: roles.get(values[0] as string) === "owner" ? "pet_owner" : "pet_sitter" }] };
     if (sql.includes("insert into public.petsy_booking_occupancy")) {
       const days = values[2] as string[];
       if (collisionAtInsert || days.some((day) => occupancy.get(day)?.has(values[1] as string))) {
@@ -196,7 +202,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     }
     if (sql.includes("from public.petsy_bookings booking join public.petsy_accounts")) {
       const row = bookings.find((item) => item.id === values[0]);
-      return { rows: row ? [{ owner_id: row.owner_id, status: row.status, rating_score: row.rating_score, active_role: roles.get(row.owner_id) }] : [] };
+      return { rows: row ? [{ owner_id: row.owner_id, status: row.status, rating_score: row.rating_score,
+        active_role: roles.get(row.owner_id) === "owner" ? "pet_owner" : "pet_sitter" }] : [] };
     }
     if (sql.includes("avg(rating_score)")) {
       const scores = bookings.filter((row) => row.rating_score !== null).map((row) => row.rating_score!);

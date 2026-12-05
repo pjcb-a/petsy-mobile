@@ -34,7 +34,7 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
       "select active_role from public.petsy_accounts where id = $1",
       [accountId],
     );
-    if (account.rows[0]?.active_role !== "owner") {
+    if (account.rows[0]?.active_role !== "pet_owner") {
       response.status(403).json({ error: "Only pet owner accounts can save pet profiles." });
       return;
     }

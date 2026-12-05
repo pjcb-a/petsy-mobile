@@ -55,7 +55,9 @@ const businessColumns = "account_id, name, description, address, image_paths, lo
 export function registerBusinessRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
   app.get("/v1/businesses", async (_request, response) => {
     const result = await pool.query<BusinessRow>(
-      `select ${businessColumns} from public.petsy_businesses order by updated_at desc, account_id`,
+      `select ${businessColumns} from public.petsy_businesses
+       where public.petsy_provider_public_eligible(account_id)
+       order by updated_at desc, account_id`,
     );
     const businesses = result.rows.map(toBusiness);
     response.json({ businesses: response.locals.userId ? businesses : businesses.map((business) => ({
@@ -94,7 +96,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
     const result = await pool.query<BusinessRow>(
       `insert into public.petsy_businesses (account_id, name, description, address, image_paths, logo_path, services)
        select id, $2, $3, $4, $5::jsonb, $6, $7::jsonb from public.petsy_accounts
-       where id = $1 and active_role = 'pet-business'
+       where id = $1 and active_role = 'pet_business_owner'
        on conflict (account_id) do update set name = excluded.name,
          description = excluded.description, address = excluded.address,
          image_paths = excluded.image_paths,
@@ -106,7 +108,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
         business.logoPath !== undefined],
     );
     if (!result.rows[0]) {
-      response.status(403).json({ error: "Choose the pet-business role before saving." });
+      response.status(403).json({ error: "A Pet Business Owner account is required to save this profile." });
       return;
     }
     response.json({ business: toBusiness(result.rows[0]) });
@@ -115,7 +117,9 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
   app.get("/v1/business-reviews", async (_request, response) => {
     const result = await pool.query<ReviewRow>(
       `select id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at
-       from public.petsy_business_reviews order by created_at desc, id`,
+       from public.petsy_business_reviews
+       where public.petsy_provider_public_eligible(business_owner_id)
+       order by created_at desc, id`,
     );
     const viewerId = response.locals.userId as string;
     response.json({ reviews: result.rows.map((row) => toReview(row, viewerId)) });
@@ -146,7 +150,8 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
          from public.petsy_businesses business
          join public.petsy_owner_profiles owner on owner.account_id = $2
          join public.petsy_accounts account on account.id = owner.account_id
-         where business.account_id = $1 and account.active_role = 'owner'
+         where business.account_id = $1 and account.active_role = 'pet_owner'
+           and public.petsy_provider_public_eligible(business.account_id)
          on conflict (business_owner_id, reviewer_id) do nothing
          returning id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at`,
         [ownerId, reviewerId, parsed.data.score, parsed.data.comment],
@@ -168,7 +173,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
         `select exists(select 1 from public.petsy_businesses where account_id = $1) as business_exists,
           exists(select 1 from public.petsy_owner_profiles owner
             join public.petsy_accounts account on account.id = owner.account_id
-            where owner.account_id = $2 and account.active_role = 'owner') as owner_ready,
+            where owner.account_id = $2 and account.active_role = 'pet_owner') as owner_ready,
           exists(select 1 from public.petsy_business_reviews
             where business_owner_id = $1 and reviewer_id = $2) as reviewed`,
         [ownerId, reviewerId],

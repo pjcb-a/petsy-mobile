@@ -14,7 +14,7 @@ export type AccountStatus =
   | "invalid-session"
   | "unavailable"
   | "resolving-role"
-  | "needs-role"
+  | "restricted"
   | "resolving-profile"
   | "profile-error"
   | "needs-profile"
@@ -22,7 +22,7 @@ export type AccountStatus =
 
 export function useAccountState() {
   const { user, isReady: authReady, error: authError, sessionIssue } = useAuth();
-  const { role, accountId, isReady: roleReady, error: roleError } = useRole();
+  const { role, restricted, providerOperational, accountId, isReady: roleReady, error: roleError } = useRole();
   const { owner, sitter, business, isReady: profilesReady, error: profileError } = useProfiles();
 
   let status: AccountStatus;
@@ -38,7 +38,7 @@ export function useAccountState() {
   else if (roleError || accountId !== user.id) {
     status = "unavailable";
     error = roleError ?? "Your account could not be loaded. Please try again.";
-  } else if (!role) status = "needs-role";
+  } else if (restricted || !role) status = "restricted";
   else {
     activeRole = role;
     if (!profilesReady && !profileError) status = "resolving-profile";
@@ -46,7 +46,7 @@ export function useAccountState() {
       status = "profile-error";
       error = profileError;
     } else {
-      const complete = role === "owner"
+      const complete = role === "admin" ? true : role === "owner"
         ? hasCompleteOwnerProfile(owner)
         : role === "sitter"
           ? hasCompleteSitterProfile(sitter)
@@ -55,7 +55,10 @@ export function useAccountState() {
     }
   }
 
-  const navigationMode: AppRole | "visitor" | null = activeRole ?? (status === "visitor" ? "visitor" : null);
+  const navigationMode: AppRole | "provider-pending" | "visitor" | null =
+    activeRole === "sitter" || activeRole === "pet-business"
+      ? providerOperational ? activeRole : "provider-pending"
+      : activeRole ?? (status === "visitor" ? "visitor" : null);
 
   return {
     status,

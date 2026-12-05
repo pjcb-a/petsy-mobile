@@ -41,8 +41,8 @@ These are **not approved requirements** and must not be inferred from the curren
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
 | O-05 | Criteria and rollout timing for future independent sitter onboarding | Independent sitter launch |
 | O-06 | Exact provider evidence and review standards; appeal/re-review details beyond approved transitions | Admin/onboarding implementation detail |
-| O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Single-role data migration |
+| O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Restoring those accounts' operational access |
 | O-08 | Pet Nanny response process and communications, without internal worker assignment | Partner booking release |
-| O-09 | Exact trusted provider/Admin provisioning mechanism and independent-sitter launch eligibility; role assignment policy is approved | Provider registration implementation |
+| O-09 | Exact trusted provider provisioning path and independent-sitter launch eligibility; Admin uses a staged server-only Auth Admin script | Provider registration implementation |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.

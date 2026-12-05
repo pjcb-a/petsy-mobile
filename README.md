@@ -1,12 +1,12 @@
 # Petsy
 
-Petsy is an Expo Router mobile marketplace for pet care. The current app opens to a public catalog where visitors can browse published sitter and business listings. Sitter requests and business inquiries prompt sign-in at the action and resume with the selected listing. The current implementation lets one authenticated account open owner, sitter, and business workspaces. Supabase Auth and Storage plus an Express/PostgreSQL API persist profiles, listings, sitter bookings and ratings, business inquiries, and reviews. Business inquiries are not confirmed bookings. The app checks for sitter booking changes while active and on foreground return; manual refresh is available.
+Petsy is an Expo Router mobile marketplace for pet care. Visitors can browse public sitter and business listings; owner requests and inquiries prompt sign-in at the action. The Phase 03 code resolves one assigned role per account and gates workspaces through Supabase Auth and an Express/PostgreSQL API. Supabase Storage holds private pet and provider images. Profiles, listings, sitter bookings and ratings, business inquiries, and reviews remain persisted. These changes require staged migrations 0015–0018 and have not been deployed to the connected project.
 
 ## Petsy V2 target
 
 V2 will give each authenticated account exactly one role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. Public browsing remains available without an account. Pet Sitters and Pet Business Owners will have separate onboarding and must complete it and receive authorization before using an operational dashboard or appearing publicly. Pet Sitter providers will be classified as independent or organization, with verification and partnership status recorded separately. The long-term marketplace is hybrid.
 
-Pet Nanny is the primary sitting partner for the initial V2 release: one organization-classified Pet Sitter account, one public provider profile, and owner requests directed to that account. Pet Nanny handles individual sitter assignment outside Petsy. These V2 changes are **planned, not implemented**. See the [V2 documentation index](docs/v2/README.md), [business rules](docs/v2/requirements/business-rules.md), and [implementation roadmap](docs/v2/planning/roadmap.md).
+Pet Nanny is the primary sitting partner for the initial V2 release: one organization-classified Pet Sitter account, one public provider profile, and owner requests directed to that account. Pet Nanny handles individual sitter assignment outside Petsy. Admin review, separate provider registration, Pet Nanny provisioning, and partner booking policy remain future work. See the [V2 documentation index](docs/v2/README.md), [business rules](docs/v2/requirements/business-rules.md), and [implementation roadmap](docs/v2/planning/roadmap.md).
 
 ## Supabase configuration
 
@@ -27,7 +27,7 @@ For email confirmation, configure Supabase Auth to use your custom SMTP provider
 
 The app passes the callback URL to Supabase during sign-up. Use normal email/password sign-up rather than the Admin Invite User action.
 
-Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. Apply the current application migrations through `0014` in numeric order before running the API; proposed V2 migrations `0015`–`0017` are not deployed. The API's `/health` endpoint checks its database connection and core tables; it does not check Storage policies. See [backend setup](backend/README.md).
+Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. The Phase 03 API requires migrations `0015`–`0018` in order; they are staged and not deployed to the connected project. Coordinate their application with the API/mobile release and the [migration plan](docs/v2/architecture/data-and-migration.md). The API's `/health` endpoint checks its database connection and V2 schema; it does not check Storage policies. See [backend setup](backend/README.md).
 
 ## Run the app
 

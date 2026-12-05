@@ -25,11 +25,13 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Define separate model-only development fixtures for owner, sitter, business, Admin, and Pet Nanny, plus provider status scenarios; do not seed credentials or real accounts.
 - [ ] Verify new-account role assignment and restricted provisioning through trusted endpoints in the foundation phase.
 
-## Next — foundation enforcement
+## Phase 03 — authentication and access
 
-- [ ] Each authenticated V2 account has one server-enforced role; visitors browse authorized public profiles without a role.
-- [ ] Self-service role acquisition and ordinary switching are unavailable in UI and API; existing accounts are reconciled without silent data loss.
-- [ ] Incomplete or unauthorized providers cannot enter operational dashboards, mutate operational data, or appear publicly.
+- [x] API workspace routes use the persisted canonical role; visitor reads remain public and unresolved accounts are denied protected access in mocked route tests.
+- [x] The role mutation API rejects ordinary writes; app role/navigation state loads from `/v1/me`, and self-service workspace controls are removed.
+- [x] Provider operation routes and public reads consult the centralized eligibility predicate; pending providers may read their own setup/profile only.
+- [x] Admin access uses a dedicated role guard and a server-only provisioning script; no public Admin registration route exists.
+- [ ] Apply migrations 0015–0018 and verify live sign-up, session restoration, Storage policies, direct URL access, cross-account denial, and provider gating against Supabase/PostgreSQL.
 
 ## Next — Admin
 

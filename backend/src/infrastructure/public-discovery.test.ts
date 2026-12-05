@@ -18,7 +18,7 @@ test("visitors can read listings while account and booking writes stay private",
   });
   assert.ok(config.corsOrigins.includes("https://petsy-mobile-delta.vercel.app"));
 
-  const pool = { query: async (sql: string) => ({ rows: sql.includes("from public.petsy_businesses order by")
+  const pool = { query: async (sql: string) => ({ rows: sql.includes("from public.petsy_businesses") && sql.includes("petsy_provider_public_eligible")
     ? [{ account_id: "business-owner", name: "Pet shop", description: "Care and supplies", address: "Naga City", image_paths: ["business-owner/photo.jpg"],
       services: [{ name: "Grooming", imagePaths: ["business-owner/service.jpg"] }] }]
     : [] }) } as unknown as pg.Pool;

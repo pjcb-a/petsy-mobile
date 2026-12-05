@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -18,20 +18,22 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 export function VisitorHomeScreen() {
-  const { user, role, status, error: accountError } = useAccountState();
+  const { user, role, status, navigationMode, error: accountError } = useAccountState();
   const hasUtilityHeader = useUtilityHeaderVisible();
   const safeAreaEdges = useScreenSafeAreaEdges();
   const sitters = useSitters();
   const businesses = useBusinesses();
   const { isReady: sittersReady, error: sittersError, retryLoad: retrySitters } = useSitterDirectory();
   const { isReady: businessesReady, error: businessesError, retryLoad: retryBusinesses } = useBusinessDirectory();
-  const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : role === "pet-business" ? "/business/home" : "/choose-role";
+  const workspaceRoute = navigationMode === "provider-pending" ? "/settings"
+    : role === "owner" ? "/home" : role === "sitter" ? "/sitters/home"
+      : role === "pet-business" ? "/business/home" : role === "admin" ? "/admin" : "/choose-role";
   if (status === "initializing" || status === "resolving-role")
     return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}><LoadingState label="Restoring your account…" /></SafeAreaView>;
   return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
       {accountError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{accountError}</Text></View> : null}
-      <View style={[styles.top, hasUtilityHeader && styles.topEnd]}>{!hasUtilityHeader ? <PetsyLogo variant="primary" size={28} showWordmark /> : null}<Pressable accessibilityRole="button" onPress={() => router.push(role || user ? workspaceRoute : "/sign-in")} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text></Pressable></View>
+      <View style={[styles.top, hasUtilityHeader && styles.topEnd]}>{!hasUtilityHeader ? <PetsyLogo variant="primary" size={28} showWordmark /> : null}<Pressable accessibilityRole="button" onPress={() => router.push((role || user ? workspaceRoute : "/sign-in") as Href)} style={styles.signIn}><Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text></Pressable></View>
       <View style={styles.hero}><Text style={styles.eyebrow}>EXPLORE PETSY</Text><Text style={styles.title}>{role ? "Discover care nearby." : "Take a look around."}</Text><Text style={styles.heroSubtitle}>{role ? "Find pet sitters and local pet businesses. Your workspace is one tap away." : user ? "Browse local care, then finish setting up your account when you are ready." : "Browse pet sitters and businesses freely. Sign in when you want to request care or ask about a service."}</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.heroAction}><Text style={styles.heroActionText}>Explore sitters</Text><Ionicons name="arrow-forward" color={colors.textOnPrimary} size={18} /></Pressable></View>
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet sitters</Text><Pressable accessibilityRole="button" onPress={() => router.push("/sitters")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {!sittersReady ? <LoadingState compact label="Loading sitters…" /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <EmptyState compact icon="paw-outline" title="No sitters yet" description={isBackendConfigured ? "Sitter profiles will appear here when members publish them." : "Sitter profiles saved on this device will appear here."} />}

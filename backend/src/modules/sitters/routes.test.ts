@@ -20,12 +20,14 @@ test("sitter route saves only for the verified sitter account and returns direct
   const writes: unknown[][] = [];
   let booked = false;
   const query = async (sql: string, values?: unknown[]) => {
+    if (sql.includes("select active_role, migration_resolution_required"))
+      return { rows: [{ active_role: values?.[0] === sitterId ? "pet_sitter" : "pet_owner", migration_resolution_required: false }] };
     if (sql.includes("from public.petsy_booking_occupancy")) return { rows: booked ? [{ care_date: "2026-11-02" }] : [] };
     if (sql.includes("insert into public.petsy_sitter_profiles")) {
       writes.push(values ?? []);
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
     }
-    if (sql.includes("from public.petsy_sitter_profiles order by"))
+    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_public_eligible"))
       return { rows: [{ account_id: sitterId, profile: validSitter }] };
     if (sql.includes("from public.petsy_sitter_profiles where account_id"))
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
@@ -77,8 +79,7 @@ test("sitter route saves only for the verified sitter account and returns direct
       body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule, weeklyWindows } }) });
     assert.equal(savedHours.status, 200);
     assert.deepEqual(JSON.parse(writes.at(-1)?.[1] as string).schedule.weeklyWindows, weeklyWindows);
-    assert.equal(writes[0]?.[0], "c33576f1-0371-45a8-865e-829ee990174e");
-    assert.equal(writes[1]?.[0], sitterId);
+    assert.equal(writes[0]?.[0], sitterId);
     booked = true;
     const scheduleChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
@@ -102,7 +103,7 @@ test("sitter route saves only for the verified sitter account and returns direct
     const own = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer sitter" } });
     assert.deepEqual(await own.json(), { sitter: validSitter });
     const other = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer owner" } });
-    assert.deepEqual(await other.json(), { sitter: null });
+    assert.equal(other.status, 403);
     const directory = await fetch(`${base}/v1/sitters`, { headers: { Authorization: "Bearer owner" } });
     assert.equal(directory.status, 200);
     const data = await directory.json() as { sitters: { id: string }[] };

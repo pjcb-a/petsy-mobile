@@ -27,6 +27,9 @@ test("sitter availability writes require sitter role and are readable across acc
   const otherWriteTargets: string[] = [];
   let booked = false;
   const query = async (sql: string, values?: unknown[]) => {
+    if (sql.includes("select active_role, migration_resolution_required"))
+      return { rows: [{ active_role: values?.[0] === ownerId ? "pet_owner" : "pet_sitter", migration_resolution_required: false }] };
+    if (sql.includes("select public.petsy_provider_public_eligible")) return { rows: [{ eligible: true }] };
     if (sql.includes("for update of sitter"))
       return { rows: values?.[0] === sitterId || values?.[0] === otherSitterId
         ? [{ account_id: values[0] }] : [] };

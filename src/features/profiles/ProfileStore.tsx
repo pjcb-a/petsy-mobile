@@ -678,9 +678,9 @@ export function ProfileProvider({ children }: PropsWithChildren) {
           return true;
         }
         const [remote, remoteBusiness, remoteSitter, photosRaw, businessPhotosRaw] = await Promise.all([
-          apiRequest<{ owner: OwnerProfile | null }>("/v1/me/owner"),
-          apiRequest<{ business: BusinessProfile | null }>("/v1/me/business"),
-          apiRequest<{ sitter: SitterProfile | null }>("/v1/me/sitter"),
+          role === "owner" ? apiRequest<{ owner: OwnerProfile | null }>("/v1/me/owner") : Promise.resolve({ owner: null }),
+          role === "pet-business" ? apiRequest<{ business: BusinessProfile | null }>("/v1/me/business") : Promise.resolve({ business: null }),
+          role === "sitter" ? apiRequest<{ sitter: SitterProfile | null }>("/v1/me/sitter") : Promise.resolve({ sitter: null }),
           AsyncStorage.getItem(ownerPhotoKey(accountId)),
           AsyncStorage.getItem(businessPhotoKey(accountId)),
         ]);
@@ -713,7 +713,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         setError("Your profiles could not be loaded. Please try again.");
       return false;
     }
-  }, [accountId]);
+  }, [accountId, role]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

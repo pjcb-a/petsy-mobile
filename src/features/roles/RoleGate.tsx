@@ -28,6 +28,7 @@ const roleLabels: Record<AppRole, string> = {
   owner: "pet owner",
   sitter: "pet sitter",
   "pet-business": "pet business owner",
+  admin: "Admin",
 };
 
 export function RoleGate({
@@ -46,7 +47,7 @@ function ReadyRoleGate({
   children,
 }: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete: boolean }>) {
   const { user } = useAuth();
-  const { role, accountId, isReady, error: roleError, retryLoad: retryRole } = useRole();
+  const { role, accountId, providerOperational, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
     sitter,
@@ -69,9 +70,10 @@ function ReadyRoleGate({
   </View>;
   const continuingOwnerAction = forRole === "owner" && intent && hasMarketplaceIntent(intent);
   if (access === "choose-role") return <Redirect href={continuingOwnerAction ? { pathname: "/choose-role", params: intent } : "/choose-role"} />;
-  if (access === "forbidden") return continuingOwnerAction
-    ? <Redirect href={{ pathname: "/settings", params: intent }} />
-    : <ForbiddenState description={`This page requires the ${roleLabels[forRole]} workspace. Open workspace options to continue.`} />;
+  if (access === "forbidden") return <ForbiddenState description={`This page requires a ${roleLabels[forRole]} account.`} />;
+  if ((forRole === "sitter" || forRole === "pet-business") && !providerOperational)
+    return <ForbiddenState description="Provider operations require completed onboarding, approval, verification, and activation." />;
+  if (forRole === "admin") return children;
   if (!profilesReady && !profileError) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;
   if (profileError)
     return (
@@ -105,7 +107,7 @@ function ReadyRoleGate({
 function ForbiddenState({ description }: { description: string }) {
   return <Screen><View style={styles.forbidden}>
     <EmptyState icon="lock-closed-outline" title="Workspace access unavailable" description={description}
-      actionLabel="Open workspace options" onAction={() => router.replace("/settings")} />
+      actionLabel="Open Settings" onAction={() => router.replace("/settings")} />
     <Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.link}><Text style={styles.retry}>Browse Petsy</Text></Pressable>
   </View></Screen>;
 }

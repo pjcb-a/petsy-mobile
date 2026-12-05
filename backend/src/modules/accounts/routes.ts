@@ -1,31 +1,30 @@
 import type { Express } from "express";
 import type pg from "pg";
-import { z } from "zod";
-
-const roleSchema = z.object({ role: z.enum(["owner", "sitter", "pet-business"]) });
+import { accountRoleSchema } from "../providers/model.js";
 
 export function registerAccountRoutes(app: Express, pool: pg.Pool) {
   app.get("/v1/me", async (_request, response) => {
     const accountId = response.locals.userId as string;
-    const result = await pool.query<{ active_role: string | null }>(
-      "select active_role from public.petsy_accounts where id = $1",
+    const result = await pool.query<{ active_role: unknown; migration_resolution_required: boolean }>(
+      "select active_role, migration_resolution_required from public.petsy_accounts where id = $1",
       [accountId],
     );
-    response.json({ accountId, role: result.rows[0]?.active_role ?? null });
+    const account = result.rows[0];
+    const parsed = accountRoleSchema.safeParse(account?.active_role);
+    const restricted = !parsed.success || Boolean(account?.migration_resolution_required);
+    const role = !restricted && parsed.success ? parsed.data : null;
+    const provider = role === "pet_sitter" || role === "pet_business_owner";
+    const eligible = provider ? await pool.query<{ eligible: boolean }>(
+      "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
+    ) : null;
+    response.json({ accountId, role, restricted, providerOperational: Boolean(eligible?.rows[0]?.eligible) });
   });
 
-  app.put("/v1/me/role", async (request, response) => {
-    const parsed = roleSchema.safeParse(request.body);
-    if (!parsed.success) {
-      response.status(422).json({ error: "Choose a valid role" });
-      return;
-    }
-    const accountId = response.locals.userId as string;
-    await pool.query(
-      `insert into public.petsy_accounts (id, active_role) values ($1, $2)
-       on conflict (id) do update set active_role = excluded.active_role, updated_at = now()`,
-      [accountId, parsed.data.role],
-    );
-    response.json({ accountId, role: parsed.data.role });
+  app.put("/v1/me/role", (_request, response) => {
+    response.status(403).json({ error: "Account roles cannot be changed here" });
+  });
+
+  app.get("/v1/admin/status", (_request, response) => {
+    response.json({ role: "admin" });
   });
 }

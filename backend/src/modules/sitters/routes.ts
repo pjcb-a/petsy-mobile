@@ -71,7 +71,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const saved = await client.query<SitterRow>(
       `insert into public.petsy_sitter_profiles (account_id, profile)
        select id, $2::jsonb from public.petsy_accounts
-       where id = $1 and active_role = 'sitter'
+       where id = $1 and active_role = 'pet_sitter'
        on conflict (account_id) do update set profile = excluded.profile, updated_at = now()
        returning account_id, profile`,
       [accountId, JSON.stringify(profile)],
@@ -81,7 +81,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     if (result.status !== 200) {
       response.status(result.status).json({ error: result.status === 409
         ? "Future accepted bookings must be completed or cancelled before changing services or availability."
-        : "Choose the sitter role before saving." });
+        : "A Pet Sitter account is required to save this profile." });
       return;
     }
     response.json({ sitter: result.sitter });
@@ -89,7 +89,9 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
 
   app.get("/v1/sitters", async (_request, response) => {
     const result = await pool.query<SitterRow>(
-      "select account_id, profile from public.petsy_sitter_profiles order by updated_at desc, account_id",
+      `select account_id, profile from public.petsy_sitter_profiles
+       where public.petsy_provider_public_eligible(account_id)
+       order by updated_at desc, account_id`,
     );
     response.json({ sitters: result.rows.map(toSitter) });
   });
@@ -102,6 +104,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        from public.petsy_sitter_availability availability
        join public.petsy_sitter_profiles sitter on sitter.account_id = availability.account_id
        where availability.care_date >= (now() at time zone 'Asia/Manila')::date
+         and public.petsy_provider_public_eligible(availability.account_id)
          and (availability.closed is not null or availability.time_range is not null or availability.override_type is not null)
        order by availability.account_id, availability.care_date`,
     );
@@ -123,7 +126,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const allowed = await client.query(
         `select sitter.account_id from public.petsy_sitter_profiles sitter
          join public.petsy_accounts account on account.id = sitter.account_id
-         where sitter.account_id = $1 and account.active_role = 'sitter'
+         where sitter.account_id = $1 and account.active_role = 'pet_sitter'
          for update of sitter`, [accountId],
       );
       if (!allowed.rows.length) return { status: 403, dates: [] as string[] };
@@ -139,7 +142,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
        cross join unnest($2::date[]) as chosen(care_date)
-       where sitter.account_id = $1 and account.active_role = 'sitter'
+       where sitter.account_id = $1 and account.active_role = 'pet_sitter'
        on conflict (account_id, care_date) do update
          set closed = false, time_range = excluded.time_range,
              override_type = null, time_ranges = null, updated_at = now()
@@ -150,7 +153,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     });
     if (result.status !== 200) {
       response.status(result.status).json({ error: result.status === 409
-        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+        ? "Booked dates cannot be changed." : "Save a Pet Sitter listing first." });
       return;
     }
     response.json({ dates: result.dates, range: parsed.data.range });
@@ -171,7 +174,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const allowed = await client.query(
         `select sitter.account_id from public.petsy_sitter_profiles sitter
          join public.petsy_accounts account on account.id = sitter.account_id
-         where sitter.account_id = $1 and account.active_role = 'sitter'
+         where sitter.account_id = $1 and account.active_role = 'pet_sitter'
          for update of sitter`, [accountId],
       );
       if (!allowed.rows.length) return 403;
@@ -195,7 +198,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
            select sitter.account_id, $2::date, $3::boolean, null, $4, $5::jsonb
            from public.petsy_sitter_profiles sitter
            join public.petsy_accounts account on account.id = sitter.account_id
-           where sitter.account_id = $1 and account.active_role = 'sitter'
+           where sitter.account_id = $1 and account.active_role = 'pet_sitter'
            on conflict (account_id, care_date) do update
              set closed = excluded.closed, time_range = null,
                  override_type = excluded.override_type, time_ranges = excluded.time_ranges,
@@ -211,7 +214,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        select sitter.account_id, $2::date, $3::boolean
        from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
-       where sitter.account_id = $1 and account.active_role = 'sitter'
+       where sitter.account_id = $1 and account.active_role = 'pet_sitter'
        on conflict (account_id, care_date) do update
          set closed = excluded.closed, override_type = null, time_ranges = null, updated_at = now()
        returning care_date::text as date`,
@@ -221,7 +224,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     });
     if (status !== 200) {
       response.status(status).json({ error: status === 409
-        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+        ? "Booked dates cannot be changed." : "Save a Pet Sitter listing first." });
       return;
     }
     response.json(override.success ? { date, ...override.data } : { date, closed: legacy.data!.closed });
