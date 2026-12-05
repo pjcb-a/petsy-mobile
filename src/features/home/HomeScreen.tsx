@@ -5,7 +5,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges, useUtilityHeaderVisible } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
@@ -233,7 +232,6 @@ export function HomeScreen() {
         )}
         <WorkspaceOptions providersOnly />
       </ScrollView>
-      <AppTabBar active="home" mode="owner" />
     </SafeAreaView>
   );
 }

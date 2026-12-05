@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
@@ -405,7 +404,6 @@ export function SitterInboxScreen() {
           />
         )}
       />
-      <AppTabBar active="inbox" mode="sitter" />
     </SafeAreaView>
   );
 }

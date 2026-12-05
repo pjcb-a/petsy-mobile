@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -38,7 +37,7 @@ function ListSeparator() {
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { user, role, status, navigationMode, error: accountError } = useAccountState();
+  const { user, role, status, error: accountError } = useAccountState();
   const visitor = status === "visitor";
   const [query, setQuery] = useState("");
   const [petType, setPetType] = useState<string | null>(null);
@@ -194,7 +193,6 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         renderItem={renderSitter}
       />
-      {navigationMode ? <AppTabBar active={navigationMode === "owner" || navigationMode === "visitor" ? "sitters" : null} mode={navigationMode} /> : null}
       <FilterSheet
         visible={filtersOpen}
         petType={petType}

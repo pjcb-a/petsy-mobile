@@ -13,7 +13,7 @@ import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
 import { useAuth } from "@/features/auth/AuthStore";
 import { AvailabilityCalendar } from "@/features/availability/AvailabilityCalendar";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useRole } from "@/features/roles/RoleStore";
 
@@ -243,9 +243,9 @@ export function SitterProfileScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
+  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: layout.floatingNavClearance },
   scrollCue: {
-    position: "absolute", bottom: spacing.lg, alignSelf: "center",
+    position: "absolute", bottom: layout.floatingNavClearance + spacing.lg, alignSelf: "center",
     alignItems: "center", minWidth: 190, paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm, borderRadius: radius.pill,
     borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface,

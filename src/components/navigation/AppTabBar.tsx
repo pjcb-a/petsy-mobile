@@ -10,7 +10,7 @@ import { useNotifications } from "@/features/notifications/NotificationStore";
 import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-type TabName =
+export type TabName =
   | "home"
   | "dashboard"
   | "sitters"

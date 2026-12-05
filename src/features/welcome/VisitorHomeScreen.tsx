@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges, useUtilityHeaderVisible } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -19,7 +18,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 export function VisitorHomeScreen() {
-  const { user, role, status, navigationMode, error: accountError } = useAccountState();
+  const { user, role, status, error: accountError } = useAccountState();
   const hasUtilityHeader = useUtilityHeaderVisible();
   const safeAreaEdges = useScreenSafeAreaEdges();
   const sitters = useSitters();
@@ -40,7 +39,6 @@ export function VisitorHomeScreen() {
       {!businessesReady ? <LoadingState compact label="Loading businesses…" /> : businessesError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{businessesError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryBusinesses(); }}><Text style={styles.seeAllText}>Retry businesses</Text></Pressable></View> : businesses[0] ? <BusinessCard business={businesses[0]} /> : <EmptyState compact icon="storefront-outline" title="No businesses yet" description={isBackendConfigured ? "Business profiles will appear here when members publish them." : "Business profiles saved on this device will appear here."} />}
       <Pressable accessibilityRole="button" onPress={() => router.push("/about")} style={styles.landingLink}><Ionicons name="information-circle-outline" size={16} color={colors.primary} /><Text style={styles.seeAllText}>About Petsy</Text></Pressable>
     </ScrollView>
-    {navigationMode ? <AppTabBar active={navigationMode === "owner" ? null : "home"} mode={navigationMode} /> : null}
   </SafeAreaView>;
 }
 

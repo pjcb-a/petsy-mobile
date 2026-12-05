@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useNotifications } from "@/features/notifications/NotificationStore";
 import { apiRequest } from "@/lib/api";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -85,7 +84,7 @@ export function BusinessInquiriesScreen({ mode }: { mode: "owner" | "business" }
       {inquiries.length > 0 ? <Pressable accessibilityRole="button" onPress={() => { void load(); }} style={styles.refresh}><Ionicons name="refresh" color={colors.primary} size={17} /><Text style={styles.linkText}>{loading ? "Refreshing…" : "Refresh inquiries"}</Text></Pressable> : null}
       {mode === "business" ? <View style={styles.clearance} /> : null}
     </View>
-  </Screen>{mode === "business" ? <AppTabBar active="requests" mode="pet-business" /> : null}</View>;
+  </Screen></View>;
 }
 
 const styles = StyleSheet.create({

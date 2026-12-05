@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
@@ -204,7 +203,6 @@ export function SettingsScreen() {
         </Pressable>
         {signOutError ? <Text accessibilityRole="alert" style={styles.error}>{signOutError}</Text> : null}
       </ScrollView>
-      <AppTabBar active="settings" mode={role} />
     </SafeAreaView>
   );
 }

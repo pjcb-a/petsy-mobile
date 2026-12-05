@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -44,7 +43,7 @@ function ListSeparator() {
 
 export function StoresScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { user, role, status, navigationMode, error: accountError } = useAccountState();
+  const { user, role, status, error: accountError } = useAccountState();
   const visitor = status === "visitor";
   const businesses = useBusinesses();
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
@@ -205,7 +204,6 @@ export function StoresScreen() {
         }
         renderItem={renderBusiness}
       />
-      {navigationMode ? <AppTabBar active={navigationMode === "owner" || navigationMode === "visitor" ? "stores" : null} mode={navigationMode} /> : null}
     </SafeAreaView>
   );
 }

@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -219,7 +218,6 @@ export function BookingsScreen() {
         }
         renderItem={renderItem}
       />
-      <AppTabBar active="bookings" mode="owner" />
     </SafeAreaView>
   );
 }

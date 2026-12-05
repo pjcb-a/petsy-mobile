@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -160,7 +159,6 @@ export function PetManagementScreen() {
           <Text style={styles.detail}>You can register up to 20 pets.</Text>
         ) : null}
       </ScrollView>
-      <AppTabBar active="settings" mode="owner" />
       <Modal
         animationType="fade"
         onRequestClose={closeDelete}
