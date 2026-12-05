@@ -19,7 +19,9 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
       response.json({ owner: null });
       return;
     }
-    response.json({ owner: { ...owner, email: response.locals.userEmail, petCount: owner.pets.length } });
+    response.json({ owner: { ...owner, email: response.locals.userEmail, petCount: owner.pets.length,
+      pets: owner.pets.map((pet) => ({ ...pet, weightKg: pet.weightKg ?? null,
+        weightUpdatedAt: pet.weightUpdatedAt ?? null })) } });
   });
 
   app.put("/v1/me/owner", async (request, response) => {
@@ -42,7 +44,7 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
       response.status(422).json({ error: "A pet photo must belong to your account." });
       return;
     }
-    await inTransaction(pool, async (client) => {
+    const pets = await inTransaction(pool, async (client) => {
       await client.query(
         `insert into public.petsy_owner_profiles (account_id, name, email, address)
          values ($1, $2, $3, $4)
@@ -50,14 +52,30 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
            address = excluded.address, updated_at = now()`,
         [accountId, owner.name, owner.email, owner.address],
       );
-      await client.query("delete from public.petsy_pets where owner_id = $1", [accountId]);
-      for (const [position, pet] of owner.pets.entries()) {
+      const previous = await client.query<{ position: number; profile: OwnerInput["pets"][number] }>(
+        "select position, profile from public.petsy_pets where owner_id = $1 for update", [accountId],
+      );
+      const byPosition = new Map(previous.rows.map((row) => [row.position, row.profile]));
+      const now = new Date().toISOString();
+      const pets = owner.pets.map((pet, position) => {
+        const prior = byPosition.get(position);
+        const samePet = prior?.name === pet.name && prior?.petType === pet.petType && prior?.birthday === pet.birthday;
+        const priorWeight = samePet ? prior.weightKg ?? null : null;
+        const weightKg = pet.weightKg === undefined && samePet ? priorWeight : pet.weightKg ?? null;
+        const weightUpdatedAt = weightKg !== priorWeight ? now
+          : samePet ? prior?.weightUpdatedAt ?? null : null;
+        return { ...pet, weightKg, weightUpdatedAt };
+      });
+      await client.query("delete from public.petsy_pets where owner_id = $1 and position >= $2", [accountId, pets.length]);
+      for (const [position, pet] of pets.entries()) {
         await client.query(
-          "insert into public.petsy_pets (owner_id, position, profile) values ($1, $2, $3::jsonb)",
+          `insert into public.petsy_pets (owner_id, position, profile) values ($1, $2, $3::jsonb)
+           on conflict (owner_id, position) do update set profile = excluded.profile`,
           [accountId, position, JSON.stringify(pet)],
         );
       }
+      return pets;
     });
-    response.json({ owner });
+    response.json({ owner: { ...owner, pets } });
   });
 }

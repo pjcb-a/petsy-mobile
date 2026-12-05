@@ -56,6 +56,9 @@ export function PetProfileCard({
         Gender: {pet.gender || "Not set"} · Temperament:{" "}
         {pet.temperament || "Not set"}
       </Text>
+      <Text style={styles.detail}>
+        {pet.weightKg == null ? "Weight not recorded" : `Weight: ${pet.weightKg} kg`}
+      </Text>
       {combinedPetNotes(pet) ? (
         <Text numberOfLines={3} style={styles.detail}>
           {combinedPetNotes(pet)}

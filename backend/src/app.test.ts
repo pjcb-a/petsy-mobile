@@ -23,8 +23,20 @@ test("API requires a verified token and writes owner data in one transaction", a
   let schemaReady = true;
   let databaseAvailable = true;
   let savedRole: string | null = "pet_owner";
+  let savedPetProfile: Record<string, unknown> | null = null;
+  const petWriteOwnerIds: unknown[] = [];
+  const savedWeight = () => savedPetProfile?.weightKg;
   const client = {
-    query: async (sql: string) => { queries.push(sql); return { rows: [] }; },
+    query: async (sql: string, values?: unknown[]) => {
+      queries.push(sql);
+      if (sql.includes("select position, profile from public.petsy_pets"))
+        return { rows: savedPetProfile ? [{ position: 0, profile: savedPetProfile }] : [] };
+      if (sql.includes("insert into public.petsy_pets")) {
+        petWriteOwnerIds.push(values?.[0]);
+        savedPetProfile = JSON.parse(values?.[2] as string) as Record<string, unknown>;
+      }
+      return { rows: [] };
+    },
     release: () => undefined,
   };
   const pool = {
@@ -125,6 +137,11 @@ test("API requires a verified token and writes owner data in one transaction", a
     });
     assert.equal(wrongRoleOwner.status, 403);
     savedRole = "pet_owner";
+    const invalidWeight = await fetch(`${base}/v1/me/owner`, {
+      method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...owner, pets: [{ ...owner.pets[0], weightKg: 0 }] }),
+    });
+    assert.equal(invalidWeight.status, 422);
     const otherAccountPhoto = await fetch(`${base}/v1/me/owner`, {
       method: "PUT",
       headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
@@ -143,10 +160,39 @@ test("API requires a verified token and writes owner data in one transaction", a
     const savedOwner = (await saved.json() as { owner: { email: string; pets: { photoPath?: string }[] } }).owner;
     assert.equal(savedOwner.email, "nina@example.com");
     assert.equal(savedOwner.pets[0].photoPath, withPhoto.pets[0].photoPath);
-    assert.equal(connects, 1);
+    const weighted = await fetch(`${base}/v1/me/owner`, {
+      method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...withPhoto, pets: [{ ...withPhoto.pets[0], weightKg: 12.5,
+        weightUpdatedAt: "2000-01-01T00:00:00.000Z" }] }),
+    });
+    assert.equal(weighted.status, 200);
+    const weightedPet = (await weighted.json() as { owner: { pets: { weightKg: number; weightUpdatedAt: string }[] } }).owner.pets[0];
+    assert.equal(weightedPet.weightKg, 12.5);
+    assert.notEqual(weightedPet.weightUpdatedAt, "2000-01-01T00:00:00.000Z");
+    assert.equal(savedWeight(), 12.5);
+    const legacyUpdate = await fetch(`${base}/v1/me/owner`, {
+      method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify(withPhoto),
+    });
+    assert.equal(legacyUpdate.status, 200);
+    const retainedPet = (await legacyUpdate.json() as { owner: { pets: { weightKg: number; weightUpdatedAt: string }[] } }).owner.pets[0];
+    assert.equal(retainedPet.weightKg, 12.5);
+    assert.equal(retainedPet.weightUpdatedAt, weightedPet.weightUpdatedAt);
+    savedRole = "pet_sitter";
+    const forbiddenWeight = await fetch(`${base}/v1/me/owner`, {
+      method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...withPhoto, pets: [{ ...withPhoto.pets[0], weightKg: 20 }] }),
+    });
+    assert.equal(forbiddenWeight.status, 403);
+    assert.equal(savedWeight(), 12.5);
+    savedRole = "pet_owner";
+    assert.equal(connects, 3);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.some((sql) => sql.includes("petsy_pets")));
+    assert.ok(queries.some((sql) => sql.includes("on conflict (owner_id, position) do update")));
+    assert.deepEqual(petWriteOwnerIds, [accountId, accountId, accountId]);
+    assert.ok(!queries.some((sql) => sql.includes("update public.petsy_bookings")));
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

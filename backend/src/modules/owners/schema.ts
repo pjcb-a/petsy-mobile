@@ -14,6 +14,8 @@ const ageRanges = [
 export const petSchema = z.object({
   name: z.string().trim().min(2).max(80),
   petType: z.enum(petTypes),
+  weightKg: z.number().finite().positive().nullable().optional(),
+  weightUpdatedAt: z.iso.datetime().nullable().optional(),
   gender: z.enum(["Boy", "Girl"]),
   birthday: z.string().max(10),
   ageRange: z.enum(ageRanges).nullable().optional(),

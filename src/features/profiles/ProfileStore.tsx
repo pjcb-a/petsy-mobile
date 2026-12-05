@@ -42,6 +42,7 @@ import {
 } from "./petOptions";
 import { removePetPhotos, signedPetPhotoUrl, uploadPetPhoto } from "./petPhotoStorage";
 import { removeProviderProfileImages, signedProviderProfileImageUrl, uploadProviderProfileImage } from "./providerProfileImageStorage";
+import { isValidWeightKg } from "./petWeight";
 
 export const PROFILE_STORAGE_KEY = "@petsy/profiles/v1";
 
@@ -57,6 +58,8 @@ export type Schedule = {
 export type PetProfile = {
   name: string;
   petType?: PetType;
+  weightKg?: number | null;
+  weightUpdatedAt?: string | null;
   gender?: PetGender;
   birthday: string;
   ageRange?: PetAgeRange | null;
@@ -313,6 +316,9 @@ function isPetProfile(value: unknown): value is PetProfile {
   return (
     typeof pet.name === "string" &&
     (pet.petType === undefined || isPetType(pet.petType)) &&
+    (pet.weightKg === undefined || pet.weightKg === null || isValidWeightKg(pet.weightKg)) &&
+    (pet.weightUpdatedAt === undefined || pet.weightUpdatedAt === null ||
+      (typeof pet.weightUpdatedAt === "string" && Number.isFinite(Date.parse(pet.weightUpdatedAt)))) &&
     (pet.gender === undefined || isPetGender(pet.gender)) &&
     (pet.birthday === undefined || typeof pet.birthday === "string") &&
     (pet.age === undefined || typeof pet.age === "string") &&
@@ -544,6 +550,8 @@ function parseProfiles(raw: string | null): Profiles {
             ? (owner.pets as Record<string, unknown>[]).map((pet) => ({
                 name: pet.name as string,
                 petType: isPetType(pet.petType) ? pet.petType : undefined,
+                weightKg: pet.weightKg === undefined ? null : pet.weightKg as number | null,
+                weightUpdatedAt: typeof pet.weightUpdatedAt === "string" ? pet.weightUpdatedAt : null,
                 gender: isPetGender(pet.gender) ? pet.gender : undefined,
                 birthday: typeof pet.birthday === "string" ? pet.birthday : "",
                 ageRange: isPetAgeRange(pet.ageRange)
@@ -569,6 +577,8 @@ function parseProfiles(raw: string | null): Profiles {
             : Array.from({ length: owner.petCount as number }, (_, index) => ({
                 name: "",
                 petType: undefined,
+                weightKg: null,
+                weightUpdatedAt: null,
                 gender: undefined,
                 birthday: "",
                 ageRange: null,

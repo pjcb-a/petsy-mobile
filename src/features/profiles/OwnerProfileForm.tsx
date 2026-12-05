@@ -27,11 +27,14 @@ import {
 } from "./petOptions";
 import { PetSelectField } from "./PetSelectField";
 import { pickProfileImage } from "./pickProfileImage";
+import { parseWeightKgInput } from "./petWeight";
 import type { OwnerProfile, PetProfile } from "./ProfileStore";
 
 const emptyPet = (): PetProfile => ({
   name: "",
   petType: undefined,
+  weightKg: null,
+  weightUpdatedAt: null,
   gender: undefined,
   birthday: "",
   ageRange: null,
@@ -57,6 +60,7 @@ function Field({
   placeholder,
   multiline = false,
   emailField = false,
+  decimalField = false,
   readOnly = false,
   error,
 }: {
@@ -66,6 +70,7 @@ function Field({
   placeholder: string;
   multiline?: boolean;
   emailField?: boolean;
+  decimalField?: boolean;
   readOnly?: boolean;
   error?: string;
 }) {
@@ -80,7 +85,7 @@ function Field({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
-        keyboardType={emailField ? "email-address" : undefined}
+        keyboardType={emailField ? "email-address" : decimalField ? "decimal-pad" : undefined}
         autoCapitalize={emailField ? "none" : undefined}
         autoComplete={emailField ? "email" : undefined}
         textAlignVertical={multiline ? "top" : "center"}
@@ -106,12 +111,14 @@ function validateOwner(name: string, email: string, address: string): Errors {
   return next;
 }
 
-function validatePet(pet: PetProfile): Errors {
+function validatePet(pet: PetProfile, weightInput: string): Errors {
   const next: Errors = {};
   if (pet.name.trim().length < 2 || pet.name.trim().length > 80)
     next.name = "Enter a name between 2 and 80 characters.";
   if (!pet.gender) next.gender = "Choose boy or girl.";
   if (!pet.petType) next.petType = "Choose a pet type.";
+  if (!parseWeightKgInput(weightInput).valid)
+    next.weightKg = "Enter a weight greater than zero in kilograms, or leave it blank if unknown.";
   if (pet.ageRange && !isPetAgeRange(pet.ageRange))
     next.ageRange = "Choose a valid age range.";
   if (breedOptionsFor(pet.petType).length > 0 && !pet.breed.trim())
@@ -165,6 +172,9 @@ export function OwnerProfileForm({
       ? [...(initial?.pets ?? []), emptyPet()]
       : (initial?.pets ?? []),
   );
+  const [weightInputs, setWeightInputs] = useState<string[]>(() =>
+    [...(initial?.pets ?? []), ...(mode === "add-pet" ? [emptyPet()] : [])]
+      .map((item) => item.weightKg == null ? "" : String(item.weightKg)));
   const [step, setStep] = useState(
     mode === "pet"
       ? selectedPetIndex + 1
@@ -215,6 +225,15 @@ export function OwnerProfileForm({
       return next;
     });
     clearError("details");
+  }
+
+  function updateWeightInput(value: string) {
+    setWeightInputs((current) => {
+      const next = [...current];
+      next[petIndex] = value;
+      return next;
+    });
+    clearError("weightKg");
   }
 
   function changePetType(nextType: PetType) {
@@ -293,20 +312,27 @@ export function OwnerProfileForm({
         email: email.trim(),
         address: address.trim(),
         petCount,
-        pets: profilePets.slice(0, petCount).map((item) => ({
-          name: item.name.trim(),
-          petType: item.petType,
-          gender: item.gender,
-          birthday: item.birthday,
-          ageRange: petAgeRange(item),
-          previousAge: item.previousAge,
-          breed: item.breed.trim(),
-          temperament: item.temperament.trim(),
-          details: item.details.trim(),
-          careNeeds: item.careNeeds.trim(),
-          imageUri: item.imageUri,
-          photoPath: item.photoPath ?? null,
-        })),
+        pets: profilePets.slice(0, petCount).map((item, index) => {
+          const weightKg = parseWeightKgInput(weightInputs[index] ?? "").weightKg;
+          const weightUpdatedAt = weightKg === (initial?.pets[index]?.weightKg ?? null)
+            ? initial?.pets[index]?.weightUpdatedAt ?? null : new Date().toISOString();
+          return {
+            name: item.name.trim(),
+            petType: item.petType,
+            weightKg,
+            weightUpdatedAt,
+            gender: item.gender,
+            birthday: item.birthday,
+            ageRange: petAgeRange(item),
+            previousAge: item.previousAge,
+            breed: item.breed.trim(),
+            temperament: item.temperament.trim(),
+            details: item.details.trim(),
+            careNeeds: item.careNeeds.trim(),
+            imageUri: item.imageUri,
+            photoPath: item.photoPath ?? null,
+          };
+        }),
       });
       showFeedback(mode === "add-pet" ? "Pet added to your profile." : mode === "pet" ? "Pet details saved." : "Profile saved.");
       router.replace((mode === "setup" || mode === "add-pet") && intent && hasMarketplaceIntent(intent)
@@ -338,7 +364,7 @@ export function OwnerProfileForm({
       return;
     }
     if (!pet) return;
-    const nextErrors = validatePet(pet);
+    const nextErrors = validatePet(pet, weightInputs[petIndex] ?? "");
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) return;
     if (mode === "setup" && step < petCount) {
@@ -506,6 +532,17 @@ export function OwnerProfileForm({
               <Text style={styles.agePreview}>Saved species: {pet.petType}. Choose Others to use the general category.</Text>
             ) : null}
             {errors.petType ? <Text accessibilityRole="alert" style={styles.error}>{errors.petType}</Text> : null}
+          </View>
+          <View style={styles.field}>
+            <Field
+              label="Weight (kg)"
+              value={weightInputs[petIndex] ?? ""}
+              onChange={updateWeightInput}
+              placeholder="e.g. 12.5 (optional)"
+              decimalField
+              error={errors.weightKg}
+            />
+            <Text style={styles.agePreview}>Your pet&apos;s weight may affect service estimates. Leave it blank if unknown.</Text>
           </View>
           <View style={styles.field}>
             <PetSelectField

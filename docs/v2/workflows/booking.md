@@ -6,6 +6,8 @@ Phase 06 presents an organization profile without a request action or public lis
 
 Phase 06P.1 records Pet Nanny's [advertised service and add-on figures](../requirements/service-and-pricing.md). A future request may display the applicable advertised form (fixed, range, starting, or inquiry), but must not present an unapproved formula as a final charge. Weight, pet count, duration, dates, selected options, estimate/quote acceptance, and a preserved historical price require the separate decisions listed there. The catalog alone does not resolve aggregate availability, capacity, cancellation, or response policy.
 
+Phase 06P.2 stores a pet's measured kilogram weight independently of bookings. Current bookings do not apply weight-based prices and must remain available to owners whose pets have unknown weight. In Phase 07, a request that explicitly uses an approved weight-based price must require a valid saved weight and offer a route back to the existing pet edit form; changing the pet later must not alter that booking's accepted price or pet snapshot.
+
 1. A visitor browses Pet Nanny's one public organization Pet Sitter profile. Public visibility requires completed onboarding and authorization. Other public providers remain discoverable according to their rollout policy.
 2. The visitor selects a request action. If unauthenticated, Petsy prompts sign-in and preserves Pet Nanny as the selected provider. A Pet Owner account with required profile data continues to the request. A provider or Admin account does not switch to Pet Owner for this action.
 3. The Pet Owner sends a request **to Pet Nanny's provider account**. Petsy records the owner, provider, requested care details, and request state without a worker identity or assignment.

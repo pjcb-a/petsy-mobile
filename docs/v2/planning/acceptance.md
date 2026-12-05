@@ -66,9 +66,16 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] The index, business/system requirements, data plan, booking workflow, decision log, roadmap, and progress tracker reference the authoritative specification without duplicating its tables.
 - [x] Verify the transcription against the three user-attached Pet Nanny images. This documentation milestone makes no source, schema, migration, or production catalog changes.
 
-## Phase 06P.2 — service and pricing implementation
+## Phase 06P.2 — pet profile weight integration
 
-- [ ] Obtain approval for O-01 and size boundaries before designing billing calculations, booking estimates, or historical price migration.
+- [x] Existing pet creation/editing accepts optional positive finite integer or decimal kilograms and records weight changes without inventing a default for older pets.
+- [x] The reusable classifier uses only a supplied provider-specific species/band policy; approved dog boundaries are tested, and missing policy, unknown weight, and cats do not yield a dog size.
+- [x] Owner API validation rejects invalid weight values, keeps resource ownership checks, and preserves existing booking details and unchanged pet row IDs during normal profile edits.
+- [ ] Exercise create/edit and legacy pet display on Android, iOS, and web with the coordinated backend release. Phase 07 must provide the missing-weight edit path for bookings whose approved price depends on weight.
+
+## Phase 06P.3 — service and pricing implementation
+
+- [ ] Obtain approval for O-01 before designing billing calculations, booking estimates, or historical price migration.
 - [ ] Validate provider-specific configuration, weight/species applicability, multi-pet/date calculations, add-ons, quote/estimate behavior, and preserved booking prices with tests and migration review.
 
 ## Phase 07 — Pet Nanny release flow

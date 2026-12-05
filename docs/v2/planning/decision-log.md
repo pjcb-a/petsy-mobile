@@ -43,7 +43,12 @@ The [finalized account and provider state policy](../requirements/provider-statu
 ## Phase 06P.1 catalog record (2026-12-06)
 
 - The three user-attached Pet Nanny images confirm advertised services, price forms, add-ons, the Daet-only pet taxi limit, and the dog size chart. Their figures and source gaps are recorded once in [service and pricing](../requirements/service-and-pricing.md). No production catalog or price formula was created.
-- The continuous kilogram bands and reusable pricing calculation features are **proposals**, not approved operating policy. Exact units, size fees, multiple-pet/date calculations, quote/payment boundary, and source-chart gaps remain within O-01. O-02–O-04 and O-08 remain open.
+- The continuous kilogram bands were proposed in 06P.1 and approved in 06P.2 below. Reusable pricing calculations remain **proposals**. Exact units, size fees, multiple-pet/date calculations, quote/payment boundary, and source-chart pound gaps remain within O-01. O-02–O-04 and O-08 remain open.
+
+## Phase 06P.2 weight decision (2026-12-06)
+
+- The user approved the continuous dog bands in [service and pricing](../requirements/service-and-pricing.md): Small >0–10 kg, Medium >10–26 kg, Large >26–45 kg, XL/Giant >45 kg. They replace the earlier **proposed** band status; the source chart's pound notation remains as printed.
+- Classification requires an applicable provider-specific rule and recorded measured weight. No provider receives a size rule or surcharge merely because these bands exist. Price formulas, surcharge amounts/units, rounding for charges, and O-01–O-04/O-08 remain open.
 
 ## Unresolved operating decisions
 

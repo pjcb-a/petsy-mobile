@@ -20,16 +20,16 @@
 
 The chart's pound notation leaves boundary values such as 24 lb and 100 lb unclear, and its pound and kilogram columns are not exact conversions. Preserve the source wording; do not silently resolve the gaps or convert between units to set a charge.
 
-### Proposed continuous kilogram boundaries — approval required
+### Approved continuous kilogram boundaries (2026-12-06)
 
-| Label | Proposed measured weight |
+| Label | Measured weight |
 | --- | --- |
 | Small | Greater than 0 kg through 10 kg |
 | Medium | Greater than 10 kg through 26 kg |
 | Large | Greater than 26 kg through 45 kg |
 | XL/Giant | Greater than 45 kg |
 
-These boundaries are **not approved pricing rules**. Confirm measurement, rounding, and boundary handling before implementation.
+The user approved these continuous bands for provider-specific dog classification. Compare the recorded kilogram weight to the boundaries without deriving weight from breed or applying dog bands to other species. No provider is assigned this policy automatically. Measurement evidence, rounding before a charge, and all surcharge amounts and units remain unresolved; classification itself does not calculate a price.
 
 ## Source-stated Pet Nanny services
 
@@ -55,13 +55,13 @@ These boundaries are **not approved pricing rules**. Confirm measurement, roundi
 
 ## Proposed reusable pricing capabilities — approval required
 
-Consider provider-owned service definitions with configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future estimate could show an itemized breakdown and retain the accepted price snapshot with each booking so later catalog edits do not rewrite history.
+Consider provider-owned service definitions with configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future estimate could show an itemized breakdown and retain the accepted price snapshot with each booking so later catalog edits do not rewrite history.
 
 This is a design proposal, **not authority to calculate or charge**. Exact surcharge amounts and their unit (pet, hour, visit, day, night, or booking), stacking, pet-count discounts or multipliers, date/duration calculations, quote acceptance, payment boundary, and historical price migration need approval. Preserve existing booking prices and records when implementing the eventual model; do not retrofit a new formula onto old bookings.
 
 ## Decisions required before implementation
 
-1. Resolve the source chart's weight gaps and approve or correct the continuous kilogram boundaries, measurement, and rounding policy.
+1. The continuous kilogram bands are approved; resolve the source chart's pound gaps and any measurement or rounding policy needed for charges.
 2. Reconcile the per-pet or per-visit advertisements with descriptions that state hourly starting rates; specify exact billing units and durations for each service.
 3. Set exact 12-hour and 24-hour overnight prices, and explain the PHP 500–900 stay-in range and multi-day pricing.
 4. Approve any dog size surcharge amounts, applicability, and billing unit; specify handling for cats and other pets.
