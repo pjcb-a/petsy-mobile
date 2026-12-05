@@ -1,29 +1,8 @@
-import type { AppRole } from "@/features/roles/RoleStore";
-
-import type { TabName } from "./AppTabBar";
+import { isPublicNavigationPath, navigationConfig, type NavigationMode, type TabName } from "./navigationConfig";
 
 // undefined hides the bar; null leaves it visible with no selected tab.
-export function navigationForPath(pathname: string, mode: AppRole | "visitor"): TabName | null | undefined {
-  if (pathname === "/" || pathname === "/browse") return mode === "owner" ? null : "home";
-  if (pathname === "/sitters" || (/^\/sitters\/[^/]+$/.test(pathname)
-    && !["/sitters/home", "/sitters/inbox", "/sitters/calendar"].includes(pathname)))
-    return mode === "sitter" || mode === "pet-business" ? null : "sitters";
-  if (pathname === "/stores" || /^\/stores\/[^/]+$/.test(pathname))
-    return mode === "sitter" || mode === "pet-business" ? null : "stores";
-  if (mode === "owner") {
-    if (pathname === "/home") return "home";
-    if (pathname === "/bookings") return "bookings";
-    if (pathname === "/pets" || pathname === "/settings") return "settings";
-  }
-  if (mode === "sitter") {
-    if (pathname === "/sitters/home") return "dashboard";
-    if (pathname === "/sitters/inbox") return "inbox";
-    if (pathname === "/sitters/calendar") return "calendar";
-    if (pathname === "/settings") return "settings";
-  }
-  if (mode === "pet-business") {
-    if (pathname === "/business/home") return "dashboard";
-    if (pathname === "/business/inquiries") return "requests";
-    if (pathname === "/settings") return "settings";
-  }
+export function navigationForPath(pathname: string, mode: NavigationMode): TabName | null | undefined {
+  const config = navigationConfig[mode];
+  if (!isPublicNavigationPath(pathname) && !config.workspacePaths.some((path) => path === pathname)) return undefined;
+  return config.items.find((item) => item.matches(pathname))?.id ?? null;
 }
