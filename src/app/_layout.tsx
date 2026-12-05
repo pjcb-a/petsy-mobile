@@ -4,11 +4,13 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { NotificationButton } from "@/components/navigation/NotificationButton";
+import { WorkspaceNavigation } from "@/components/navigation/WorkspaceNavigation";
 import { hasUtilityHeader } from "@/components/navigation/useUtilityHeader";
 import { FeedbackProvider } from "@/components/ui/FeedbackProvider";
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
@@ -88,7 +90,7 @@ function WorkspaceStack() {
   const notificationsOpen = workspaceKey !== null && openForWorkspace === workspaceKey;
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack screenOptions={({ route }) => {
         const showUtilityHeader = hasUtilityHeader(user?.id, accountId, role, route.name);
         return {
@@ -101,10 +103,11 @@ function WorkspaceStack() {
           headerShadowVisible: false,
         };
       }} />
+      <WorkspaceNavigation />
       <NotificationsModal
         visible={notificationsOpen}
         onClose={() => setOpenForWorkspace(null)}
       />
-    </>
+    </View>
   );
 }

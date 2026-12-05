@@ -64,7 +64,7 @@ export function BookingStatusScreen({
 
   if (!isReady)
     return (
-      <Screen>
+      <Screen bottomNavigation>
         {error ? (
           <>
             <Text accessibilityRole="alert" style={styles.error}>
@@ -84,7 +84,7 @@ export function BookingStatusScreen({
     );
   if (!booking)
     return (
-      <Screen>
+      <Screen bottomNavigation>
         <Text style={styles.title}>Booking unavailable</Text>
         <PrimaryButton
           label="Back to bookings"
@@ -94,7 +94,7 @@ export function BookingStatusScreen({
     );
 
   return (
-    <Screen>
+    <Screen bottomNavigation>
       <Pressable
         accessibilityRole="button"
         onPress={() => router.dismissTo("/bookings")}

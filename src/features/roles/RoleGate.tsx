@@ -10,6 +10,7 @@ import {
 
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import { useAuth } from "@/features/auth/AuthStore";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Screen } from "@/components/ui/Screen";
 import {
@@ -21,6 +22,7 @@ import { colors } from "@/styles/global";
 
 import { useRole, type AppRole } from "./RoleStore";
 import { hasMarketplaceIntent, type MarketplaceIntent } from "./marketplaceIntent";
+import { resolveRoleAccess } from "./roleAccess";
 
 const roleLabels: Record<AppRole, string> = {
   owner: "pet owner",
@@ -43,6 +45,7 @@ function ReadyRoleGate({
   requireComplete,
   children,
 }: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete: boolean }>) {
+  const { user } = useAuth();
   const { role, accountId, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
@@ -52,20 +55,21 @@ function ReadyRoleGate({
     error: profileError,
     retryLoad,
   } = useProfiles();
-  if (!isReady) {
+  const access = resolveRoleAccess({ userId: user?.id, accountId, role, forRole, isReady, error: roleError });
+  if (access === "loading") {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
-  if (roleError) return <View style={styles.loading}>
-    <Text accessibilityRole="alert" style={styles.error}>{roleError}</Text>
+  if (access === "error") return <View style={styles.loading}>
+    <Text accessibilityRole="alert" style={styles.error}>{roleError ?? "Your account could not be verified. Please try again."}</Text>
     <Pressable accessibilityRole="button" onPress={() => { void retryRole(); }} style={styles.link}><Text style={styles.retry}>Try again</Text></Pressable>
   </View>;
   const continuingOwnerAction = forRole === "owner" && intent && hasMarketplaceIntent(intent);
-  if (!role) return <Redirect href={continuingOwnerAction ? { pathname: "/choose-role", params: intent } : "/choose-role"} />;
-  if (role !== forRole) return continuingOwnerAction
+  if (access === "choose-role") return <Redirect href={continuingOwnerAction ? { pathname: "/choose-role", params: intent } : "/choose-role"} />;
+  if (access === "forbidden") return continuingOwnerAction
     ? <Redirect href={{ pathname: "/settings", params: intent }} />
     : <ForbiddenState description={`This page requires the ${roleLabels[forRole]} workspace. Open workspace options to continue.`} />;
   if (!profilesReady && !profileError) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;

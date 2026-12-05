@@ -13,7 +13,7 @@ import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { useAuth } from "@/features/auth/AuthStore";
 import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
 import { useRole } from "@/features/roles/RoleStore";
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
 import { useBusinessDirectory } from "./BusinessDirectoryStore";
@@ -108,6 +108,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
                   : <PrimaryButton label="Rate and review" onPress={() => router.push({ pathname: "/stores/[id]/review", params: { id: business.id } })} />}
           </>}
     </View>
+    <View style={{ height: layout.floatingNavClearance }} />
     <AuthPromptModal
       visible={authOpen}
       intent={{ inquiryBusinessId: business.id }}

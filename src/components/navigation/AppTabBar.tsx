@@ -1,194 +1,50 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { NotificationBadge } from "@/components/ui/NotificationBadge";
-import { useAuth } from "@/features/auth/AuthStore";
 import { useNotifications } from "@/features/notifications/NotificationStore";
-import { useRole, type AppRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-type TabName =
-  | "home"
-  | "dashboard"
-  | "sitters"
-  | "stores"
-  | "bookings"
-  | "inbox"
-  | "calendar"
-  | "requests"
-  | "settings";
-
-const ownerTabs = [
-  {
-    name: "home",
-    label: "Home",
-    href: "/home",
-    icon: "home-outline",
-    activeIcon: "home",
-  },
-  {
-    name: "sitters",
-    label: "Sitters",
-    href: "/sitters",
-    icon: "search-outline",
-    activeIcon: "search",
-  },
-  {
-    name: "stores",
-    label: "Stores",
-    href: "/stores",
-    icon: "storefront-outline",
-    activeIcon: "storefront",
-  },
-  {
-    name: "bookings",
-    label: "Bookings",
-    href: "/bookings",
-    icon: "calendar-outline",
-    activeIcon: "calendar",
-  },
-  {
-    name: "settings",
-    label: "Settings",
-    href: "/settings",
-    icon: "settings-outline",
-    activeIcon: "settings",
-  },
-] as const;
-
-const sitterTabs = [
-  {
-    name: "dashboard",
-    label: "Home",
-    href: "/sitters/home",
-    icon: "grid-outline",
-    activeIcon: "grid",
-  },
-  {
-    name: "home",
-    label: "Explore",
-    href: "/",
-    icon: "compass-outline",
-    activeIcon: "compass",
-  },
-  {
-    name: "inbox",
-    label: "Requests",
-    href: "/sitters/inbox",
-    icon: "mail-outline",
-    activeIcon: "mail",
-  },
-  {
-    name: "calendar",
-    label: "Calendar",
-    href: "/sitters/calendar",
-    icon: "calendar-outline",
-    activeIcon: "calendar",
-  },
-  {
-    name: "settings",
-    label: "Settings",
-    href: "/settings",
-    icon: "settings-outline",
-    activeIcon: "settings",
-  },
-] as const;
-
-const businessTabs = [
-  {
-    name: "dashboard",
-    label: "Home",
-    href: "/business/home",
-    icon: "storefront-outline",
-    activeIcon: "storefront",
-  },
-  {
-    name: "home",
-    label: "Explore",
-    href: "/",
-    icon: "compass-outline",
-    activeIcon: "compass",
-  },
-  {
-    name: "requests",
-    label: "Requests",
-    href: "/business/inquiries",
-    icon: "mail-outline",
-    activeIcon: "mail",
-  },
-  {
-    name: "settings",
-    label: "Settings",
-    href: "/settings",
-    icon: "settings-outline",
-    activeIcon: "settings",
-  },
-] as const;
-
-const visitorTabs = [
-  { name: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass" },
-  { name: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search" },
-  { name: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront" },
-  { name: "settings", label: "Join", href: "/sign-in", icon: "person-outline", activeIcon: "person" },
-] as const;
+import { navigationConfig, type NavigationItem, type NavigationMode, type TabName } from "./navigationConfig";
 
 export function AppTabBar({
   active,
   mode,
 }: {
-  active: TabName;
-  mode: AppRole | "visitor";
+  active: TabName | null;
+  mode: NavigationMode;
 }) {
-  const { role } = useRole();
-  const { user } = useAuth();
   const { pendingRequestCount } = useNotifications();
+  const { width } = useWindowDimensions();
   const [hovered, setHovered] = useState<TabName | null>(null);
-  const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home";
-  const discoveryTabs = role
-    ? [...visitorTabs.slice(0, 3), { name: "settings", label: "My space", href: workspaceRoute, icon: "grid-outline", activeIcon: "grid" } as const]
-    : user
-      ? [...visitorTabs.slice(0, 3), { name: "settings", label: "Setup", href: "/choose-role", icon: "person-outline", activeIcon: "person" } as const]
-      : visitorTabs;
-  const tabs =
-    mode === "visitor"
-      ? discoveryTabs
-      : mode === "owner"
-      ? ownerTabs
-      : mode === "sitter"
-        ? sitterTabs
-        : businessTabs;
-
-  const handleTabPress = (href: string) => {
-    router.replace(href as Parameters<typeof router.replace>[0]);
-  };
+  const tabs: readonly NavigationItem[] = navigationConfig[mode].items;
 
   return (
-    <View pointerEvents="box-none" style={styles.positioner}>
+    <View pointerEvents="box-none" style={[styles.positioner, width < 360 && styles.narrowPositioner]}>
       <View accessibilityRole="tablist" style={styles.bar}>
         {tabs.map((tab) => {
-          const selected = active === tab.name;
-          const badgeCount = mode === "visitor" || role !== mode ? 0
-            : tab.name === "inbox" || tab.name === "requests" ? pendingRequestCount : 0;
+          const selected = active === tab.id;
+          const badgeCount = tab.badge === "pending-requests" ? pendingRequestCount : 0;
           return (
             <MotionPressable
-              key={tab.name}
+              key={tab.id}
               accessibilityLabel={badgeCount > 0 ? `${tab.label}, ${badgeCount} pending` : tab.label}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {
-                if (!selected) handleTabPress(tab.href);
+                if (!selected) router.replace(tab.href);
               }}
-              onHoverIn={() => setHovered(tab.name)}
+              onHoverIn={() => setHovered(tab.id)}
               onHoverOut={() =>
-                setHovered((current) => (current === tab.name ? null : current))
+                setHovered((current) => (current === tab.id ? null : current))
               }
               style={[
                 styles.tab,
                 selected && styles.selected,
-                hovered === tab.name && !selected && styles.hovered,
+                hovered === tab.id && !selected && styles.hovered,
               ]}
             >
               <View style={styles.iconContainer}>
@@ -221,6 +77,7 @@ const styles = StyleSheet.create({
     bottom: spacing.md,
     alignItems: "center",
   },
+  narrowPositioner: { left: spacing.xs, right: spacing.xs },
   bar: {
     width: "100%",
     maxWidth: 430,
@@ -242,7 +99,7 @@ const styles = StyleSheet.create({
   tab: {
     flexGrow: 1,
     flexBasis: 0,
-    minWidth: 0,
+    minWidth: layout.minimumTouchTarget,
     minHeight: 56,
     borderRadius: radius.pill,
     alignItems: "center",

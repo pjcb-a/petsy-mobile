@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -87,7 +86,6 @@ export function SitterCalendarScreen() {
           key={JSON.stringify(profile.schedule)} profile={profile} save={saveSitter} /> : null}
         <AvailabilityCalendar sitterId={activeSitterId} editable />
       </ScrollView>
-      <AppTabBar active="calendar" mode="sitter" />
     </SafeAreaView>
   );
 }

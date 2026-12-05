@@ -12,14 +12,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { isBackendConfigured } from "@/lib/backendConfig";
-import { useAuth } from "@/features/auth/AuthStore";
-import { useRole } from "@/features/roles/RoleStore";
+import { useAccountState } from "@/features/roles/useAccountState";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
@@ -39,9 +37,8 @@ function ListSeparator() {
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { user } = useAuth();
-  const { role } = useRole();
-  const visitor = role === null;
+  const { user, role, status, error: accountError } = useAccountState();
+  const visitor = status === "visitor";
   const [query, setQuery] = useState("");
   const [petType, setPetType] = useState<string | null>(null);
   const [careType, setCareType] = useState<string | null>(initialCare ?? null);
@@ -73,6 +70,9 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
       );
     });
   }, [allSitters, query, petType, careType, multiPetOnly, extendedStayOnly]);
+
+  if (status === "initializing" || status === "resolving-role")
+    return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}><LoadingState label="Restoring your account…" /></SafeAreaView>;
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
@@ -109,12 +109,13 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
             <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
-              {visitor
+              {!role
                 ? user ? "Browse sitter profiles and shared schedules. Finish account setup when you want to request care." : "Browse sitter profiles and shared schedules. Sign in only when you want to request care."
                 : isBackendConfigured
                 ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
                 : "Browse sitter profiles and their care services."}
             </Text>
+            {accountError ? <View style={styles.errorCard}><Text accessibilityRole="alert" style={styles.errorText}>{accountError}</Text></View> : null}
             {directoryError ? <View style={styles.errorCard}>
               <Text accessibilityRole="alert" style={styles.errorText}>{directoryError}</Text>
               <PrimaryButton label="Retry sitters" onPress={() => { void retryDirectory(); }} />
@@ -192,7 +193,6 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         renderItem={renderSitter}
       />
-      <AppTabBar active="sitters" mode="visitor" />
       <FilterSheet
         visible={filtersOpen}
         petType={petType}

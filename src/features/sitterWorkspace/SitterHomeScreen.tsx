@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
@@ -153,7 +152,6 @@ export function SitterHomeScreen() {
             : "Listing changes and requests are currently stored on this device."}
         </Text>
       </ScrollView>
-      <AppTabBar active="dashboard" mode="sitter" />
     </SafeAreaView>
   );
 }

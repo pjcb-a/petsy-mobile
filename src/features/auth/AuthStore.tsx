@@ -12,6 +12,7 @@ type AuthValue = {
   user: User | null;
   isReady: boolean;
   error: string | null;
+  sessionIssue: "invalid" | "unavailable" | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<boolean>;
   handleAuthCallback: (url: string) => Promise<void>;
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(!isBackendConfigured);
   const [error, setError] = useState<string | null>(backendConfigurationError);
+  const [sessionIssue, setSessionIssue] = useState<"invalid" | "unavailable" | null>(backendConfigurationError ? "unavailable" : null);
 
   useEffect(() => {
     if (!isBackendConfigured) return;
@@ -59,12 +61,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       (verified) => {
         if (!active) return;
         setSession(verified);
+        setSessionIssue(null);
         setIsReady(true);
       },
       (cause) => {
         if (!active) return;
         setSession(null);
         const rejected = isRejectedSession(cause);
+        setSessionIssue(rejected ? "invalid" : "unavailable");
         setError(rejected
           ? "Your session expired. Please sign in again."
           : "Your session could not be verified. Check your connection and try again.");
@@ -84,6 +88,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (signInError) throw new Error(signInError.message);
     setSession(data.session);
     setError(null);
+    setSessionIssue(null);
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, name: string) => {
@@ -95,6 +100,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (signUpError) throw new Error(signUpError.message);
     if (data.session) setSession(data.session);
     setError(null);
+    setSessionIssue(null);
     return data.session !== null;
   }, []);
 
@@ -119,23 +125,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!verified) throw new Error("The confirmation link did not create a session.");
     setSession(verified);
     setError(null);
+    setSessionIssue(null);
   }, []);
 
   const signOut = useCallback(async () => {
     const { error: signOutError } = await getSupabase().auth.signOut();
     if (signOutError) throw new Error(signOutError.message);
     setSession(null);
+    setError(null);
+    setSessionIssue(null);
   }, []);
 
   const value = useMemo(() => ({
     user: session?.user ?? null,
     isReady,
     error,
+    sessionIssue,
     signIn,
     signUp,
     handleAuthCallback,
     signOut,
-  }), [session, isReady, error, signIn, signUp, handleAuthCallback, signOut]);
+  }), [session, isReady, error, sessionIssue, signIn, signUp, handleAuthCallback, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

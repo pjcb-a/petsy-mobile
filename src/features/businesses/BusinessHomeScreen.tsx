@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppTabBar } from "@/components/navigation/AppTabBar";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { RatingBadge } from "@/components/ui/RatingBadge";
@@ -50,7 +49,6 @@ export function BusinessHomeScreen() {
       </View>
       <View style={styles.action}><PrimaryButton label="Customer inquiries" onPress={() => router.push("/business/inquiries")} /><PrimaryButton label="Edit business profile" onPress={() => router.push("/setup-profile")} /></View>
     </ScrollView>
-    <AppTabBar active="dashboard" mode="pet-business" />
   </SafeAreaView>;
 }
 
