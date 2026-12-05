@@ -10,6 +10,7 @@ import { createPool } from "./infrastructure/db.js";
 import { EmailNotifications } from "./infrastructure/emailNotifications.js";
 import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
+import { registerAdminRoutes } from "./modules/admin/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
 import { registerNotificationRoutes } from "./modules/notifications/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
@@ -46,6 +47,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
   });
   app.use("/v1", createAccountAccess(pool));
   registerAccountRoutes(app, pool);
+  registerAdminRoutes(app, pool);
   registerOwnerRoutes(app, pool);
   registerBusinessRoutes(app, pool, notifications);
   registerBusinessInquiryRoutes(app, pool, notifications);

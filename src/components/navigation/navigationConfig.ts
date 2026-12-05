@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import type { AppRole } from "@/features/roles/RoleStore";
 
 export type NavigationMode = AppRole | "provider-pending" | "visitor";
-export type TabName = "home" | "dashboard" | "sitters" | "stores" | "bookings" | "inbox" | "calendar" | "requests" | "settings";
+export type TabName = "home" | "dashboard" | "sitters" | "stores" | "bookings" | "inbox" | "calendar" | "requests" | "settings" | "applications" | "businesses" | "accounts";
 
 export type NavigationItem = {
   id: TabName;
@@ -73,11 +73,11 @@ export const navigationConfig = {
   },
   admin: {
     items: [
-      { id: "dashboard", label: "Admin", href: "/admin" as Href, icon: "shield-outline", activeIcon: "shield", matches: (path) => path === "/admin", access: "admin" },
-      { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
-      { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
-      { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
-      { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
+      { id: "dashboard", label: "Overview", href: "/admin" as Href, icon: "grid-outline", activeIcon: "grid", matches: (path) => path === "/admin" || path === "/admin/activity" || path === "/admin/notifications", access: "admin" },
+      { id: "applications", label: "Reviews", href: "/admin/applications" as Href, icon: "document-text-outline", activeIcon: "document-text", matches: (path) => path === "/admin/applications", access: "admin" },
+      { id: "sitters", label: "Sitters", href: "/admin/sitters" as Href, icon: "people-outline", activeIcon: "people", matches: (path) => path === "/admin/sitters", access: "admin" },
+      { id: "businesses", label: "Businesses", href: "/admin/businesses" as Href, icon: "storefront-outline", activeIcon: "storefront", matches: (path) => path === "/admin/businesses", access: "admin" },
+      { id: "accounts", label: "Accounts", href: "/admin/accounts" as Href, icon: "person-outline", activeIcon: "person", matches: (path) => path === "/admin/accounts", access: "admin" },
     ],
   },
 } satisfies Record<NavigationMode, { items: readonly NavigationItem[] }>;

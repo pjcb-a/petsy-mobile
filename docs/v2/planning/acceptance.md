@@ -33,10 +33,13 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Admin access uses a dedicated role guard and a server-only provisioning script; no public Admin registration route exists.
 - [ ] Apply migrations 0015–0018 and verify live sign-up, session restoration, Storage policies, direct URL access, cross-account denial, and provider gating against Supabase/PostgreSQL.
 
-## Next — Admin
+## Phase 04 — Admin
 
-- [ ] Admin role is dedicated and controlled; non-Admins cannot perform Admin operations.
-- [ ] Provider decisions record actor, target, outcome, and time; authorization revocation closes dashboard and publication access.
+- [x] Staged Admin API actions use the dedicated role guard; mocked tests deny non-Admin review actions.
+- [x] Application review and provider status changes write append-only actor, target, action, reason, and time records in one transaction.
+- [x] The Admin workspace shows query-derived summary counts, application details, separate sitter/business management, read-only account oversight, activity, and a review queue.
+- [x] The Admin action service checks approved transitions; approval leaves verification, operation, and launch designation separate.
+- [ ] Apply migrations 0015–0019 with the matching API/mobile release, then verify real Admin authorization, SQL constraints/audit, responsive navigation, applicant notifications, public eligibility, and existing bookings against Supabase/PostgreSQL.
 
 ## Later — onboarding
 

@@ -8,7 +8,7 @@ import { AppState, Platform } from "react-native";
 
 export type AppNotification = {
   id: string;
-  kind: "booking_requested" | "booking_accepted" | "booking_declined" | "booking_cancelled" | "booking_completed" | "business_inquiry";
+  kind: "booking_requested" | "booking_accepted" | "booking_declined" | "booking_cancelled" | "booking_completed" | "business_inquiry" | "provider_application_update";
   referenceId: string;
   createdAt: string;
   readAt: string | null;

@@ -12,6 +12,7 @@ src/
   infrastructure/          Environment config, PostgreSQL, authentication, health
   modules/
     accounts/              Assigned account-role and Admin status endpoints
+    admin/                 Admin overview, review, provider oversight, audit reads
     owners/                Owner and pet profile endpoints and validation
     sitters/               Sitter profiles, schedules, availability, validation
     bookings/              Booking endpoints and authoritative booking rules
@@ -27,7 +28,7 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 ## Configure
 
 1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.
-2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0018`](migrations/0018_v2_auth_and_access.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0018 are staged and have **not** been applied to the connected project. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
+2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0019`](migrations/0019_v2_admin_review.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0019 are staged and have **not** been applied to the connected project. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
 3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
 4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
 
@@ -53,7 +54,7 @@ npm run dev
 
 In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required V2 tables, columns, or public eligibility function are missing. It does not verify Supabase Storage buckets or policies.
 
-To provision an Admin **after** applying migration 0018, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend process environment, then run `npm run provision:admin` from `backend/` in a trusted local/server environment. The script uses Supabase Auth Admin `createUser`, supplies the role through server-controlled `app_metadata`, and verifies the resulting Petsy account row. Keep the service key and password out of mobile/public environment variables and source control. The minimal `/v1/admin/status` endpoint verifies authorization; the Admin dashboard and review actions are future work.
+To provision an Admin **after** applying migrations 0018–0019, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend process environment, then run `npm run provision:admin` from `backend/` in a trusted local/server environment. The script uses Supabase Auth Admin `createUser`, supplies the role through server-controlled `app_metadata`, and verifies the resulting Petsy account row. Keep the service key and password out of mobile/public environment variables and source control. Admin dashboard and review actions are staged, not live verified.
 
 ## Current API
 
@@ -65,6 +66,10 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 | `GET /v1/me` | Read the resolved canonical role, migration restriction, and provider operation eligibility |
 | `PUT /v1/me/role` | Retired; always rejects self-service role changes |
 | `GET /v1/admin/status` | Minimal Admin-only authorization check |
+| `GET /v1/admin/dashboard` | Admin-only operational counts, applications, provider/account summaries, and audit activity |
+| `GET /v1/admin/notifications` | Admin-only submitted and under-review application queue |
+| `PUT /v1/admin/applications/:id/review` | Admin-only application decisions with append-only review and applicant notification |
+| `PUT /v1/admin/providers/:id/status` | Admin-only verification, partnership, operational, and launch changes with audit record |
 | `GET /v1/me/owner` | Read owner profile and pets |
 | `PUT /v1/me/owner` | Validate and save owner profile and pets in one transaction |
 | `GET /v1/me/business` | Read the signed-in account's business |

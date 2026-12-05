@@ -34,7 +34,7 @@ test("each role keeps its intended ordered destinations and distinct tab identif
     sitter: ["/sitters/home", "/", "/sitters/inbox", "/sitters/calendar", "/settings"],
     "pet-business": ["/business/home", "/", "/business/inquiries", "/settings"],
     "provider-pending": ["/", "/sitters", "/stores", "/settings"],
-    admin: ["/admin", "/", "/sitters", "/stores", "/settings"],
+    admin: ["/admin", "/admin/applications", "/admin/sitters", "/admin/businesses", "/admin/accounts"],
   };
   assert.deepEqual(Object.keys(navigationConfig), Object.keys(expected));
   for (const [mode, destinations] of Object.entries(expected)) {
@@ -52,7 +52,7 @@ test("public discovery and profiles retain each current role's navigation", () =
     sitter: ["home", null, null, null, null],
     "pet-business": ["home", null, null, null, null],
     "provider-pending": ["home", "sitters", "sitters", "stores", "stores"],
-    admin: ["home", "sitters", "sitters", "stores", "stores"],
+    admin: [null, null, null, null, null],
   };
   const paths = ["/", "/sitters", "/sitters/sitter-123", "/stores", "/stores/business-123"];
   for (const [mode, selected] of Object.entries(expected)) {
@@ -73,6 +73,12 @@ test("workspace and booking detail routes select only the permitted role's tab",
     ["/business/home", "pet-business", "dashboard"],
     ["/business/inquiries", "pet-business", "requests"],
     ["/admin", "admin", "dashboard"],
+    ["/admin/applications", "admin", "applications"],
+    ["/admin/sitters", "admin", "sitters"],
+    ["/admin/businesses", "admin", "businesses"],
+    ["/admin/accounts", "admin", "accounts"],
+    ["/admin/activity", "admin", "dashboard"],
+    ["/admin/notifications", "admin", "dashboard"],
   ];
   for (const [pathname, permittedMode, selected] of cases) {
     for (const mode of Object.keys(navigationConfig)) {

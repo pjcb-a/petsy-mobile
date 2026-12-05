@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -97,7 +97,7 @@ function WorkspaceStack() {
           headerShown: showUtilityHeader,
           headerTitle: () => <PetsyLogo size={25} showWordmark />,
           headerLeft: () => null,
-          headerRight: showUtilityHeader ? () => <NotificationButton onPress={() => setOpenForWorkspace(workspaceKey)} /> : undefined,
+          headerRight: showUtilityHeader ? () => <NotificationButton onPress={() => role === "admin" ? router.push("/admin/notifications" as Href) : setOpenForWorkspace(workspaceKey)} /> : undefined,
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.primary,
           headerShadowVisible: false,
