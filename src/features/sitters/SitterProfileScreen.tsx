@@ -6,6 +6,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { Screen } from "@/components/ui/Screen";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
@@ -30,6 +31,7 @@ export function SitterProfileScreen({
 }: {
   sitterId: string | undefined;
 }) {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const sitter = useSitters().find((item) => item.id === sitterId);
   const { user } = useAuth();
   const { role } = useRole();
@@ -80,7 +82,7 @@ export function SitterProfileScreen({
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

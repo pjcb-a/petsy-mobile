@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -43,6 +44,7 @@ function ListSeparator() {
 }
 
 export function StoresScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { user } = useAuth();
   const { role } = useRole();
   const visitor = role === null;
@@ -75,7 +77,7 @@ export function StoresScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.content}

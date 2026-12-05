@@ -19,7 +19,6 @@ type TabName =
   | "inbox"
   | "calendar"
   | "requests"
-  | "notifications"
   | "settings";
 
 const ownerTabs = [
@@ -50,13 +49,6 @@ const ownerTabs = [
     href: "/bookings",
     icon: "calendar-outline",
     activeIcon: "calendar",
-  },
-  {
-    name: "notifications",
-    label: "Alerts",
-    href: "/notifications",
-    icon: "notifications-outline",
-    activeIcon: "notifications",
   },
   {
     name: "settings",
@@ -97,13 +89,6 @@ const sitterTabs = [
     activeIcon: "calendar",
   },
   {
-    name: "notifications",
-    label: "Alerts",
-    href: "/notifications",
-    icon: "notifications-outline",
-    activeIcon: "notifications",
-  },
-  {
     name: "settings",
     label: "Settings",
     href: "/settings",
@@ -135,13 +120,6 @@ const businessTabs = [
     activeIcon: "mail",
   },
   {
-    name: "notifications",
-    label: "Alerts",
-    href: "/notifications",
-    icon: "notifications-outline",
-    activeIcon: "notifications",
-  },
-  {
     name: "settings",
     label: "Settings",
     href: "/settings",
@@ -166,7 +144,7 @@ export function AppTabBar({
 }) {
   const { role } = useRole();
   const { user } = useAuth();
-  const { pendingRequestCount, unreadCount } = useNotifications();
+  const { pendingRequestCount } = useNotifications();
   const [hovered, setHovered] = useState<TabName | null>(null);
   const workspaceRoute = role === "owner" ? "/home" : role === "sitter" ? "/sitters/home" : "/business/home";
   const discoveryTabs = role
@@ -193,13 +171,11 @@ export function AppTabBar({
         {tabs.map((tab) => {
           const selected = active === tab.name;
           const badgeCount = mode === "visitor" || role !== mode ? 0
-            : tab.name === "notifications" ? unreadCount
-              : tab.name === "inbox" || tab.name === "requests" ? pendingRequestCount : 0;
-          const badgeLabel = tab.name === "notifications" ? "unread" : "pending";
+            : tab.name === "inbox" || tab.name === "requests" ? pendingRequestCount : 0;
           return (
             <MotionPressable
               key={tab.name}
-              accessibilityLabel={badgeCount > 0 ? `${tab.label}, ${badgeCount} ${badgeLabel}` : tab.label}
+              accessibilityLabel={badgeCount > 0 ? `${tab.label}, ${badgeCount} pending` : tab.label}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {

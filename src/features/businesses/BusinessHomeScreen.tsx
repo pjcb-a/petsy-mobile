@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { useProfiles } from "@/features/profiles/ProfileStore";
@@ -16,10 +17,11 @@ import { businessRatingSummary } from "./ratings";
 import { categoryLabel, serviceCategory } from "./serviceCategories";
 
 export function BusinessHomeScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { business } = useProfiles();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
   if (!business) return null;
-  return <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+  return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.eyebrow}>PET BUSINESS SPACE</Text>
       <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={88} />

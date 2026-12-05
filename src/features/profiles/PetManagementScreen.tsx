@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { MotionPressable } from "@/components/ui/MotionPressable";
@@ -22,6 +23,7 @@ import { PetProfileCard } from "./PetProfileCard";
 import { useProfiles, type PetProfile } from "./ProfileStore";
 
 export function PetManagementScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { showFeedback } = useFeedback();
   const { role, isReady: roleReady } = useRole();
   const { owner, isReady, error, retryLoad, saveOwner } = useProfiles();
@@ -96,7 +98,7 @@ export function PetManagementScreen() {
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable
           accessibilityRole="button"

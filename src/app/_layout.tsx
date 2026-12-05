@@ -3,21 +3,26 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { PetsyLogo } from "@/components/branding/PetsyLogo";
+import { NotificationButton } from "@/components/navigation/NotificationButton";
+import { hasUtilityHeader } from "@/components/navigation/useUtilityHeader";
 import { FeedbackProvider } from "@/components/ui/FeedbackProvider";
 import { AvailabilityProvider } from "@/features/availability/AvailabilityStore";
 import { AuthProvider, useAuth } from "@/features/auth/AuthStore";
 import { BookingProvider } from "@/features/bookings/BookingStore";
 import { NotificationProvider } from "@/features/notifications/NotificationStore";
+import { NotificationsModal } from "@/features/notifications/NotificationsModal";
 import { BusinessDirectoryProvider } from "@/features/businesses/BusinessDirectoryStore";
 import { BusinessReviewsProvider } from "@/features/businesses/BusinessReviewsStore";
 import { ProfileProvider } from "@/features/profiles/ProfileStore";
-import { RoleProvider } from "@/features/roles/RoleStore";
+import { RoleProvider, useRole } from "@/features/roles/RoleStore";
 import { SitterDirectoryProvider } from "@/features/sitters/SitterDirectoryStore";
 import { isBackendRequested } from "@/lib/backendConfig";
+import { colors } from "@/styles/global";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -63,7 +68,7 @@ function AccountWorkspace() {
                   <BusinessDirectoryProvider>
                     <BusinessReviewsProvider>
                       <StatusBar style="dark" />
-                      <Stack screenOptions={{ headerShown: false }} />
+                      <WorkspaceStack />
                     </BusinessReviewsProvider>
                   </BusinessDirectoryProvider>
                   </NotificationProvider>
@@ -72,5 +77,34 @@ function AccountWorkspace() {
             </SitterDirectoryProvider>
       </ProfileProvider>
     </RoleProvider>
+  );
+}
+
+function WorkspaceStack() {
+  const { user } = useAuth();
+  const { accountId, role } = useRole();
+  const workspaceKey = user && accountId && role ? `${user.id}:${accountId}:${role}` : null;
+  const [openForWorkspace, setOpenForWorkspace] = useState<string | null>(null);
+  const notificationsOpen = workspaceKey !== null && openForWorkspace === workspaceKey;
+
+  return (
+    <>
+      <Stack screenOptions={({ route }) => {
+        const showUtilityHeader = hasUtilityHeader(user?.id, accountId, role, route.name);
+        return {
+          headerShown: showUtilityHeader,
+          headerTitle: () => <PetsyLogo size={25} showWordmark />,
+          headerLeft: () => null,
+          headerRight: showUtilityHeader ? () => <NotificationButton onPress={() => setOpenForWorkspace(workspaceKey)} /> : undefined,
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.primary,
+          headerShadowVisible: false,
+        };
+      }} />
+      <NotificationsModal
+        visible={notificationsOpen}
+        onClose={() => setOpenForWorkspace(null)}
+      />
+    </>
   );
 }

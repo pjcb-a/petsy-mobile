@@ -1,11 +1,11 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { colors, fontFamily, radius } from "@/styles/global";
 
-export function NotificationBadge({ count }: { count: number }) {
+export function NotificationBadge({ count, style }: { count: number; style?: StyleProp<ViewStyle> }) {
   if (count <= 0) return null;
   return (
-    <View pointerEvents="none" style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View pointerEvents="none" style={[styles.badge, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={styles.text}>{count > 99 ? "99+" : count}</Text>
     </View>
   );

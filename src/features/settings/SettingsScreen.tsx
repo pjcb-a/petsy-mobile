@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabBar } from "@/components/navigation/AppTabBar";
+import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
@@ -23,6 +24,7 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { OwnerProfileSettings } from "./OwnerProfileSettings";
 
 export function SettingsScreen() {
+  const safeAreaEdges = useScreenSafeAreaEdges();
   const { bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
     bookingSitterId?: string;
     inquiryBusinessId?: string;
@@ -80,7 +82,7 @@ export function SettingsScreen() {
   if (!role) return <Redirect href="/choose-role" />;
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>PREFERENCES</Text>
         <Text style={styles.title}>Settings</Text>
