@@ -41,10 +41,14 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] The Admin action service checks approved transitions; approval leaves verification, operation, and launch designation separate.
 - [ ] Apply migrations 0015–0019 with the matching API/mobile release, then verify real Admin authorization, SQL constraints/audit, responsive navigation, applicant notifications, public eligibility, and existing bookings against Supabase/PostgreSQL.
 
-## Later — onboarding
+## Phase 05 — onboarding
 
-- [ ] Pet Sitter and Pet Business Owner complete distinct onboarding paths and pass authorization before operation/publication.
-- [ ] Sitter classification, verification, partnership, and authorization can vary independently without changing account role.
+- [x] Staged public customer and business registration assign their single roles at account creation; no public sitter signup or Admin signup is offered.
+- [x] A trusted Pet Sitter provisioning script creates an unpublished classified profile and draft application; provider identity, review, verification, partnership, and activation remain separate.
+- [x] Staged applicant routes support draft creation, organization or business profile setup, submission, correction edits, and status/feedback reads. API role gates deny owner access and lock profiles during review.
+- [x] Existing-email signup conflict is handled without adding a second role; pending providers are routed to the application rather than operational screens.
+- [ ] Apply migrations 0015–0020 with the matching API/mobile release and verify real signup, confirmation, duplicate-email behavior, Admin review, notification delivery, cross-role access, public listing eligibility, and session restoration against Supabase and devices.
+- [ ] Verify Pet Nanny organization listing and direct booking after O-01–O-04 and O-08 are approved and implemented.
 
 ## Later — Pet Nanny
 

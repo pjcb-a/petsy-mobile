@@ -32,3 +32,5 @@ The exact role/status values, transitions, defaults, and activation conditions a
 | SYS-12 | Preserve the ability to admit future independent and organization providers through the same core role and provider model, subject to later policy and authorization. |
 
 Security, privacy, mobile performance, and Android/iOS/web behavior must be validated in each implementation phase. No payment, payroll, roster, or employee-management capability is implied by these requirements.
+
+The initial public signup scope and existing-email conflict rule are recorded in the [decision log](../planning/decision-log.md). The authoritative account and provider states remain in [provider statuses](provider-statuses.md).

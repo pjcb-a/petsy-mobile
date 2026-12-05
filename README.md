@@ -1,12 +1,12 @@
 # Petsy
 
-Petsy is an Expo Router mobile marketplace for pet care. Visitors can browse public sitter and business listings; owner requests and inquiries prompt sign-in at the action. The staged V2 code resolves one assigned role per account and gates workspaces through Supabase Auth and an Express/PostgreSQL API. Phase 04 adds an Admin workspace for provider applications and status oversight. Supabase Storage holds private pet and provider images. Profiles, listings, sitter bookings and ratings, business inquiries, and reviews remain persisted. These changes require staged migrations 0015–0019 and have not been deployed to the connected project.
+Petsy is an Expo Router mobile marketplace for pet care. Visitors can browse public sitter and business listings; owner requests and inquiries prompt sign-in at the action. The staged V2 code resolves one assigned role per account and gates workspaces through Supabase Auth and an Express/PostgreSQL API. Phase 04 adds an Admin workspace; Phase 05 stages separate business registration and provider application paths. Supabase Storage holds private pet and provider images. Profiles, listings, sitter bookings and ratings, business inquiries, and reviews remain persisted. These changes require staged migrations 0015–0020 and have not been deployed to the connected project.
 
 ## Petsy V2 target
 
 V2 will give each authenticated account exactly one role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. Public browsing remains available without an account. Pet Sitters and Pet Business Owners will have separate onboarding and must complete it and receive authorization before using an operational dashboard or appearing publicly. Pet Sitter providers will be classified as independent or organization, with verification and partnership status recorded separately. The long-term marketplace is hybrid.
 
-Pet Nanny is the primary sitting partner for the initial V2 release: one organization-classified Pet Sitter account, one public provider profile, and owner requests directed to that account. Pet Nanny handles individual sitter assignment outside Petsy. Admin review is staged; separate provider registration, Pet Nanny provisioning, and partner booking policy remain future work. See the [V2 documentation index](docs/v2/README.md), [business rules](docs/v2/requirements/business-rules.md), and [implementation roadmap](docs/v2/planning/roadmap.md).
+Pet Nanny is the primary sitting partner for the initial V2 release: one organization-classified Pet Sitter account, one public provider profile, and owner requests directed to that account. Pet Nanny handles individual sitter assignment outside Petsy. Public business registration is staged; public sitter applications remain closed, and trusted Pet Nanny provisioning and partner booking policy still require rollout and operational decisions. See the [V2 documentation index](docs/v2/README.md), [business rules](docs/v2/requirements/business-rules.md), and [implementation roadmap](docs/v2/planning/roadmap.md).
 
 ## Supabase configuration
 
@@ -27,7 +27,7 @@ For email confirmation, configure Supabase Auth to use your custom SMTP provider
 
 The app passes the callback URL to Supabase during sign-up. Use normal email/password sign-up rather than the Admin Invite User action.
 
-Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. The staged V2 API requires migrations `0015`–`0019` in order; they are not deployed to the connected project. Coordinate their application with the API/mobile release and the [migration plan](docs/v2/architecture/data-and-migration.md). The API's `/health` endpoint checks its database connection and V2 schema; it does not check Storage policies. See [backend setup](backend/README.md).
+Configure the Express server separately in ignored `backend/.env` using `backend/.env.example`. Its `DATABASE_URL` is server only. The staged V2 API requires migrations `0015`–`0020` in order; they are not deployed to the connected project. Coordinate their application with the API/mobile release and the [migration plan](docs/v2/architecture/data-and-migration.md). The API's `/health` endpoint checks its database connection and V2 schema; it does not check Storage policies. See [backend setup](backend/README.md).
 
 ## Run the app
 

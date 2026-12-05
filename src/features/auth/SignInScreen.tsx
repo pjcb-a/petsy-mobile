@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -13,7 +13,9 @@ import { AuthBackButton } from "./AuthBackButton";
 import { RequireGuest } from "./RequireGuest";
 import { safeAuthReturnTo } from "./authDestination";
 
-export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
+export function SignInScreen({ initialMode = "signin", registrationKind }: {
+  initialMode?: "signin" | "signup"; registrationKind?: "pet_business_owner";
+}) {
   const [creating, setCreating] = useState(initialMode === "signup");
   const { returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
     returnTo?: string;
@@ -23,14 +25,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const next = safeAuthReturnTo(returnTo);
   const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
   const roleRoute = { pathname: "/choose-role" as const, params: intent };
-  const destination = hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
+  const destination = registrationKind || hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
 
   if (!isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
 
-  return <RequireGuest authenticatedHref={creating ? roleRoute : destination}><Screen>
+  return <RequireGuest authenticatedHref={creating && registrationKind ? "/providers/application" as Href : creating ? roleRoute : destination}><Screen>
     <View style={styles.shell}>
       <AuthBackButton fallback={creating ? "/sign-in" : "/"} label={creating ? "Back to sign in" : "Back to Petsy"} useHistory={!next && !hasMarketplaceIntent(intent)} />
-      <View style={styles.card}><PetsyLogo variant="primary" showWordmark /><AuthForm initialMode={initialMode} intent={intent} onModeChange={setCreating} onAuthenticated={(createdAccount) => router.replace(createdAccount ? roleRoute : destination)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text><Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
+      <View style={styles.card}><PetsyLogo variant="primary" showWordmark /><AuthForm initialMode={initialMode} intent={intent} registrationKind={registrationKind} onModeChange={setCreating} onAuthenticated={(createdAccount) => router.replace(createdAccount && registrationKind ? "/providers/application" as Href : createdAccount ? roleRoute : destination)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text>{!registrationKind ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)} style={styles.browse}><Text style={styles.browseText}>Register as a provider</Text></Pressable> : null}<Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
     </View>
   </Screen></RequireGuest>;
 }

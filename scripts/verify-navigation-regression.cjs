@@ -33,7 +33,7 @@ test("each role keeps its intended ordered destinations and distinct tab identif
     owner: ["/home", "/sitters", "/stores", "/bookings", "/settings"],
     sitter: ["/sitters/home", "/", "/sitters/inbox", "/sitters/calendar", "/settings"],
     "pet-business": ["/business/home", "/", "/business/inquiries", "/settings"],
-    "provider-pending": ["/", "/sitters", "/stores", "/settings"],
+    "provider-pending": ["/", "/sitters", "/stores", "/providers/application"],
     admin: ["/admin", "/admin/applications", "/admin/sitters", "/admin/businesses", "/admin/accounts"],
   };
   assert.deepEqual(Object.keys(navigationConfig), Object.keys(expected));
@@ -79,6 +79,7 @@ test("workspace and booking detail routes select only the permitted role's tab",
     ["/admin/accounts", "admin", "accounts"],
     ["/admin/activity", "admin", "dashboard"],
     ["/admin/notifications", "admin", "dashboard"],
+    ["/providers/application", "provider-pending", "settings"],
   ];
   for (const [pathname, permittedMode, selected] of cases) {
     for (const mode of Object.keys(navigationConfig)) {

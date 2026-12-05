@@ -16,6 +16,7 @@ import { registerNotificationRoutes } from "./modules/notifications/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
 import { registerBusinessInquiryRoutes } from "./modules/businesses/inquiries.js";
 import { registerOwnerRoutes } from "./modules/owners/routes.js";
+import { registerProviderApplicationRoutes } from "./modules/providers/routes.js";
 import { registerSitterRoutes } from "./modules/sitters/routes.js";
 
 type Dependencies = {
@@ -47,6 +48,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
   });
   app.use("/v1", createAccountAccess(pool));
   registerAccountRoutes(app, pool);
+  registerProviderApplicationRoutes(app, pool);
   registerAdminRoutes(app, pool);
   registerOwnerRoutes(app, pool);
   registerBusinessRoutes(app, pool, notifications);

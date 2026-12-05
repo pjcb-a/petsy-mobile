@@ -56,6 +56,7 @@ test("assigned roles, unresolved accounts, Admin, and pending providers stay iso
     assert.equal((await get("/admin/status", "admin")).status, 200);
     assert.deepEqual(await (await get("/me", "unresolved")).json(), {
       accountId: "unresolved", role: null, restricted: true, providerOperational: false,
+      providerClassification: null,
     });
     assert.equal((await get("/me/owner", "unresolved")).status, 403);
     assert.equal((await get("/sitters", "unresolved")).status, 200);

@@ -34,7 +34,7 @@ export function AccountResolutionScreen() {
     ? hasCompleteOwnerProfile(owner) ? marketplaceDestination(intent) : { pathname: "/setup-profile", params: intent }
     : "/home"} />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
-  if (hasMarketplaceIntent(intent) || !providerOperational) return <Redirect href="/settings" />;
+  if (hasMarketplaceIntent(intent) || !providerOperational) return <Redirect href={"/providers/application" as Href} />;
   return <Redirect href={role === "sitter" ? "/sitters/home" : "/business/home"} />;
 }
 

@@ -17,6 +17,7 @@ src/
     sitters/               Sitter profiles, schedules, availability, validation
     bookings/              Booking endpoints and authoritative booking rules
     businesses/            Business, inquiry, and review endpoints and validation
+    providers/             Provider application and organization profile endpoints
   testing/                 Fixtures shared by module tests
 migrations/                Ordered PostgreSQL and Storage changes
 ```
@@ -28,7 +29,7 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 ## Configure
 
 1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.
-2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0019`](migrations/0019_v2_admin_review.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0019 are staged and have **not** been applied to the connected project. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
+2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0020`](migrations/0020_v2_provider_onboarding.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0020 are staged and have **not** been applied to the connected project. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
 3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
 4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
 
@@ -56,6 +57,8 @@ In a second terminal, run `npx expo start` from the repository root. The API def
 
 To provision an Admin **after** applying migrations 0018–0019, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend process environment, then run `npm run provision:admin` from `backend/` in a trusted local/server environment. The script uses Supabase Auth Admin `createUser`, supplies the role through server-controlled `app_metadata`, and verifies the resulting Petsy account row. Keep the service key and password out of mobile/public environment variables and source control. Admin dashboard and review actions are staged, not live verified.
 
+For a trusted Pet Sitter account **after** migration 0020, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITTER_EMAIL`, a unique `SITTER_PASSWORD` of at least 12 characters, and `SITTER_PROVIDER_TYPE=organization` or `independent` in the backend process environment. Run `npm run provision:sitter` from `backend/`. It creates one Auth identity, classified unpublished profile, and draft application. A trusted operator must arrange email confirmation separately; an authorized Admin then reviews the completed application and independently records verification, partnership, operation, and launch decisions. Use `organization` for Pet Nanny. The script is not a public registration path, and no production account was created by this phase.
+
 ## Current API
 
 Account and booking routes require `Authorization: Bearer <Supabase access token>`. Listing, review, and shared calendar reads (`GET /v1/sitters`, `/v1/sitter-ratings`, `/v1/businesses`, `/v1/business-reviews`, `/v1/sitter-availability`, and `/v1/sitter-occupancy`) are public so visitors can browse. Supplied bearer tokens are verified on these reads too; an invalid token receives 401. Public sitter listings show a coarse area, while the full saved address stays in the account's private profile. The authenticated user ID, never a client-supplied account ID, selects account-owned rows.
@@ -64,6 +67,9 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 | --- | --- |
 | `GET /health` | PostgreSQL connection and core app schema readiness |
 | `GET /v1/me` | Read the resolved canonical role, migration restriction, and provider operation eligibility |
+| `GET/POST /v1/me/provider-application` | Read the applicant's current application and Admin feedback, or start its draft |
+| `PUT /v1/me/provider-application/submit` | Submit a complete draft or corrected provider application |
+| `PUT /v1/me/provider-organization` | Save a classified organization sitter's basic profile while editing is allowed |
 | `PUT /v1/me/role` | Retired; always rejects self-service role changes |
 | `GET /v1/admin/status` | Minimal Admin-only authorization check |
 | `GET /v1/admin/dashboard` | Admin-only operational counts, applications, provider/account summaries, and audit activity |

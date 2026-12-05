@@ -20,6 +20,9 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
                'public.petsy_provider_statuses', 'public.petsy_provider_status_audit'
              ]) as required(name)), false)
            and to_regprocedure('public.petsy_provider_public_eligible(uuid)') is not null
+           and to_regprocedure('public.petsy_guard_provider_profile_review()') is not null
+           and pg_get_functiondef(to_regprocedure('public.petsy_create_account_for_auth_user()'))
+             like '%petsy_registration_kind%'
            and exists (select 1 from pg_attribute
              where attrelid = to_regclass('public.petsy_accounts')
                and attname = 'migration_resolution_required' and not attisdropped)

@@ -29,6 +29,12 @@ The following business decisions are approved for the V2 target. They do not mea
 
 The [finalized account and provider state policy](../requirements/provider-statuses.md) supersedes the earlier open transition/default questions: canonical roles, application/verification/partnership/operational values and transitions, public eligibility, and non-destructive legacy restriction are approved. Dedicated provider registration follows launch policy; Admin and Pet Nanny use restricted provisioning. Application transitions and defaults are specified there.
 
+## Phase 05 launch decisions (2026-12-05)
+
+- Public customer registration creates one Pet Owner account. Public Pet Business Owner registration creates one business account and application without first creating an owner account.
+- Public Pet Sitter applications are closed for the initial release. Pet Nanny uses trusted Pet Sitter provisioning followed by the same recorded Admin application review, verification, partnership, and activation decisions. Independent and organization classifications remain supported in the model, without opening public sitter registration.
+- A signup email already associated with a Petsy account is blocked from creating another role or identity; the person is directed to account support. No automatic role conversion, account splitting, or duplicate identity is approved.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.
@@ -43,6 +49,6 @@ These are **not approved requirements** and must not be inferred from the curren
 | O-06 | Exact provider evidence and review standards; appeal/re-review details beyond approved transitions | Admin/onboarding implementation detail |
 | O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Restoring those accounts' operational access |
 | O-08 | Pet Nanny response process and communications, without internal worker assignment | Partner booking release |
-| O-09 | Exact trusted provider provisioning path and independent-sitter launch eligibility; Admin uses a staged server-only Auth Admin script | Provider registration implementation |
+| O-09 | Future public independent-sitter launch eligibility and any broader sitter provisioning process; initial Pet Nanny uses staged trusted provisioning and Admin review | Independent sitter launch or broader provider rollout |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.

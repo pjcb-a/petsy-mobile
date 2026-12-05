@@ -22,4 +22,4 @@ Pet Owner → Petsy request → Pet Nanny provider account. Pet Nanny handles th
 
 ## Current-to-target gap
 
-The current system stores a nullable `active_role`, permits workspace switching, and allows provider profile setup without a distinct Admin authorization gate. It has no Admin role or provider classification/verification/partnership separation. Current migration `0014` supports interval-based booking occupancy for individual-sitter rules; it is not a Pet Nanny capacity design. See [data and migration](data-and-migration.md).
+The deployed system still has pre-V2 account and provider data. Staged migrations and app/API changes introduce fixed roles, Admin oversight, and separate provider applications, but have not been deployed. Current migration `0014` supports interval-based booking occupancy for individual-sitter rules; it is not a Pet Nanny capacity design. Phase 05 stages public business registration and trusted sitter provisioning while keeping public sitter applications closed. See [data and migration](data-and-migration.md).

@@ -102,6 +102,7 @@ export function SettingsScreen() {
         </View>
         {(role === "sitter" || role === "pet-business") && !providerOperational
           ? <View><Text style={styles.subtitle}>Provider operations are unavailable until your application, verification, and activation are complete.</Text>
+            <Pressable accessibilityRole="link" onPress={() => router.push("/providers/application" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>View provider application</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { void refreshAccount(); }} style={styles.infoRow}><Text style={styles.retry}>Refresh account status</Text></Pressable>
           </View>
           : null}
@@ -184,7 +185,7 @@ export function SettingsScreen() {
               />
             </Pressable>
           </>
-        ) : <Text style={styles.subtitle}>Administrative review tools will be available in a later phase.</Text>}
+        ) : <Pressable accessibilityRole="link" onPress={() => router.push("/admin" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>Open Admin workspace</Text></Pressable>}
 
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow

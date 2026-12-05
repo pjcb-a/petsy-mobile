@@ -16,3 +16,5 @@ The finalized provisioning, non-destructive migration, provider defaults, status
 | BR-08 | Pet Sitter classification (independent or organization), verification status, and partnership status are distinct facts. No one fact implies another. |
 
 The release plan must resolve the operating questions listed in [decision log](../planning/decision-log.md) before promising price, availability, capacity, or cancellation behavior for Pet Nanny bookings.
+
+Initial launch registration is approved in the [decision log](../planning/decision-log.md): public business applications are available, public sitter applications are closed, and Pet Nanny uses trusted provisioning. An existing account email is referred to account support instead of acquiring another role.

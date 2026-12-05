@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Pressable,
@@ -109,10 +109,12 @@ export function SitterProfileForm({
   initial,
   registeredName,
   save,
+  afterSave,
 }: {
   initial: SitterProfile | null;
   registeredName: string;
   save: (profile: SitterProfile) => Promise<void>;
+  afterSave?: Href;
 }) {
   const {
     isReady,
@@ -150,6 +152,7 @@ export function SitterProfileForm({
       initial={initial}
       registeredName={registeredName}
       save={save}
+      afterSave={afterSave}
       getSavedRange={(date) => getRanges(CURRENT_SITTER_ID, date)[0]}
       isDateClosed={(date) => isDateClosed(CURRENT_SITTER_ID, date)}
       setDateRanges={setDateRanges}
@@ -161,6 +164,7 @@ function ReadySitterProfileForm({
   initial,
   registeredName,
   save,
+  afterSave,
   getSavedRange,
   isDateClosed,
   setDateRanges,
@@ -168,6 +172,7 @@ function ReadySitterProfileForm({
   initial: SitterProfile | null;
   registeredName: string;
   save: (profile: SitterProfile) => Promise<void>;
+  afterSave?: Href;
   getSavedRange: (date: string) => TimeRange | undefined;
   isDateClosed: (date: string) => boolean;
   setDateRanges: (
@@ -438,8 +443,8 @@ function ReadySitterProfileForm({
         for (const group of groups.values())
           await setDateRanges(CURRENT_SITTER_ID, group.dates, group.range);
       }
-      showFeedback("Sitter listing and availability saved.");
-      router.replace("/sitters/home");
+      showFeedback(afterSave ? "Sitter details saved for your application." : "Sitter listing and availability saved.");
+      router.replace(afterSave ?? "/sitters/home");
     } catch {
       setSaveError(
         "Your listing or its availability could not be fully saved. Please try again.",
@@ -455,22 +460,22 @@ function ReadySitterProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.dismissTo(editing ? "/sitters/home" : "/settings")
+          router.dismissTo(afterSave ?? (editing ? "/sitters/home" : "/settings"))
         }
         style={styles.back}
       >
         <Ionicons name="arrow-back" size={19} color={colors.primary} />
         <Text style={styles.backText}>
-          {editing ? "Sitter home" : "Settings"}
+          {afterSave ? "Application" : editing ? "Sitter home" : "Settings"}
         </Text>
       </Pressable>
-      <Text style={styles.eyebrow}>YOUR PUBLIC LISTING</Text>
+      <Text style={styles.eyebrow}>{afterSave ? "SITTER APPLICATION" : "YOUR PUBLIC LISTING"}</Text>
       <Text style={styles.title}>
         {editing ? "Edit your sitter profile" : "Set up your sitter profile"}
       </Text>
       <Text style={styles.subtitle}>
-        These details appear in your card and help owners decide whether you are
-        a good fit.
+        {afterSave ? "These details remain private until your application is approved and the provider is activated."
+          : "These details appear in your card and help owners decide whether you are a good fit."}
       </Text>
       {isBackendConfigured ? <Text style={styles.subtitle}>
         Your listing, calendar, and booking requests sync with your account.

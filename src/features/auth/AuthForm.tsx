@@ -12,11 +12,12 @@ import type { MarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { useAuth } from "./AuthStore";
 import { clearAuthIntent, rememberAuthIntent } from "./authRedirect";
 
-export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange, intent }: {
+export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange, intent, registrationKind }: {
   initialMode?: "signin" | "signup";
   onAuthenticated: (createdAccount: boolean) => void;
   onModeChange?: (creating: boolean) => void;
   intent?: MarketplaceIntent;
+  registrationKind?: "pet_business_owner";
 }) {
   const { isReady, error: sessionError, signIn, signUp } = useAuth();
   const [creating, setCreating] = useState(initialMode === "signup");
@@ -34,9 +35,9 @@ export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange
       if (creating) {
         await clearAuthIntent().catch(() => undefined);
         if (intent) await rememberAuthIntent(intent).catch(() => undefined);
-        const signedIn = await signUp(email.trim(), password, name);
+        const signedIn = await signUp(email.trim(), password, name, registrationKind);
         if (signedIn) { await clearAuthIntent().catch(() => undefined); onAuthenticated(true); }
-        else setFeedback({ text: "Check your email to confirm your account, then return to Petsy and sign in.", kind: "success" });
+        else setFeedback({ text: "If this email is new, check your confirmation message, then sign in. An existing account keeps its assigned role; use account support for role questions.", kind: "success" });
       } else {
         await signIn(email.trim(), password);
         await clearAuthIntent().catch(() => undefined);
@@ -55,8 +56,8 @@ export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange
       <MotionPressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); onModeChange?.(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></MotionPressable>
       <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); onModeChange?.(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
     </View>
-    <Text style={styles.title}>{creating ? "Create your Petsy account" : "Welcome back"}</Text>
-    <Text style={styles.help}>{creating ? "Create a Pet Owner account to request care and explore services." : "Sign in to continue your request or open your workspace."}</Text>
+    <Text style={styles.title}>{creating ? registrationKind ? "Create a Pet Business account" : "Create your Petsy account" : "Welcome back"}</Text>
+    <Text style={styles.help}>{creating ? registrationKind ? "Register your business directly, then complete an application for Admin review." : "Create a Pet Owner account to request care and explore services." : "Sign in to continue your request or open your workspace."}</Text>
     {!isReady ? <LoadingState label="Checking your session…" compact /> : null}
     {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
     <View style={styles.fields}>

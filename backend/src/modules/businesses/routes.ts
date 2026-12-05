@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
 import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
+import { providerProfileLocked } from "../providers/profile.js";
 
 import { businessSchema, reviewSchema, type BusinessInput } from "./schema.js";
 
@@ -83,6 +84,10 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
       return;
     }
     const accountId = response.locals.userId as string;
+    if (await providerProfileLocked(pool, accountId)) {
+      response.status(409).json({ error: "This profile is locked during application review." });
+      return;
+    }
     const business = parsed.data;
     const allPaths = [
       ...business.imagePaths,

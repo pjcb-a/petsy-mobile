@@ -21,7 +21,7 @@ export function ProfileSetupScreen() {
     bookingSitterId?: string;
     inquiryBusinessId?: string;
   }>();
-  const { role, restricted, accountId, isReady: roleReady } = useRole();
+  const { role, restricted, accountId, providerOperational, providerClassification, isReady: roleReady } = useRole();
   const { user, isReady: authReady } = useAuth();
   const metadata = user?.user_metadata;
   const registeredName = typeof metadata?.full_name === "string" ? metadata.full_name : typeof metadata?.name === "string" ? metadata.name : "";
@@ -59,6 +59,8 @@ export function ProfileSetupScreen() {
   }
   if (!role || restricted) return <Redirect href="/choose-role" />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
+  if (role === "sitter" && providerClassification === "organization")
+    return <Redirect href={"/providers/application" as Href} />;
   if (
     role === "pet-business" &&
     business &&
@@ -107,12 +109,14 @@ export function ProfileSetupScreen() {
       initial={sitter}
       registeredName={registeredName}
       save={saveSitter}
+      afterSave={!providerOperational ? "/providers/application" as Href : undefined}
     />
   ) : (
     <BusinessProfileForm
       key="business"
       initial={business}
       save={saveBusiness}
+      afterSave={!providerOperational ? "/providers/application" as Href : undefined}
     />
   );
 }

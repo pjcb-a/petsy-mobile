@@ -3,6 +3,7 @@ import type pg from "pg";
 
 import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
 import { inTransaction } from "../../infrastructure/db.js";
+import { providerProfileLocked } from "../providers/profile.js";
 import { sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
@@ -48,6 +49,17 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       return;
     }
     const accountId = response.locals.userId as string;
+    if (await providerProfileLocked(pool, accountId)) {
+      response.status(409).json({ error: "This profile is locked during application review." });
+      return;
+    }
+    const classification = await pool.query<{ provider_classification: string | null }>(
+      "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
+    );
+    if (classification.rows[0]?.provider_classification === "organization") {
+      response.status(403).json({ error: "Organization applicants use their organization profile." });
+      return;
+    }
     if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
       response.status(422).json({ error: "Sitter picture must belong to your account." });
       return;
@@ -57,7 +69,8 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
         "select account_id, profile from public.petsy_sitter_profiles where account_id = $1 for update",
         [accountId],
       );
-      if (existing.rows[0] && bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
+      if (existing.rows[0] && sitterSchema.safeParse(existing.rows[0].profile).success &&
+        bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
         const occupied = await client.query(
           `select care_date from public.petsy_booking_occupancy
            where sitter_id = $1 and care_date >= $2::date limit 1`,

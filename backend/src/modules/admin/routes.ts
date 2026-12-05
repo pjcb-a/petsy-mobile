@@ -3,8 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
-import { businessSchema } from "../businesses/schema.js";
-import { sitterSchema } from "../sitters/schema.js";
+import { providerProfileComplete } from "../providers/profile.js";
 import {
   applicationStatusSchema, canTransitionApplication, canTransitionOperational,
   canTransitionPartnership, canTransitionVerification, operationalStatusSchema,
@@ -37,26 +36,6 @@ type StatusRow = {
 };
 class AdminActionError extends Error {
   constructor(public status: number, message: string) { super(message); }
-}
-
-async function profileComplete(client: pg.PoolClient, accountId: string, role: string) {
-  if (role === "pet_sitter") {
-    const result = await client.query<{ profile: unknown; provider_classification: string | null }>(
-      "select profile, provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
-    );
-    return Boolean(result.rows[0]?.provider_classification && sitterSchema.safeParse(result.rows[0]?.profile).success);
-  }
-  const result = await client.query<{
-    name: string; description: string; address: string; image_paths: string[] | null;
-    logo_path: string | null; services: unknown[];
-  }>("select name, description, address, image_paths, logo_path, services from public.petsy_businesses where account_id = $1", [accountId]);
-  const business = result.rows[0];
-  return Boolean(business && businessSchema.safeParse({
-    name: business.name, description: business.description, address: business.address,
-    imageUris: [], imagePaths: business.image_paths ?? [], logoPath: business.logo_path,
-    services: (Array.isArray(business.services) ? business.services : []).map((service) => ({ ...service as object, imageUris: [],
-      imagePaths: (service as { imagePaths?: string[] }).imagePaths ?? [] })),
-  }).success);
 }
 
 function actionError(response: import("express").Response, error: unknown) {
@@ -161,7 +140,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         if (!canTransitionApplication(application.application_status, parsed.data.status, "admin"))
           throw new AdminActionError(409, "That application transition is not allowed.");
         if (parsed.data.status === "approved" &&
-          !await profileComplete(client, application.applicant_id, application.intended_role))
+          !await providerProfileComplete(client, application.applicant_id, application.intended_role))
           throw new AdminActionError(409, "Complete and classify the provider profile before approval.");
         await client.query(`update public.petsy_provider_applications
           set application_status = $2, updated_at = now() where id = $1`, [id, parsed.data.status]);
@@ -222,7 +201,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         const approved = Boolean(current.authorized_approval_at || current.approved_application_id);
         const ready = approved && Boolean(current.onboarding_completed_at) &&
           current.verification_status === "verified" && current.launch_eligible &&
-          await profileComplete(client, id, role);
+          await providerProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner");
         const allowed = input.kind === "verification"
           ? canTransitionVerification(current.verification_status, input.value, true)
           : input.kind === "partnership"
@@ -230,7 +209,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
             : input.kind === "operational"
               ? canTransitionOperational(current.operational_status, input.value, true, ready)
               : previous !== input.value && (input.value === false || approved &&
-                Boolean(current.onboarding_completed_at) && await profileComplete(client, id, role));
+                Boolean(current.onboarding_completed_at) && await providerProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner"));
         if (!allowed) throw new AdminActionError(409, "That status transition or activation is not allowed.");
         await client.query(`update public.petsy_provider_statuses
           set ${column} = $2, updated_at = now() where account_id = $1`, [id, input.value]);

@@ -5,6 +5,7 @@ const staticDestinations = new Set([
   "/choose-role",
   "/setup-profile",
   "/settings",
+  "/providers/application",
   "/home",
   "/pets",
   "/bookings",

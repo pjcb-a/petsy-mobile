@@ -6,6 +6,8 @@ Approved 2026-12-05. This is the authoritative value, transition, default, and e
 
 Account role: `pet_owner | pet_sitter | pet_business_owner | admin`. Visitor is unauthenticated. Each new account receives exactly one role at creation. Public customer signup assigns `pet_owner`; dedicated provider registration assigns its provider role at creation, subject to launch policy; Admin and Pet Nanny are provisioned through restricted, authorized processes. No ordinary role switching or self-assignment of Admin. A provider role alone grants neither dashboard nor public listing access.
 
+Initial V2 registration policy: public Pet Business Owner signup is open; public Pet Sitter applications are closed. A trusted operator provisions the Pet Nanny Pet Sitter identity and classification, and an authorized Admin records its subsequent decisions. An email already belonging to a Petsy account cannot register for a second role; direct the person to account support. Future independent sitter registration requires a separate launch decision.
+
 Sitter provider type: `independent | organization`. It is explicitly selected or assigned and is independent of role and all statuses. Pet Nanny is one `pet_sitter` account and one organization profile. No Pet Nanny employee identity or assignment entity belongs in Petsy.
 
 Existing accounts with one valid role retain it. Accounts with multiple saved role profiles, or null/invalid role, retain all records and enter a restricted migration-resolution state. They receive no new operational access until an authorized process resolves their final role. Do not default them to owner, split them, duplicate identities, or delete secondary profiles. Development fixtures are handled separately from actual users.
