@@ -7,6 +7,8 @@ description: Maps Petsy's production account flows, Expo app, Express/PostgreSQL
 
 This is the repository entry point for agents. The discoverable Claude skill is [`.claude/skills/building-petsy-mobile/SKILL.md`](.claude/skills/building-petsy-mobile/SKILL.md). Read [AGENTS.md](AGENTS.md) for the required Expo documentation, routing, dependency, and verification rules before changing app code.
 
+**Scope:** The flows below describe the current implementation, including switchable workspaces. They are not the Petsy V2 target. For V2 work, start at the [V2 documentation index](docs/v2/README.md) and follow its approved rules and phase roadmap.
+
 ## Current application
 
 - Petsy is an Expo SDK 57 / React Native application with Expo Router routes in `src/app/`. Route files are thin wrappers around screens in `src/features/`.

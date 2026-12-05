@@ -1,0 +1,21 @@
+# Pet Nanny booking request workflow
+
+**Target workflow and boundary.** This describes who is involved, not approved commercial or scheduling policy. The current individual-sitter booking behavior remains implementation context only.
+
+1. A visitor browses Pet Nanny's one public organization Pet Sitter profile. Public visibility requires completed onboarding and authorization. Other public providers remain discoverable according to their rollout policy.
+2. The visitor selects a request action. If unauthenticated, Petsy prompts sign-in and preserves Pet Nanny as the selected provider. A Pet Owner account with required profile data continues to the request. A provider or Admin account does not switch to Pet Owner for this action.
+3. The Pet Owner sends a request **to Pet Nanny's provider account**. Petsy records the owner, provider, requested care details, and request state without a worker identity or assignment.
+4. The authorized Pet Nanny account receives the request and handles its provider-side response under the eventual approved booking policy. Pet Nanny determines individual sitter selection and assignment externally. Petsy does not choose, optimize, or display a worker as a public Petsy provider.
+5. The Pet Owner sees the request status and any approved provider response. Cancellation and completion behavior must follow the policy approved before release. Existing status names or transition rules must not be treated as the Pet Nanny policy by default.
+
+## Decisions needed before implementation promises
+
+| Topic | Open decision |
+| --- | --- |
+| Pricing | Who defines the quote or rate, when it becomes binding, and whether payment occurs outside Petsy. |
+| Aggregate availability | What availability Pet Nanny publishes or confirms, and whether a calendar is shown before a request. |
+| Booking capacity | How concurrent requests and committed bookings affect organization capacity; current individual-sitter occupancy is insufficient as policy. |
+| Cancellation | Which party may cancel, deadlines, fees, notices, and effects on any committed capacity. |
+| Partner response | Who within the single Pet Nanny account responds, response states and deadlines, and customer communication wording. This must not become a Petsy employee-assignment workflow. |
+
+See the [decision log](../planning/decision-log.md). Keep these questions open instead of inventing defaults.

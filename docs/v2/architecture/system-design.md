@@ -1,0 +1,23 @@
+# V2 target system design
+
+**Target only.** The Expo Router app, Supabase Auth and Storage, Express API, and PostgreSQL remain the current technical baseline. This design describes required boundaries; it does not prescribe routes, columns, or a migration to execute in Phase 00.
+
+## Identity and access boundary
+
+`auth.users` identifies an account. Petsy's account record carries exactly one role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. An unauthenticated visitor may read public listings. Role checks happen in the API; the app may mirror them for navigation but cannot grant access. Role correction is a controlled administrative/migration path, never a client workspace toggle.
+
+The Pet Sitter and Pet Business Owner roles share the concept of provider review but have separate onboarding requirements. A provider draft can exist privately. Operational dashboard and public directory exposure require completed onboarding **and** authorization. Admin oversight is its own role and API boundary, with auditable decisions. Admin features follow the account and authorization foundations in [roadmap](../planning/roadmap.md).
+
+## Provider model
+
+A Pet Sitter account owns one provider profile. Its classification is `independent` or `organization`. Verification status records evidence review; partnership status records Petsy's commercial relationship; authorization records whether the provider may operate. These dimensions cannot be inferred from one another. Pet Nanny is an organization-classified Pet Sitter with one account and one public profile. No employee identity or roster is introduced for its workers.
+
+Pet Business Owner uses a distinct onboarding path and its own business profile. “Organization” as a sitter classification does not turn a sitter into a Pet Business Owner role. Future hybrid participation can reuse the role and classification model after a separate rollout decision.
+
+## Request boundary
+
+Pet Owner → Petsy request → Pet Nanny provider account. Pet Nanny handles the staff choice outside Petsy. Petsy may track the request and provider response once release policy is approved, but it must not assign or display an internal worker as a Petsy provider. Current individual-sitter availability and occupancy logic cannot be assumed to express organization-wide availability or capacity. See [booking](../workflows/booking.md) and [open decisions](../planning/decision-log.md).
+
+## Current-to-target gap
+
+The current system stores a nullable `active_role`, permits workspace switching, and allows provider profile setup without a distinct Admin authorization gate. It has no Admin role or provider classification/verification/partnership separation. Current migration `0014` supports interval-based booking occupancy for individual-sitter rules; it is not a Pet Nanny capacity design. See [data and migration](data-and-migration.md).

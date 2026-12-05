@@ -7,6 +7,8 @@ description: Implements and maintains Petsy's production marketplace flows in Ex
 
 Start with the repository's `AGENTS.md`. Confirm the installed Expo major version and consult its versioned docs before changing Expo or React Native APIs. The npm lockfile is authoritative; this project has no Bun lockfile.
 
+The flows below describe the current implementation. For V2 changes, read [`docs/v2/README.md`](../../../docs/v2/README.md) and the requested phase's approved requirements before treating current workspace behavior as a target rule.
+
 ## Work through a feature
 
 1. Trace the affected route in `src/app/`, feature screen, model or utility, provider, and API route. Check first-time and returning owner, sitter, business, and visitor behavior on Android, iOS, and web where relevant. The app opens to the public visitor catalog; lists and profiles stay browsable without login. A sitter request or business inquiry prompts the existing auth form at the action, preserves the chosen listing through sign-in and owner setup, then resumes the action. One authenticated account can use customer and provider workspaces. Starting a new provider workspace requires an intentional confirmation and the profile form; reopening a completed workspace uses its saved profile.
