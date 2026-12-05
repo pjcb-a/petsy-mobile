@@ -2,6 +2,8 @@
 
 **Planning only:** no schema or data changes occur in Phase 00. Existing SQL migrations are implementation evidence, not the V2 schema.
 
+The [Phase 01 source audit](existing-system-audit.md) traces current record ownership, booking identity, authorization gaps, and live-data questions. It does not change this migration plan or supply the unresolved O-07/O-09 policy.
+
 ## Target concepts
 
 | Concept | Required relationship or invariant |
