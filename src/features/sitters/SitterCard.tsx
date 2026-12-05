@@ -19,6 +19,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { sitterLocation } from "./useSitters";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
+import { ProviderIndicators, providerClassificationLabel } from "./ProviderIndicators";
 
 export const SitterCard = memo(function SitterCard({
   sitter,
@@ -32,14 +33,16 @@ export const SitterCard = memo(function SitterCard({
   } = useBookings();
   const rating = ratingSummary(bookings, sitter.id);
   const { ratings } = useSitterDirectory();
-  const ratingProps = { rating: isBackendConfigured ? ratings[sitter.id] ?? null : rating, isReady: isBackendConfigured || ratingsReady, error: isBackendConfigured ? null : ratingsError };
-  const startingService = sitter.services.reduce((lowest, service) =>
+  const ratingProps = { rating: isBackendConfigured ? ratings[sitter.id] ?? null : rating, isReady: isBackendConfigured || ratingsReady,
+    error: isBackendConfigured ? null : ratingsError,
+    subject: sitter.providerClassification === "organization" ? "Provider rating" : "Sitter reliability" };
+  const startingService = sitter.providerClassification === "independent" && sitter.services[0] ? sitter.services.reduce((lowest, service) =>
     service.price < lowest.price ? service : lowest,
-  );
+  ) : null;
 
   return (
     <MotionPressable
-      accessibilityLabel={`${sitter.name}, ${sitterRatingLabel(ratingProps)}. View profile`}
+      accessibilityLabel={`${sitter.name}, ${providerClassificationLabel(sitter.providerClassification)}, ${sitter.verificationStatus === "verified" ? "verified, " : ""}${sitter.partnershipStatus === "active_partner" ? "Official Petsy Partner, " : ""}${sitterRatingLabel(ratingProps)}. View profile`}
       accessibilityRole="button"
       onPress={() =>
         router.navigate({
@@ -47,12 +50,15 @@ export const SitterCard = memo(function SitterCard({
           params: { id: sitter.id },
         })
       }
-      style={styles.card}
+      style={[styles.card, sitter.partnershipStatus === "active_partner" && styles.partnerCard]}
     >
+      {sitter.partnershipStatus === "active_partner"
+        ? <Text style={styles.partnerEyebrow}>FEATURED PETSY PARTNER</Text> : null}
       <View style={styles.topRow}>
-        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={54} />
+        <ProfileImage uri={sitter.imageUri} name={sitter.name}
+          kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={54} />
         <View style={styles.identity}>
-          <Text style={styles.type}>PET SITTER</Text>
+          <ProviderIndicators sitter={sitter} />
           <Text numberOfLines={1} style={styles.name}>
             {sitter.name}
           </Text>
@@ -75,7 +81,7 @@ export const SitterCard = memo(function SitterCard({
         {sitter.experience}
       </Text>
 
-      <View style={styles.tags}>
+      {sitter.providerClassification === "independent" ? <View style={styles.tags}>
         <View style={styles.tag}>
           <Text style={styles.tagText}>
             {sitter.maxPetsPlus ? "" : "Up to "}
@@ -94,19 +100,22 @@ export const SitterCard = memo(function SitterCard({
             <Text style={styles.tagText}>Meet first</Text>
           </View>
         )}
-      </View>
+      </View> : <View style={styles.tags}>{sitter.careTypes.slice(0, 3).map((care) =>
+        <View key={care} style={styles.tag}><Text style={styles.tagText}>{care}</Text></View>)}</View>}
 
       <View style={styles.footer}>
         <Text numberOfLines={1} style={styles.services}>
-          {sitter.petTypes.join(" · ")} · {experienceLabel(sitter)} caring
+          {sitter.providerClassification === "organization"
+            ? sitter.coverage || sitter.careTypes.join(" · ") || "Pet care services"
+            : `${sitter.petTypes.join(" · ")} · ${experienceLabel(sitter)} caring`}
         </Text>
-        <View style={styles.priceBlock}>
+        {startingService ? <View style={styles.priceBlock}>
           <Text style={styles.from}>FROM</Text>
           <Text style={styles.price}>
             {formatPeso(startingService.price)}
             <Text style={styles.unit}> /{startingService.unit}</Text>
           </Text>
-        </View>
+        </View> : null}
       </View>
     </MotionPressable>
   );
@@ -122,6 +131,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  partnerCard: { borderColor: colors.primary },
+  partnerEyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 10, letterSpacing: 0.7 },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: {
     width: 54,

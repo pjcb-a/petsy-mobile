@@ -24,6 +24,7 @@ import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
+import { ProviderIndicators } from "./ProviderIndicators";
 import { sitterLocation, useSitters } from "./useSitters";
 
 export function SitterProfileScreen({
@@ -44,7 +45,7 @@ export function SitterProfileScreen({
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
-  const canRequest = Boolean(sitter) && (visitor || remoteListing);
+  const canRequest = sitter?.providerClassification === "independent" && (visitor || remoteListing);
   const [authOpen, setAuthOpen] = useState(false);
   const [showScrollCue, setShowScrollCue] = useState(true);
   const cueOffset = useSharedValue(0);
@@ -98,25 +99,29 @@ export function SitterProfileScreen({
       </Pressable>
 
       <View style={styles.identityCard}>
-        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={80} />
+        <ProfileImage uri={sitter.imageUri} name={sitter.name}
+          kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={80} />
+        <ProviderIndicators sitter={sitter} />
         <Text style={styles.title}>{sitter.name}</Text>
         <SitterRating
           rating={rating}
           isReady={isBackendConfigured || ratingsReady}
           error={isBackendConfigured ? null : ratingsError}
           centered
+          subject={sitter.providerClassification === "organization" ? "Provider rating" : "Sitter reliability"}
         />
         <View style={styles.locationRow}>
           <Ionicons color={colors.text} name="location-outline" size={16} />
           <Text style={styles.location}>{sitterLocation(sitter)}</Text>
         </View>
         <Text style={styles.identityNote}>
-          {sitter.petTypes.join(" & ")} care · {experienceLabel(sitter)} of
-          experience
+          {sitter.providerClassification === "organization"
+            ? sitter.coverage || "Pet care services by this organization"
+            : `${sitter.petTypes.join(" & ")} care · ${experienceLabel(sitter)} of experience`}
         </Text>
       </View>
 
-      <View style={styles.factGrid}>
+      {sitter.providerClassification === "independent" ? <View style={styles.factGrid}>
         <View style={styles.fact}>
           <Ionicons color={colors.primary} name="paw-outline" size={22} />
           <Text style={styles.factValue}>
@@ -145,18 +150,18 @@ export function SitterProfileScreen({
           </Text>
           <Text style={styles.factLabel}>introduction</Text>
         </View>
-      </View>
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          A little about {sitter.name.split(" ")[0]}
+          {sitter.providerClassification === "organization" ? `About ${sitter.name}` : `A little about ${sitter.name.split(" ")[0]}`}
         </Text>
         <View style={styles.copyCard}>
           <Text style={styles.body}>{sitter.experience}</Text>
         </View>
       </View>
 
-      {sitter.careApproach ? (
+      {sitter.providerClassification === "independent" && sitter.careApproach ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Their care approach</Text>
           <View style={styles.copyCard}>
@@ -166,7 +171,7 @@ export function SitterProfileScreen({
       ) : null}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Services & rates</Text>
+        <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
         <View style={styles.serviceList}>
           {sitter.services.map((service) => (
             <View key={service.name} style={styles.serviceCard}>
@@ -175,20 +180,25 @@ export function SitterProfileScreen({
                 <Text style={styles.serviceDescription}>
                   {service.description}
                 </Text>
-                {service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
+                {"price" in service && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
                   {serviceDurationMinutes(service)}-minute appointment
                 </Text> : null}
               </View>
-              <Text style={styles.servicePrice}>
+              {"price" in service ? <Text style={styles.servicePrice}>
                 {formatPeso(service.price)}
                 <Text style={styles.serviceUnit}> /{service.unit}</Text>
-              </Text>
+              </Text> : null}
             </View>
           ))}
         </View>
       </View>
 
-      {visitor ? <><View style={styles.section}>
+      {sitter.providerClassification === "organization" ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Request care from {sitter.name}</Text>
+        <View style={styles.copyCard}><Text style={styles.body}>
+          The organization handles individual sitter selection outside Petsy. Request details and availability will appear here after the provider&apos;s booking process is approved.
+        </Text></View>
+      </View> : visitor ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         {isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
         <View style={styles.previewNote}><Text style={styles.body}>{user ? "Finish account setup to request care." : "Sign in when you are ready to request care."}</Text></View>

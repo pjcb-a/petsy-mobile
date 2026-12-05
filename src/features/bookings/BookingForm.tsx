@@ -45,7 +45,7 @@ import {
   exceedsKnownCapacity,
   formatPeso,
   serviceDurationMinutes,
-  type Sitter,
+  type IndependentSitter,
 } from "@/features/sitters/model";
 import {
   colors,
@@ -128,7 +128,7 @@ function commonServerTimes(dates: string[], slots: Record<string, ServerSlot[]>,
 
 function validate(
   input: BookingInput,
-  sitter: Sitter,
+  sitter: IndependentSitter,
   isBlocked: (sitterId: string, date: string) => boolean,
   availableTimes: string[],
   availableTimesByDate: Record<string, string[]>,
@@ -210,7 +210,7 @@ function TimeSelector({ label, times, selected, open, onToggle, onSelect,
   </>;
 }
 
-export function BookingForm({ sitter }: { sitter: Sitter }) {
+export function BookingForm({ sitter }: { sitter: IndependentSitter }) {
   const { owner, isReady: profileReady } = useProfiles();
   const {
     bookings,

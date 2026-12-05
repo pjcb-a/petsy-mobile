@@ -35,6 +35,11 @@ The [finalized account and provider state policy](../requirements/provider-statu
 - Public Pet Sitter applications are closed for the initial release. Pet Nanny uses trusted Pet Sitter provisioning followed by the same recorded Admin application review, verification, partnership, and activation decisions. Independent and organization classifications remain supported in the model, without opening public sitter registration.
 - A signup email already associated with a Petsy account is blocked from creating another role or identity; the person is directed to account support. No automatic role conversion, account splitting, or duplicate identity is approved.
 
+## Phase 06 presentation direction (2026-12-06)
+
+- Add data-driven featured-partner presentation and use clearly labeled model-only test fixtures. No production Pet Nanny identity, credentials, logo, contact details, prices, availability, ratings, or verification record are supplied or created in this phase.
+- Pet Nanny pricing, aggregate availability, capacity, and request policy are still pending the separately promised business decision. This direction does not close O-01 through O-04 or O-08.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.

@@ -56,17 +56,17 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         sitter.area,
         sitter.city,
         sitter.experience,
-        ...sitter.petTypes,
+        ...(sitter.providerClassification === "independent" ? sitter.petTypes : []),
         ...sitter.careTypes,
       ]
         .join(" ")
         .toLowerCase();
       return (
         (!term || searchable.includes(term)) &&
-        (!petType || sitter.petTypes.includes(petType)) &&
+        (!petType || sitter.providerClassification === "independent" && sitter.petTypes.includes(petType)) &&
         (!careType || sitter.careTypes.includes(careType)) &&
-        (!multiPetOnly || sitter.maxPets >= 3) &&
-        (!extendedStayOnly || sitter.longStayNights >= 7)
+        (!multiPetOnly || sitter.providerClassification === "independent" && sitter.maxPets >= 3) &&
+        (!extendedStayOnly || sitter.providerClassification === "independent" && sitter.longStayNights >= 7)
       );
     });
   }, [allSitters, query, petType, careType, multiPetOnly, extendedStayOnly]);
@@ -106,13 +106,13 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         }
         ListHeaderComponent={
           <View>
-            <Text style={styles.eyebrow}>FIND YOUR PET&apos;S PERSON</Text>
+            <Text style={styles.eyebrow}>FIND PET CARE</Text>
             <Text style={styles.title}>Care that feels like a good fit.</Text>
             <Text style={styles.subtitle}>
               {!role
-                ? user ? "Browse sitter profiles and shared schedules. Finish account setup when you want to request care." : "Browse sitter profiles and shared schedules. Sign in only when you want to request care."
+                ? user ? "Browse provider profiles and services. Finish account setup when you want to request care." : "Browse provider profiles and services. Sign in only when you want to request care."
                 : isBackendConfigured
-                ? "Browse sitter profiles, shared calendars, and care services. You can send a request to another account."
+                ? "Browse independent sitters and pet sitting organizations. Review each provider's services before requesting care."
                 : "Browse sitter profiles and their care services."}
             </Text>
             {accountError ? <View style={styles.errorCard}><Text accessibilityRole="alert" style={styles.errorText}>{accountError}</Text></View> : null}
@@ -130,7 +130,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
                     size={20}
                   />
                   <TextInput
-                    accessibilityLabel="Search sitters by name, area, or care need"
+                    accessibilityLabel="Search providers by name, area, or care need"
                     autoCapitalize="none"
                     onChangeText={setQuery}
                     placeholder="Name, area, or care need"
@@ -181,7 +181,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
 
                 <View style={styles.resultsRow}>
                   <Text style={styles.results}>
-                    {sitters.length} {sitters.length === 1 ? "sitter" : "sitters"}
+                    {sitters.length} {sitters.length === 1 ? "provider" : "providers"}
                   </Text>
                   <Text style={styles.resultsHint}>
                     Read profiles before planning care

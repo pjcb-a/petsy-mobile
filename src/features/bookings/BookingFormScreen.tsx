@@ -55,6 +55,13 @@ export function BookingFormScreen({
     <Pressable accessibilityRole="button" onPress={() => router.dismissTo("/sitters")} style={styles.backButton}><Text style={styles.link}>Find sitters</Text></Pressable>
   </Screen>;
 
+  if (sitter.providerClassification === "organization") return <Screen>
+    <Text style={styles.title}>Organization requests are being prepared</Text>
+    <Text style={styles.subtitle}>This provider&apos;s request process will be available when its booking terms and availability are approved.</Text>
+    <Pressable accessibilityRole="button" onPress={() => router.dismissTo({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
+      style={styles.backButton}><Text style={styles.link}>Back to provider profile</Text></Pressable>
+  </Screen>;
+
   const returnToSitter = () => router.dismissTo({ pathname: "/sitters/[id]", params: { id: sitter.id } });
 
   if (!owner?.pets.length) return <Screen>

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -13,29 +13,36 @@ import { sitterLocation, useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
+import { ProviderIndicators } from "@/features/sitters/ProviderIndicators";
+import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 
 export function SitterHomeScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
   const { activeSitterId } = useRole();
   const { sitter: profile } = useProfiles();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
+  const { ratings } = useSitterDirectory();
   const { bookings, isReady, error, retryLoad } = useBookings();
   if (!sitter) return null;
   const pending = bookings.filter(
     (booking) => booking.sitterId === sitter.id && booking.status === "pending",
   ).length;
-  const rating = ratingSummary(bookings, sitter.id);
+  const rating = isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id);
   const schedule =
-    profile?.schedule.mode === "weekly"
+    profile?.schedule?.mode === "weekly"
       ? "Repeats weekly"
-      : profile?.schedule.mode === "custom"
+      : profile?.schedule?.mode === "custom"
         ? "Selected dates"
         : "Choose dates and times";
+  const editListing = () => {
+    if (sitter.providerClassification === "organization") router.push("/providers/application" as Href);
+    else router.push("/setup-profile");
+  };
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>SITTER SPACE</Text>
+        <Text style={styles.eyebrow}>{sitter.providerClassification === "organization" ? "ORGANIZATION SPACE" : "SITTER SPACE"}</Text>
         <Text style={styles.title}>Your home</Text>
         <Text style={styles.subtitle}>
           Keep your listing current so owners know the care you can offer.
@@ -43,17 +50,19 @@ export function SitterHomeScreen() {
 
         <View style={styles.identityCard}>
           <View style={styles.identityTop}>
-            <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={56} />
+            <ProfileImage uri={sitter.imageUri} name={sitter.name}
+              kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={56} />
             <Text style={styles.name}>{sitter.name}</Text>
             <Pressable
-              accessibilityLabel="Edit public listing"
+              accessibilityLabel={sitter.providerClassification === "organization" ? "View provider application" : "Edit public listing"}
               accessibilityRole="button"
-              onPress={() => router.push("/setup-profile")}
+              onPress={editListing}
               style={styles.editIcon}
             >
               <Ionicons name="create-outline" size={21} color={colors.primary} />
             </Pressable>
           </View>
+          <ProviderIndicators sitter={sitter} />
           <View style={styles.identityCopy}>
             <Text style={styles.location}>{sitterLocation(sitter)}</Text>
             <Text style={styles.rating}>
@@ -62,8 +71,8 @@ export function SitterHomeScreen() {
                 : !isReady
                   ? "Loading ratings…"
                   : rating
-                    ? `★ ${rating.average.toFixed(1)} reliability · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}`
-                    : "No reliability ratings yet"}
+                    ? `★ ${rating.average.toFixed(1)} ${sitter.providerClassification === "organization" ? "provider rating" : "reliability"} · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}`
+                    : sitter.providerClassification === "organization" ? "No provider ratings yet" : "No reliability ratings yet"}
             </Text>
           </View>
         </View>
@@ -72,19 +81,19 @@ export function SitterHomeScreen() {
           <Text style={styles.sectionTitle}>What owners see</Text>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push("/setup-profile")}
+            onPress={editListing}
             style={styles.editLink}
           >
-            <Text style={styles.editText}>Edit listing</Text>
+            <Text style={styles.editText}>{sitter.providerClassification === "organization" ? "View application" : "Edit listing"}</Text>
             <Ionicons name="arrow-forward" size={16} color={colors.primary} />
           </Pressable>
         </View>
         <View style={styles.preview}>
           <Text style={styles.body}>{sitter.experience}</Text>
-          {sitter.careApproach ? (
+          {sitter.providerClassification === "independent" && sitter.careApproach ? (
             <Text style={styles.approach}>{sitter.careApproach}</Text>
           ) : null}
-          <View style={styles.tags}>
+          {sitter.providerClassification === "independent" ? <View style={styles.tags}>
             <Tag
               text={`${sitter.maxPetsPlus ? "" : "Up to "}${capacityLabel(sitter)}`}
             />
@@ -98,18 +107,18 @@ export function SitterHomeScreen() {
                   : "No meet-and-greet"
               }
             />
-          </View>
-          <Text style={styles.smallHeading}>Services & rates</Text>
+          </View> : sitter.coverage ? <Text style={styles.approach}>Service coverage: {sitter.coverage}</Text> : null}
+          <Text style={styles.smallHeading}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
           {sitter.services.map((service) => (
             <View key={service.name} style={styles.service}>
               <View style={styles.serviceCopy}>
                 <Text style={styles.serviceName}>{service.name}</Text>
                 <Text style={styles.serviceDetail}>{service.description}</Text>
               </View>
-              <Text style={styles.price}>
+              {"price" in service ? <Text style={styles.price}>
                 {formatPeso(service.price)}
                 <Text style={styles.unit}>/{service.unit}</Text>
-              </Text>
+              </Text> : null}
             </View>
           ))}
         </View>
@@ -140,15 +149,17 @@ export function SitterHomeScreen() {
           }
           onPress={() => router.push("/sitters/inbox")}
         />
-        <Action
+        {sitter.providerClassification === "independent" ? <Action
           icon="calendar-outline"
           title="Availability"
           detail={schedule}
           onPress={() => router.push("/sitters/calendar")}
-        />
+        /> : null}
         <Text style={styles.localNote}>
           {isBackendConfigured
-            ? "Your listing, calendar, and requests sync with your account. Petsy checks for new requests while the app is open."
+            ? sitter.providerClassification === "organization"
+              ? "Your organization profile and provider-level requests sync with this account. Individual sitter assignment stays with your organization."
+              : "Your listing, calendar, and requests sync with your account. Petsy checks for new requests while the app is open."
             : "Listing changes and requests are currently stored on this device."}
         </Text>
       </ScrollView>

@@ -10,7 +10,15 @@ export const organizationSitterSchema = z.object({
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
+  coverage: z.string().trim().max(200).optional(),
+  photoPath: z.string().trim().min(1).nullable().optional(),
+  services: z.array(z.object({
+    name: z.string().trim().min(2).max(80),
+    description: z.string().trim().min(10).max(500),
+  })).max(12).refine((services) => new Set(services.map((service) => service.name.toLowerCase())).size === services.length,
+    "Service names must be distinct").optional(),
 });
+export type OrganizationSitterInput = z.infer<typeof organizationSitterSchema>;
 
 export async function providerProfileLocked(pool: pg.Pool, accountId: string) {
   const result = await pool.query<{ locked: boolean }>(

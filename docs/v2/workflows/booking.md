@@ -2,6 +2,8 @@
 
 **Target workflow and boundary.** This describes who is involved, not approved commercial or scheduling policy. The current individual-sitter booking behavior remains implementation context only.
 
+Phase 06 presents an organization profile without a request action or public listing until the open booking policy is approved. The current backend eligibility gate requires an individual sitter schedule and priced listing; its capacity and slot rules must not be applied to Pet Nanny by inference.
+
 1. A visitor browses Pet Nanny's one public organization Pet Sitter profile. Public visibility requires completed onboarding and authorization. Other public providers remain discoverable according to their rollout policy.
 2. The visitor selects a request action. If unauthenticated, Petsy prompts sign-in and preserves Pet Nanny as the selected provider. A Pet Owner account with required profile data continues to the request. A provider or Admin account does not switch to Pet Owner for this action.
 3. The Pet Owner sends a request **to Pet Nanny's provider account**. Petsy records the owner, provider, requested care details, and request state without a worker identity or assignment.

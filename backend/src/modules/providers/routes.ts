@@ -63,6 +63,9 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
     const parsed = organizationSitterSchema.safeParse(request.body);
     if (!parsed.success) { response.status(422).json({ error: "Complete the organization name, address, and description." }); return; }
     const accountId = response.locals.userId as string;
+    if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
+      response.status(422).json({ error: "The organization image must belong to this account." }); return;
+    }
     const result = await inTransaction(pool, async (client) => {
       const application = await client.query<{ application_status: ApplicationStatus }>(
         "select application_status from public.petsy_provider_applications where applicant_id = $1 order by created_at desc limit 1 for update", [accountId],

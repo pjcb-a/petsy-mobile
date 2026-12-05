@@ -8,25 +8,37 @@ import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { ProfileImageField } from "@/features/profiles/ProfileImage";
+import { pickProfileImage } from "@/features/profiles/pickProfileImage";
+import { removeProviderProfileImages, signedProviderProfileImageUrl, uploadProviderProfileImage } from "@/features/profiles/providerProfileImageStorage";
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest } from "@/lib/api";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 type Application = { id: string; application_status: string; submitted_at: string | null };
-type OrganizationProfile = { name: string; address: string; description: string };
+type OrganizationProfile = { name: string; address: string; description: string;
+  coverage?: string; photoPath?: string | null; services?: { name: string; description: string }[] };
 type ApplicationResponse = { application: Application | null; providerClassification: string | null;
   organizationProfile: OrganizationProfile | null;
   latestReview: { decision: string; reason: string | null; reviewed_at: string } | null };
 
+function normalizeOrganizationProfile(profile: OrganizationProfile): OrganizationProfile {
+  return { ...profile, name: profile.name ?? "", address: profile.address ?? "",
+    description: profile.description ?? "", services: Array.isArray(profile.services) ? profile.services : [] };
+}
+
 export function ProviderApplicationScreen() {
   const { signOut } = useAuth();
-  const { role, restricted, providerOperational, providerClassification, isReady, retryLoad: refreshRole } = useRole();
+  const { role, restricted, providerOperational, providerClassification, accountId, isReady, retryLoad: refreshRole } = useRole();
   const { sitter, business } = useProfiles();
   const [record, setRecord] = useState<ApplicationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [organization, setOrganization] = useState<OrganizationProfile>({ name: "", address: "", description: "" });
+  const [organizationImage, setOrganizationImage] = useState<string | null>(null);
+  const [organizationImageChanged, setOrganizationImageChanged] = useState(false);
+  const [pickingImage, setPickingImage] = useState(false);
   const provider = role === "sitter" || role === "pet-business";
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
@@ -37,7 +49,12 @@ export function ProviderApplicationScreen() {
         next = await apiRequest<ApplicationResponse>("/v1/me/provider-application");
       }
       setRecord(next);
-      if (next.organizationProfile) setOrganization(next.organizationProfile);
+      if (next.organizationProfile) {
+        setOrganization(normalizeOrganizationProfile(next.organizationProfile));
+        setOrganizationImage(next.organizationProfile.photoPath
+          ? await signedProviderProfileImageUrl(next.organizationProfile.photoPath).catch(() => null) : null);
+        setOrganizationImageChanged(false);
+      }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load your application."); }
     finally { setLoading(false); }
   }, []);
@@ -49,11 +66,34 @@ export function ProviderApplicationScreen() {
 
   async function saveOrganization() {
     setBusy(true); setError(null);
+    let uploaded: string | null = null;
+    let committed = false;
     try {
-      await apiRequest("/v1/me/provider-organization", { method: "PUT", body: JSON.stringify(organization) });
+      if (organizationImageChanged && organizationImage && !accountId)
+        throw new Error("Account details are unavailable. Try again after refreshing your session.");
+      if (organizationImageChanged && organizationImage && accountId)
+        uploaded = await uploadProviderProfileImage("sitter", accountId, organizationImage);
+      const previous = record?.organizationProfile?.photoPath;
+      await apiRequest("/v1/me/provider-organization", { method: "PUT", body: JSON.stringify({
+        ...organization, photoPath: uploaded ?? (organizationImageChanged ? null : organization.photoPath ?? null),
+      }) });
+      committed = true;
+      if (organizationImageChanged && previous && previous !== uploaded)
+        await removeProviderProfileImages([previous]).catch(() => undefined);
       await refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save organization details."); }
+    } catch (cause) {
+      if (uploaded && !committed) await removeProviderProfileImages([uploaded]).catch(() => undefined);
+      setError(cause instanceof Error ? cause.message : "Could not save organization details.");
+    }
     finally { setBusy(false); }
+  }
+  async function chooseOrganizationImage() {
+    setPickingImage(true); setError(null);
+    try {
+      const uri = await pickProfileImage("provider-organization", false);
+      if (uri) { setOrganizationImage(uri); setOrganizationImageChanged(true); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not select an image."); }
+    finally { setPickingImage(false); }
   }
   async function submit() {
     setBusy(true); setError(null);
@@ -73,9 +113,8 @@ export function ProviderApplicationScreen() {
   const editable = status === "draft" || status === "changes_requested";
   const organizationSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "organization";
   const organizationFieldsValid = organization.name.trim().length >= 2 && organization.address.trim().length >= 5 && organization.description.trim().length >= 20;
-  const organizationSaved = Boolean(record?.organizationProfile &&
-    organization.name === record.organizationProfile.name && organization.address === record.organizationProfile.address &&
-    organization.description === record.organizationProfile.description);
+  const organizationSaved = Boolean(record?.organizationProfile && !organizationImageChanged &&
+    JSON.stringify(organization) === JSON.stringify(normalizeOrganizationProfile(record.organizationProfile)));
   const profileComplete = role === "pet-business" ? hasCompleteBusinessProfile(business)
     : organizationSitter ? organizationFieldsValid && organizationSaved
       : hasCompleteSitterProfile(sitter);
@@ -103,6 +142,21 @@ export function ProviderApplicationScreen() {
         <Field title="Organization name" value={organization.name} onChangeText={(name) => setOrganization((current) => ({ ...current, name }))} />
         <Field title="Organization address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
         <Field title="About the organization" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />
+        <Field title="Service coverage or location" value={organization.coverage ?? ""} onChangeText={(coverage) => setOrganization((current) => ({ ...current, coverage }))} />
+        <ProfileImageField label="Organization logo or image" uri={organizationImage} name={organization.name}
+          kind="business" picking={pickingImage} disabled={busy} onPick={() => { void chooseOrganizationImage(); }}
+          onRemove={() => { setOrganizationImage(null); setOrganizationImageChanged(true); }} />
+        <Text style={styles.cardTitle}>Supported pet care services</Text>
+        {(organization.services ?? []).map((service, index) => <View key={index} style={styles.field}>
+          <Field title={`Service ${index + 1} name`} value={service.name} onChangeText={(name) => setOrganization((current) => ({ ...current,
+            services: current.services?.map((item, position) => position === index ? { ...item, name } : item) }))} />
+          <Field title={`Service ${index + 1} description`} value={service.description} multiline onChangeText={(description) => setOrganization((current) => ({ ...current,
+            services: current.services?.map((item, position) => position === index ? { ...item, description } : item) }))} />
+          <Pressable accessibilityRole="button" onPress={() => setOrganization((current) => ({ ...current,
+            services: current.services?.filter((_, position) => position !== index) }))} style={styles.back}><Text style={styles.link}>Remove service</Text></Pressable>
+        </View>)}
+        <Pressable accessibilityRole="button" disabled={(organization.services?.length ?? 0) >= 12} onPress={() => setOrganization((current) => ({ ...current,
+          services: [...(current.services ?? []), { name: "", description: "" }] }))} style={styles.back}><Text style={styles.link}>Add service</Text></Pressable>
         <PrimaryButton label="Save organization details" busy={busy} disabled={busy || !organizationFieldsValid} onPress={() => { void saveOrganization(); }} />
       </View> : null}
       {editable && (role === "pet-business" || (providerClassification ?? record.providerClassification) === "independent") ? <View style={styles.card}>

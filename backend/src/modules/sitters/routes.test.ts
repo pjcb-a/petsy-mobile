@@ -30,7 +30,9 @@ test("sitter route saves only for the verified sitter account and returns direct
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
     }
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_public_eligible"))
-      return { rows: [{ account_id: sitterId, profile: validSitter }] };
+      return { rows: [{ account_id: sitterId, profile: validSitter,
+        provider_classification: "independent", verification_status: "verified",
+        partnership_status: "non_partner" }] };
     if (sql.includes("from public.petsy_sitter_profiles where account_id"))
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId,
         profile: draftProfile && sql.includes("for update") ? {} : validSitter }] : [] };
@@ -109,8 +111,13 @@ test("sitter route saves only for the verified sitter account and returns direct
     assert.equal(other.status, 403);
     const directory = await fetch(`${base}/v1/sitters`, { headers: { Authorization: "Bearer owner" } });
     assert.equal(directory.status, 200);
-    const data = await directory.json() as { sitters: { id: string }[] };
+    const data = await directory.json() as { sitters: { id: string;
+      providerClassification: string; verificationStatus: string; partnershipStatus: string }[] };
     assert.deepEqual(data.sitters.map((item) => item.id), [`sitter-${sitterId}`]);
+    assert.deepEqual(data.sitters.map(({ providerClassification, verificationStatus, partnershipStatus }) =>
+      ({ providerClassification, verificationStatus, partnershipStatus })), [
+      { providerClassification: "independent", verificationStatus: "verified", partnershipStatus: "non_partner" },
+    ]);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

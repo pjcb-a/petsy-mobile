@@ -1,6 +1,6 @@
 # Petsy V2 specification
 
-**Status:** approved business direction; Phase 01 audit complete, Phases 02–05 data model, access, Admin, and onboarding changes staged but not deployed. Migrations 0015–0020 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
+**Status:** approved business direction; Phase 01 audit complete, Phases 02–06 changes staged but not deployed. Phase 06 provider presentation is partial while organization booking policy remains open. Migrations 0015–0020 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
 
 ## Read by task
 

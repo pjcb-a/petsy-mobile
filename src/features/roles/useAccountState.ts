@@ -1,4 +1,5 @@
 import { useAuth } from "@/features/auth/AuthStore";
+import { hasOrganizationProviderProfile } from "@/features/sitters/model";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import {
   hasCompleteOwnerProfile,
@@ -22,7 +23,7 @@ export type AccountStatus =
 
 export function useAccountState() {
   const { user, isReady: authReady, error: authError, sessionIssue } = useAuth();
-  const { role, restricted, providerOperational, accountId, isReady: roleReady, error: roleError } = useRole();
+  const { role, restricted, providerOperational, providerClassification, accountId, isReady: roleReady, error: roleError } = useRole();
   const { owner, sitter, business, isReady: profilesReady, error: profileError } = useProfiles();
 
   let status: AccountStatus;
@@ -49,7 +50,7 @@ export function useAccountState() {
       const complete = role === "admin" ? true : role === "owner"
         ? hasCompleteOwnerProfile(owner)
         : role === "sitter"
-          ? hasCompleteSitterProfile(sitter)
+          ? providerClassification === "organization" ? hasOrganizationProviderProfile(sitter) : hasCompleteSitterProfile(sitter)
           : hasCompleteBusinessProfile(business) && business?.ownerAccountId === accountId;
       status = complete ? "authenticated" : "needs-profile";
     }

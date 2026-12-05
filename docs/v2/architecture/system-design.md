@@ -16,6 +16,8 @@ A Pet Sitter account owns one provider profile. Its classification is `independe
 
 Pet Business Owner uses a distinct onboarding path and its own business profile. “Organization” as a sitter classification does not turn a sitter into a Pet Business Owner role. Future hybrid participation can reuse the role and classification model after a separate rollout decision.
 
+Phase 06 stages a shared sitter directory/profile presentation for both classifications. Classification, verified badge, and official partner indicator read separate provider fields from the API; active partners sort first without checking a provider name. An organization profile can hold its own image, coverage, service descriptions, and provider-level ratings. These fields do not imply a price, bookable schedule, capacity, or completed production Pet Nanny record. The current SQL public eligibility predicate still requires an individual sitter listing and schedule, so organization publication and direct requests await the approved booking policy and a coordinated schema/API change.
+
 ## Request boundary
 
 Pet Owner → Petsy request → Pet Nanny provider account. Pet Nanny handles the staff choice outside Petsy. Petsy may track the request and provider response once release policy is approved, but it must not assign or display an internal worker as a Petsy provider. Current individual-sitter availability and occupancy logic cannot be assumed to express organization-wide availability or capacity. See [booking](../workflows/booking.md) and [open decisions](../planning/decision-log.md).

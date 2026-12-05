@@ -88,10 +88,19 @@ test("provider applications stay role-bound, submit complete profiles, and lock 
 
     assert.equal((await call(ids.organization, "/provider-application", "POST")).status, 201);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 422);
-    const details = { name: "Pet Nanny", address: "123 Test Street", description: "An organization providing pet sitting care." };
+    const details = { name: "Test Pet Care Organization", address: "123 Test Street",
+      description: "A mock organization providing pet sitting care.",
+      coverage: "Test service area", services: [{ name: "Pet visits", description: "Scheduled visits for pets." }] };
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", {
+      ...details, photoPath: `sitter/${ids.owner}/other.jpg`,
+    })).status, 422);
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", {
+      ...details, services: [...details.services, { ...details.services[0], name: "pet visits" }],
+    })).status, 422);
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 200);
+    assert.deepEqual(organizationProfile.services, details.services);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 200);
-    assert.equal(applications.get(ids.organization)?.submitted_information.name, "Pet Nanny");
+    assert.equal(applications.get(ids.organization)?.submitted_information.name, "Test Pet Care Organization");
     applications.get(ids.organization)!.application_status = "under_review";
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 409);
     applications.get(ids.organization)!.application_status = "changes_requested";

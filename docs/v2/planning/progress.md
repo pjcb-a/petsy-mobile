@@ -1,6 +1,6 @@
 # V2 progress and handoff
 
-Updated: 2026-12-05 (Asia/Manila). This is the compact phase handoff; the [roadmap](roadmap.md) is the plan and the [decision log](decision-log.md) is the policy record.
+Updated: 2026-12-06 (Asia/Manila). This is the compact phase handoff; the [roadmap](roadmap.md) is the plan and the [decision log](decision-log.md) is the policy record.
 
 | Phase | State | Handoff |
 | --- | --- | --- |
@@ -10,12 +10,15 @@ Updated: 2026-12-05 (Asia/Manila). This is the compact phase handoff; the [roadm
 | 03 — Authentication and access | Staged, not deployed | Canonical role resolution, API and route guards, pending-provider gate, public eligibility, image policies, notification-role migration, and trusted Admin provisioning script added. Migration 0018 requires coordinated deployment with 0015–0017; no migration executed. |
 | 04 — Admin | Staged, not deployed | Protected Admin routes, responsive workspace, application decisions, provider status actions, audit history, and review queue added. Migration 0019 and 0015–0018 remain unapplied. |
 | 05 — Onboarding | Staged, not deployed | Public owner and business signup paths, closed public sitter registration, trusted sitter provisioning, applicant application/status APIs and screens, review locks, and migration 0020 added. No production provider account created. |
+| 06 — Provider classification | Partially staged, not deployed | Shared sitter listing/profile indicators and organization-aware presentation, organization image/coverage/service fields, and data-driven partner placement added. Organization publication and direct requests remain gated pending O-01–O-04 and O-08. No production Pet Nanny account or assets created. |
 | Later — Pet Nanny | Not started | Resolve O-01–O-04 and O-08 before booking commitments. |
 | Later — Hybrid | Not started | Decide O-05 before independent sitter launch. |
 
 ## Current known gaps
 
 The Phase 05 code requires undeployed migrations 0015–0020; until coordinated deployment, the connected project still has the old schema. Public business signup and provider applications are staged but cannot operate against the old schema. Trusted Admin and Pet Sitter provisioning scripts are staged but not run. Existing provider rows have no fabricated approval or launch eligibility, so new public listings and requests will be unavailable until authorized review. The basic organization application profile has no approved pricing, aggregate availability, or capacity model and cannot become publicly bookable through the current individual-sitter gate. The one multi-profile account remains restricted and needs the O-07 resolution procedure. Existing booking rows retain sitter profile account IDs. Pet Nanny pricing, availability, capacity, cancellation, and partner response remain open, as do exact Admin evidence criteria. No live signup, email confirmation, Storage, route, or migration verification has been done against the V2 schema.
+
+Phase 06 presentation uses the existing single Pet Sitter account/profile model and provider-level rating IDs. The SQL public-eligibility function in migration 0020 still requires `listing` and `schedule` objects for sitters. Organization profiles intentionally omit these individual-sitter fields, so a production organization cannot appear in discovery or receive new bookings yet. The organization booking policy and corresponding SQL/API changes are the next dependency. No production identity, logo, contact data, price, availability, or review was invented for Pet Nanny; `backend/src/testing/v2-account-fixtures.ts` remains model-only mock data.
 
 ## Validation record
 
@@ -30,3 +33,5 @@ Phase 03: backend suite 32/32 passed, including route guards for owner, Admin, p
 Phase 04: Admin API and responsive workspace are staged. Backend tests 33/33 passed, including mocked non-Admin denial, application transition rejection, separate provider activation gates, and audit writes. Backend build/typecheck, frontend typecheck, Expo lint, navigation regression 4/4, and `git diff --check` passed. The new SQL migration was inspected but not executed; there was no live Supabase or device/browser verification. Provider onboarding remains a later phase; Admin reviews can act only on applications already present. Pre-existing untracked `output/` and `tmp/` were left untouched.
 
 Phase 05: Backend tests 34/34 passed, including mocked owner denial, draft idempotence, business and organization submission snapshots, invalid resubmission, review edit lock, and first save from an empty independent-sitter draft. Backend build/typecheck, frontend typecheck, Expo lint, navigation regression 4/4, and `git diff --check` passed; all 88 relative links in the V2 docs and root/backend READMEs resolved. Migration 0020 was inspected but not executed or integration-tested against PostgreSQL; signup, confirmation, duplicate-email handling, device navigation, and Admin activation were not live verified. Existing bookings and fixtures were preserved. Pre-existing untracked `output/` and `tmp/` were left untouched.
+
+Phase 06 to date: backend tests 34/34 passed, including separate provider metadata in public sitter responses and organization profile rejection for foreign image paths or duplicate service names. Backend and frontend typechecks, Expo lint, and `git diff --check` passed. These are mocked/unit checks; no migration, production provisioning, device walkthrough, or live organization booking verification occurred. Organization publication and direct requests remain blocked by the approved-but-undefined policy and the existing SQL eligibility gate. Pre-existing untracked `output/` and `tmp/` were left untouched.

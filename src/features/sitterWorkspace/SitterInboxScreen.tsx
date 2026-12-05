@@ -197,6 +197,10 @@ export function SitterInboxScreen() {
         return;
       }
       if (status === "accepted") {
+        if (!sitter || sitter.providerClassification !== "independent") {
+          setActionError("Organization requests require an approved provider response process.");
+          return;
+        }
         const [availabilityLoaded, bookingsLoaded] = await Promise.all([
           retryAvailability(),
           retryLoad(),

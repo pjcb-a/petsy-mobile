@@ -50,6 +50,15 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [ ] Apply migrations 0015–0020 with the matching API/mobile release and verify real signup, confirmation, duplicate-email behavior, Admin review, notification delivery, cross-role access, public listing eligibility, and session restoration against Supabase and devices.
 - [ ] Verify Pet Nanny organization listing and direct booking after O-01–O-04 and O-08 are approved and implemented.
 
+## Phase 06 — provider classification and presentation
+
+- [x] Staged sitter API returns classification, verification, and partnership as separate fields; active partner presentation uses status data rather than a provider name.
+- [x] Staged shared directory cards and profile distinguish organization and independent fields, show verified/partner indicators only from their respective statuses, and retain provider-level rating lookup.
+- [x] Staged organization applicant profile supports coverage, image, and service descriptions without employee records or fabricated prices and schedules.
+- [x] The existing individual-sitter booking form and availability editor do not accept an organization profile as an individual sitter.
+- [ ] Approve O-01–O-04 and O-08, then implement and test one publicly eligible Pet Nanny listing and direct owner requests under that policy.
+- [ ] Provision the real Pet Nanny account and approved image/details through trusted review; verify one account/profile, Admin oversight, public discovery, and bookings against the deployed backend.
+
 ## Later — Pet Nanny
 
 - [ ] One Pet Nanny Pet Sitter account has one public organization profile and receives owner requests directly.

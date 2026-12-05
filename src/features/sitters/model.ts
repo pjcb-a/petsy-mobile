@@ -22,18 +22,24 @@ export function serviceDurationMinutes(service: CareService | undefined): number
     ? duration : 60;
 }
 
-export type Sitter = {
+type ProviderIdentity = {
   id: string;
   name: string;
+  verificationStatus?: "unverified" | "pending" | "verified" | "revoked";
+  partnershipStatus?: "non_partner" | "active_partner" | "former_partner";
   initials: string;
   imageUri?: string | null;
   area: string;
   city: string;
-  petTypes: string[];
+  experience: string;
   careTypes: string[];
+};
+
+export type IndependentSitter = ProviderIdentity & {
+  providerClassification: "independent";
+  petTypes: string[];
   experienceYears: number;
   experienceYearsPlus?: boolean;
-  experience: string;
   careApproach: string;
   maxPets: number;
   maxPetsPlus?: boolean;
@@ -42,12 +48,28 @@ export type Sitter = {
   services: CareService[];
 };
 
+export type OrganizationSitter = ProviderIdentity & {
+  providerClassification: "organization";
+  coverage?: string;
+  services: { name: string; description: string }[];
+};
+
+export type Sitter = IndependentSitter | OrganizationSitter;
+
+export function hasOrganizationProviderProfile(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const profile = value as Record<string, unknown>;
+  return typeof profile.name === "string" && profile.name.trim().length >= 2 &&
+    typeof profile.address === "string" && profile.address.trim().length >= 5 &&
+    typeof profile.description === "string" && profile.description.trim().length >= 20;
+}
+
 export function formatPeso(amount: number) {
   return `₱${amount.toLocaleString("en-PH")}`;
 }
 
 export function experienceLabel(
-  sitter: Pick<Sitter, "experienceYears" | "experienceYearsPlus">,
+  sitter: Pick<IndependentSitter, "experienceYears" | "experienceYearsPlus">,
 ): string {
   if (sitter.experienceYearsPlus) return "5+ years";
   if (sitter.experienceYears === 0) return "Less than 1 year";
@@ -55,7 +77,7 @@ export function experienceLabel(
 }
 
 export function capacityLabel(
-  sitter: Pick<Sitter, "maxPets" | "maxPetsPlus">,
+  sitter: Pick<IndependentSitter, "maxPets" | "maxPetsPlus">,
 ): string {
   return sitter.maxPetsPlus
     ? "5+ pets"
@@ -63,7 +85,7 @@ export function capacityLabel(
 }
 
 export function exceedsKnownCapacity(
-  sitter: Pick<Sitter, "maxPets" | "maxPetsPlus">,
+  sitter: Pick<IndependentSitter, "maxPets" | "maxPetsPlus">,
   count: number,
 ): boolean {
   return !sitter.maxPetsPlus && count > sitter.maxPets;

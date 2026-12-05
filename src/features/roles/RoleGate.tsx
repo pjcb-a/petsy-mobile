@@ -19,6 +19,7 @@ import {
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { colors } from "@/styles/global";
+import { hasOrganizationProviderProfile } from "@/features/sitters/model";
 
 import { useRole, type AppRole } from "./RoleStore";
 import { hasMarketplaceIntent, type MarketplaceIntent } from "./marketplaceIntent";
@@ -47,7 +48,7 @@ function ReadyRoleGate({
   children,
 }: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete: boolean }>) {
   const { user } = useAuth();
-  const { role, accountId, providerOperational, isReady, error: roleError, retryLoad: retryRole } = useRole();
+  const { role, accountId, providerOperational, providerClassification, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
     sitter,
@@ -97,7 +98,7 @@ function ReadyRoleGate({
     forRole === "owner"
       ? requireComplete && !hasCompleteOwnerProfile(owner)
       : forRole === "sitter"
-        ? !hasCompleteSitterProfile(sitter)
+        ? providerClassification === "organization" ? !hasOrganizationProviderProfile(sitter) : !hasCompleteSitterProfile(sitter)
         : !hasCompleteBusinessProfile(business)
   )
     return <Redirect href={continuingOwnerAction ? { pathname: "/setup-profile", params: intent } : "/setup-profile"} />;

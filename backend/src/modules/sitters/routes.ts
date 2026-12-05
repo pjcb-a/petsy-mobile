@@ -3,10 +3,13 @@ import type pg from "pg";
 
 import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
 import { inTransaction } from "../../infrastructure/db.js";
-import { providerProfileLocked } from "../providers/profile.js";
+import { providerProfileLocked, type OrganizationSitterInput } from "../providers/profile.js";
 import { sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
+type PublicSitterRow = { account_id: string; profile: SitterInput | OrganizationSitterInput;
+  provider_classification?: "independent" | "organization" | null;
+  verification_status?: string | null; partnership_status?: string | null };
 type AvailabilityRow = {
   account_id: string;
   date: string;
@@ -16,8 +19,11 @@ type AvailabilityRow = {
   ranges?: { start: string; end: string; overnight: boolean }[] | null;
 };
 const sitterId = (accountId: string) => `sitter-${accountId}`;
-const toSitter = (row: SitterRow) => ({
+const toSitter = (row: PublicSitterRow) => ({
   id: sitterId(row.account_id),
+  providerClassification: row.provider_classification ?? null,
+  verificationStatus: row.verification_status ?? "unverified",
+  partnershipStatus: row.partnership_status ?? "non_partner",
   profile: {
     ...row.profile,
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
@@ -101,10 +107,14 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
   });
 
   app.get("/v1/sitters", async (_request, response) => {
-    const result = await pool.query<SitterRow>(
-      `select account_id, profile from public.petsy_sitter_profiles
-       where public.petsy_provider_public_eligible(account_id)
-       order by updated_at desc, account_id`,
+    const result = await pool.query<PublicSitterRow>(
+      `select sitter.account_id, sitter.profile, sitter.provider_classification,
+         status.verification_status, status.partnership_status
+       from public.petsy_sitter_profiles sitter
+       join public.petsy_provider_statuses status on status.account_id = sitter.account_id
+       where public.petsy_provider_public_eligible(sitter.account_id)
+       order by (status.partnership_status = 'active_partner') desc,
+         sitter.updated_at desc, sitter.account_id`,
     );
     response.json({ sitters: result.rows.map(toSitter) });
   });

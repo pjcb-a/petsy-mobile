@@ -9,12 +9,13 @@ type Props = {
   isReady: boolean;
   error: string | null;
   centered?: boolean;
+  subject?: string;
 };
 
 export function sitterRatingLabel(props: Props): string {
-  return ratingBadgeLabel({ ...props, subject: "Sitter reliability" });
+  return ratingBadgeLabel({ ...props, subject: props.subject ?? "Sitter reliability" });
 }
 
 export function SitterRating(props: Props) {
-  return <RatingBadge {...props} subject="Sitter reliability" />;
+  return <RatingBadge {...props} subject={props.subject ?? "Sitter reliability"} />;
 }
