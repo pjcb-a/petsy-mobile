@@ -1,4 +1,4 @@
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -10,7 +10,7 @@ import { hasMarketplaceIntent, validMarketplaceIntent } from "@/features/roles/m
 
 import { AuthForm } from "./AuthForm";
 import { AuthBackButton } from "./AuthBackButton";
-import { useAuth } from "./AuthStore";
+import { RequireGuest } from "./RequireGuest";
 import { safeAuthReturnTo } from "./authDestination";
 
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
@@ -20,21 +20,19 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
     bookingSitterId?: string;
     inquiryBusinessId?: string;
   }>();
-  const { user, isReady } = useAuth();
   const next = safeAuthReturnTo(returnTo);
   const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
   const roleRoute = { pathname: "/choose-role" as const, params: intent };
   const destination = hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
 
   if (!isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
-  if (isReady && user) return <Redirect href={creating ? roleRoute : destination} />;
 
-  return <Screen>
+  return <RequireGuest authenticatedHref={creating ? roleRoute : destination}><Screen>
     <View style={styles.shell}>
       <AuthBackButton fallback={creating ? "/sign-in" : "/"} label={creating ? "Back to sign in" : "Back to Petsy"} useHistory={!next && !hasMarketplaceIntent(intent)} />
       <View style={styles.card}><PetsyLogo variant="primary" showWordmark /><AuthForm initialMode={initialMode} intent={intent} onModeChange={setCreating} onAuthenticated={(createdAccount) => router.replace(createdAccount ? roleRoute : destination)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text><Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
     </View>
-  </Screen>;
+  </Screen></RequireGuest>;
 }
 
 const styles = StyleSheet.create({
