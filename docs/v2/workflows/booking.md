@@ -4,6 +4,8 @@
 
 Phase 06 presents an organization profile without a request action or public listing until the open booking policy is approved. The current backend eligibility gate requires an individual sitter schedule and priced listing; its capacity and slot rules must not be applied to Pet Nanny by inference.
 
+Phase 06P.1 records Pet Nanny's [advertised service and add-on figures](../requirements/service-and-pricing.md). A future request may display the applicable advertised form (fixed, range, starting, or inquiry), but must not present an unapproved formula as a final charge. Weight, pet count, duration, dates, selected options, estimate/quote acceptance, and a preserved historical price require the separate decisions listed there. The catalog alone does not resolve aggregate availability, capacity, cancellation, or response policy.
+
 1. A visitor browses Pet Nanny's one public organization Pet Sitter profile. Public visibility requires completed onboarding and authorization. Other public providers remain discoverable according to their rollout policy.
 2. The visitor selects a request action. If unauthenticated, Petsy prompts sign-in and preserves Pet Nanny as the selected provider. A Pet Owner account with required profile data continues to the request. A provider or Admin account does not switch to Pet Owner for this action.
 3. The Pet Owner sends a request **to Pet Nanny's provider account**. Petsy records the owner, provider, requested care details, and request state without a worker identity or assignment.
@@ -14,7 +16,7 @@ Phase 06 presents an organization profile without a request action or public lis
 
 | Topic | Open decision |
 | --- | --- |
-| Pricing | Who defines the quote or rate, when it becomes binding, and whether payment occurs outside Petsy. |
+| Pricing | Resolve the catalog's mixed per-pet/per-visit/hour language, exact ranges and duration prices, surcharges, add-on billing, estimate/quote acceptance, and payment boundary in [service and pricing](../requirements/service-and-pricing.md). |
 | Aggregate availability | What availability Pet Nanny publishes or confirms, and whether a calendar is shown before a request. |
 | Booking capacity | How concurrent requests and committed bookings affect organization capacity; current individual-sitter occupancy is insufficient as policy. |
 | Cancellation | Which party may cancel, deadlines, fees, notices, and effects on any committed capacity. |

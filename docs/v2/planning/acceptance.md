@@ -59,7 +59,19 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [ ] Approve O-01–O-04 and O-08, then implement and test one publicly eligible Pet Nanny listing and direct owner requests under that policy.
 - [ ] Provision the real Pet Nanny account and approved image/details through trusted review; verify one account/profile, Admin oversight, public discovery, and bookings against the deployed backend.
 
-## Later — Pet Nanny
+## Phase 06P.1 — service and pricing requirements
+
+- [x] One [service and pricing specification](../requirements/service-and-pricing.md) records the supplied advertised catalog, add-ons, geographic taxi limit, and source-stated dog size chart without supplying missing rates.
+- [x] Continuous kilogram boundaries and configurable pricing capabilities are labeled as proposals; ambiguous per-pet/per-visit/hour wording and exact range, surcharge, quote, and add-on rules remain open.
+- [x] The index, business/system requirements, data plan, booking workflow, decision log, roadmap, and progress tracker reference the authoritative specification without duplicating its tables.
+- [x] Verify the transcription against the three user-attached Pet Nanny images. This documentation milestone makes no source, schema, migration, or production catalog changes.
+
+## Phase 06P.2 — service and pricing implementation
+
+- [ ] Obtain approval for O-01 and size boundaries before designing billing calculations, booking estimates, or historical price migration.
+- [ ] Validate provider-specific configuration, weight/species applicability, multi-pet/date calculations, add-ons, quote/estimate behavior, and preserved booking prices with tests and migration review.
+
+## Phase 07 — Pet Nanny release flow
 
 - [ ] One Pet Nanny Pet Sitter account has one public organization profile and receives owner requests directly.
 - [ ] No Pet Nanny worker account, public worker profile, roster, or automatic assignment exists in Petsy.

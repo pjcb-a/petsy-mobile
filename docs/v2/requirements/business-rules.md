@@ -16,5 +16,6 @@ Use [provider statuses](provider-statuses.md) for the approved role names, statu
 | RULE-08 | Pet Nanny has one Petsy account and one public Pet Sitter provider profile. Its individual sitters are neither Petsy employee accounts nor public provider profiles within the partnership model. |
 | RULE-09 | A Pet Owner requests care from Pet Nanny's provider account. Pet Nanny performs individual sitter selection and assignment externally. Petsy does not store or automate Pet Nanny workforce rosters, employee assignment, or an employee-facing workflow. |
 | RULE-10 | The hybrid architecture permits future independent sitters and organization providers without treating that future capability as launched. Future independent sitter onboarding policy remains open. |
+| RULE-11 | Represent Pet Nanny's advertised catalog and dog size chart as supplied, without inventing exact rates, surcharges, or booking calculations. Dog size cannot rely on breed alone; dog-specific charges cannot automatically apply to other species. See [service and pricing](service-and-pricing.md). |
 
-These rules do not choose Pet Nanny pricing, aggregate availability, booking capacity, cancellation terms, or the detailed partner response process. See [booking workflow](../workflows/booking.md).
+These rules do not choose final Pet Nanny billing, aggregate availability, booking capacity, cancellation terms, or the detailed partner response process. See [booking workflow](../workflows/booking.md).

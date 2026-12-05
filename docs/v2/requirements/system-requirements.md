@@ -33,4 +33,12 @@ The exact role/status values, transitions, defaults, and activation conditions a
 
 Security, privacy, mobile performance, and Android/iOS/web behavior must be validated in each implementation phase. No payment, payroll, roster, or employee-management capability is implied by these requirements.
 
+## Service and pricing milestone
+
+| ID | Requirement |
+| --- | --- |
+| SYS-13 | Preserve the Pet Nanny advertised service catalog, price form, add-ons, Daet-only taxi limit, and dog weight chart as supplied; distinguish advertised figures from calculated estimates and accepted prices. See [service and pricing](service-and-pricing.md). |
+| SYS-14 | Do not apply dog-specific classification or charges to cats or other pets by default; do not derive weight from breed alone. Implement continuous kilogram boundaries only after approval. |
+| SYS-15 | Keep provider-specific service and rate configuration separate from the shared marketplace model. Defer the proposed calculation, breakdown, and historical price snapshot design until its billing rules are approved. |
+
 The initial public signup scope and existing-email conflict rule are recorded in the [decision log](../planning/decision-log.md). The authoritative account and provider states remain in [provider statuses](provider-statuses.md).

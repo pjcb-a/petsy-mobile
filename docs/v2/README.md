@@ -1,6 +1,6 @@
 # Petsy V2 specification
 
-**Status:** approved business direction; Phase 01 audit complete, Phases 02–06 changes staged but not deployed. Phase 06 provider presentation is partial while organization booking policy remains open. Migrations 0015–0020 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
+**Status:** approved business direction; Phase 01 audit complete, Phases 02–06 changes staged but not deployed. Phase 06P.1 records the Pet Nanny service/pricing images; operating pricing decisions remain open. Migrations 0015–0020 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
 
 ## Read by task
 
@@ -9,6 +9,7 @@
 | Approved scope and outcomes | [Business requirements](requirements/business-requirements.md) |
 | Invariants and Pet Nanny boundary | [Business rules](requirements/business-rules.md) |
 | Approved roles, statuses, transitions, and eligibility | [Provider statuses](requirements/provider-statuses.md) |
+| Pet Nanny advertised catalog and open pricing rules | [Service and pricing](requirements/service-and-pricing.md) |
 | Functional and access requirements | [System requirements](requirements/system-requirements.md) |
 | Target architecture | [System design](architecture/system-design.md) |
 | Verified current architecture and impact | [Existing system audit](architecture/existing-system-audit.md) |

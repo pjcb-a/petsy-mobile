@@ -40,13 +40,18 @@ The [finalized account and provider state policy](../requirements/provider-statu
 - Add data-driven featured-partner presentation and use clearly labeled model-only test fixtures. No production Pet Nanny identity, credentials, logo, contact details, prices, availability, ratings, or verification record are supplied or created in this phase.
 - Pet Nanny pricing, aggregate availability, capacity, and request policy are still pending the separately promised business decision. This direction does not close O-01 through O-04 or O-08.
 
+## Phase 06P.1 catalog record (2026-12-06)
+
+- The three user-attached Pet Nanny images confirm advertised services, price forms, add-ons, the Daet-only pet taxi limit, and the dog size chart. Their figures and source gaps are recorded once in [service and pricing](../requirements/service-and-pricing.md). No production catalog or price formula was created.
+- The continuous kilogram bands and reusable pricing calculation features are **proposals**, not approved operating policy. Exact units, size fees, multiple-pet/date calculations, quote/payment boundary, and source-chart gaps remain within O-01. O-02–O-04 and O-08 remain open.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.
 
 | ID | Decision still needed | Needed before |
 | --- | --- | --- |
-| O-01 | Pet Nanny pricing/quoting and payment boundary | Partner booking implementation and customer copy |
+| O-01 | Pet Nanny advertised catalog is confirmed; resolve chart weight gaps, exact service billing units, duration/range rates, dog size surcharge amounts and units, add-on applicability, multi-pet/date calculations, quote acceptance, and payment boundary | Partner pricing implementation and customer copy |
 | O-02 | Aggregate availability and any public calendar promise | Partner discovery and request UI |
 | O-03 | Organization booking capacity and concurrency rules | Booking commit logic |
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
