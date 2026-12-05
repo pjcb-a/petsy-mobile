@@ -22,6 +22,7 @@ const isExplore = (path: string) => path === "/" || path === "/browse";
 const isSitterDiscovery = (path: string) => path === "/sitters" ||
   (/^\/sitters\/[^/]+$/.test(path) && !["/sitters/home", "/sitters/inbox", "/sitters/calendar"].includes(path));
 const isStoreDiscovery = (path: string) => path === "/stores" || /^\/stores\/[^/]+$/.test(path);
+const isBookingDetails = (path: string) => /^\/bookings\/(?:status|receipt)\/[^/]+$/.test(path);
 const isSettings = (path: string) => path === "/settings";
 
 export const isPublicNavigationPath = (path: string) =>
@@ -29,7 +30,6 @@ export const isPublicNavigationPath = (path: string) =>
 
 export const navigationConfig = {
   visitor: {
-    workspacePaths: [],
     items: [
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
       { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
@@ -38,17 +38,15 @@ export const navigationConfig = {
     ],
   },
   owner: {
-    workspacePaths: ["/home", "/bookings", "/pets", "/settings"],
     items: [
       { id: "home", label: "Home", href: "/home", icon: "home-outline", activeIcon: "home", matches: (path) => path === "/home", access: "owner" },
       { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
       { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
-      { id: "bookings", label: "Bookings", href: "/bookings", icon: "calendar-outline", activeIcon: "calendar", matches: (path) => path === "/bookings", access: "owner" },
+      { id: "bookings", label: "Bookings", href: "/bookings", icon: "calendar-outline", activeIcon: "calendar", matches: (path) => path === "/bookings" || isBookingDetails(path), access: "owner" },
       { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: (path) => isSettings(path) || path === "/pets", access: "authenticated" },
     ],
   },
   sitter: {
-    workspacePaths: ["/sitters/home", "/sitters/inbox", "/sitters/calendar", "/settings"],
     items: [
       { id: "dashboard", label: "Home", href: "/sitters/home", icon: "grid-outline", activeIcon: "grid", matches: (path) => path === "/sitters/home", access: "sitter" },
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
@@ -58,7 +56,6 @@ export const navigationConfig = {
     ],
   },
   "pet-business": {
-    workspacePaths: ["/business/home", "/business/inquiries", "/settings"],
     items: [
       { id: "dashboard", label: "Home", href: "/business/home", icon: "storefront-outline", activeIcon: "storefront", matches: (path) => path === "/business/home", access: "pet-business" },
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
@@ -66,4 +63,4 @@ export const navigationConfig = {
       { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
     ],
   },
-} satisfies Record<NavigationMode, { workspacePaths: readonly string[]; items: readonly NavigationItem[] }>;
+} satisfies Record<NavigationMode, { items: readonly NavigationItem[] }>;

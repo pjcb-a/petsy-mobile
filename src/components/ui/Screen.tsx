@@ -7,13 +7,13 @@ import { colors, layout, spacing } from "@/styles/global";
 
 import { MotionReveal } from "./MotionReveal";
 
-export function Screen({ children }: PropsWithChildren) {
+export function Screen({ children, bottomNavigation = false }: PropsWithChildren<{ bottomNavigation?: boolean }>) {
   const edges = useScreenSafeAreaEdges();
   return (
     <SafeAreaView edges={edges} style={styles.safeArea}>
       <MotionReveal style={styles.fill}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, bottomNavigation && styles.withBottomNavigation]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
@@ -35,4 +35,5 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xxxl,
   },
+  withBottomNavigation: { paddingBottom: layout.floatingNavClearance },
 });

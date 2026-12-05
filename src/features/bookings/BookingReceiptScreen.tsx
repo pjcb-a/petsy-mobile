@@ -32,7 +32,7 @@ export function BookingReceiptScreen({
 
   if (!isReady)
     return (
-      <Screen>
+      <Screen bottomNavigation>
         {error ? (
           <>
             <Text accessibilityRole="alert" style={styles.error}>
@@ -52,7 +52,7 @@ export function BookingReceiptScreen({
     );
   if (!booking)
     return (
-      <Screen>
+      <Screen bottomNavigation>
         <Text style={styles.title}>Request not found</Text>
         <PrimaryButton
           label="View bookings"
@@ -62,7 +62,7 @@ export function BookingReceiptScreen({
     );
 
   return (
-    <Screen>
+    <Screen bottomNavigation>
       <MotionReveal style={styles.icon}>
         <Ionicons name="checkmark" size={40} color={colors.primary} />
       </MotionReveal>
