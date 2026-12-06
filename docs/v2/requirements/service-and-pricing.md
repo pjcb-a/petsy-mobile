@@ -1,4 +1,4 @@
-# Pet Nanny service and pricing requirements
+# Provider service and pricing requirements
 
 **Phase 06P.1 — documentation only.** The advertised figures below were checked against the three Pet Nanny images attached by the user on 2026-12-06: the pet size chart, service catalog, and add-ons panel. Prices are in Philippine pesos (PHP). Advertised figures are not a complete booking calculation or an approved final quote. The attached images are reference material, not authorization to create a production provider record or adopt unstated billing rules.
 
@@ -7,7 +7,17 @@
 - Pet Nanny remains one organization-classified Pet Sitter account and one provider profile. Its service catalog belongs to that provider; individual workers and their assignments remain outside Petsy.
 - Present the supplied advertised figures faithfully, including ranges, starting-price wording, service coverage, and any conflicting billing-unit wording. Do not infer an exact rate from a range or fill an unspecified price.
 - Dog size must use measured weight rather than breed alone. Dog-specific prices or surcharges must not automatically apply to cats or other pets.
-- Provider-specific configuration must remain separate from marketplace-wide pricing behavior. The configuration and calculation design below is **proposed**, pending the open billing and quotation decisions.
+- Provider-specific configuration must remain separate from marketplace-wide pricing behavior. The narrow fixed-rate estimator below is approved; Pet Nanny's exact billing and quotation decisions remain open.
+
+## Approved pricing ownership and publication policy (Phase 07R.1)
+
+Authorized, operational Pet Sitters of either `independent` or `organization` classification directly manage pricing for their **own** services through the same provider catalog. This includes base rates, weight-based size surcharges, additional-pet fees, service- and species-specific rules, billing units, duration options, pricing methods, add-on prices, and other approved configurations. No Pet Nanny-specific pricing path is permitted. A provider may choose or change only values and combinations supported by validated catalog rules; this decision supplies no missing Pet Nanny amounts or formulas.
+
+There is **no pricing change request, proposal, Admin pricing review, approval/rejection, correction, or Admin publication step** for the initial V2 release. A valid provider-owned change becomes the currently effective catalog version after successful server validation and persistence. Invalid or incomplete configuration cannot be presented as a definitive price. An active catalog entry appears publicly only while the provider and service pass their separate public eligibility gates. Admin may view pricing for oversight but receives no direct pricing edit permission from this policy. Provider onboarding, verification, partnership, suspension, and booking oversight remain Admin responsibilities; onboarding approval is still required.
+
+Phase 07R.2 [verified](../architecture/pricing-architecture-audit.md) that no pricing proposal workflow was implemented. The existing direct-save path and immutable versions remain. New versions record affected service IDs alongside the existing provider ID and database timestamp once migration 0025 is deployed. No legacy proposal needs conversion or automatic publication.
+
+New estimates use the effective valid version. Preserve prior catalog versions and submitted or confirmed booking price snapshots when rates change. If the effective version changes materially while a customer prepares a booking, show the changed price for customer review before submission; do not silently reuse the earlier preview or client-supplied total. Booking-specific quotations and customer acceptance of changed booking prices are separate from permanent catalog edits and still require an approved workflow. Missing charges remain unknown, not zero. Public presentation of a configured size fee requires an applicable, valid service rule and any unresolved customer-facing billing conditions to be clear; it does not require Admin pricing approval.
 
 ## Source-stated dog size chart
 
@@ -55,7 +65,7 @@ The user approved these continuous bands for provider-specific dog classificatio
 
 ## Phase 06P.3 catalog data foundation
 
-The staged backend catalog model stores provider ownership, version, five service fields, duration options, advertised price method and basis, separate unresolved charge basis, optional provider-specific size policies, service size fee states, and service-specific add-on links. Money is recorded as integer centavos. Catalog versions are immutable in the staged SQL migration; the existing booking `details` price snapshot is untouched. A future accepted-price snapshot shape requires a known centavo amount, but no estimate or accepted-price write path is implemented yet.
+The staged backend catalog model stores provider ownership, version, five service fields, duration options, advertised price method and basis, separate unresolved charge basis, optional provider-specific size policies, service size fee states, and service-specific add-on links. Money is recorded as integer centavos. Catalog versions are immutable in the staged SQL migration; historical booking prices remain untouched. Phase 06P.6 added estimate snapshots and limited Phase 07 copies a submitted estimate into compatible independent-sitter booking details; an accepted-price revision workflow is still absent.
 
 The Pet Nanny fixture is **mock-only**. It records the five source-advertised services and five extras, with all services and extras inactive. Unknown service/add-on applicability, exact billing, size fees, quote terms, and partner capacity remain unconfigured. The fixture does not create a production provider, publish a listing, or authorize a booking. The staged catalog table accepts only authorized-source records and has no direct browser grants.
 
@@ -69,7 +79,7 @@ Existing independent sitter services in the legacy profile remain visible in the
 
 ## Phase 06P.5 public presentation boundary
 
-The public provider profile reads the latest authorized catalog only when the provider passes the server's public eligibility gate. Only active services, active service-linked add-ons, and active provider size policies appear. Service images gain read access only while referenced by an active service in that latest publicly eligible catalog. The public response excludes internal charge bases and configured size-fee amounts because no separate public surcharge approval has been recorded. It labels fixed, starting, range, and quotation advertisements and states restrictions without calculating a final total. A configured size fee is described as possible, with the amount requiring confirmation. The approved dog kilogram bands are shown only when that provider has enabled the dog policy; breeds do not determine a band.
+The public provider profile reads the latest authorized catalog only when the provider passes the server's public eligibility gate. Only active services, active service-linked add-ons, and active provider size policies appear. Service images gain read access only while referenced by an active service in that latest publicly eligible catalog. The staged public API excludes internal charge bases and configured size-fee amounts; Phase 07R.2–07R.4 must reconcile this with the direct-pricing policy, exposing applicable validated amounts when their billing basis is clear without inventing an amount or promising a final total. The profile labels fixed, starting, range, and quotation advertisements and states restrictions. The approved dog kilogram bands are shown only when that provider has enabled the dog policy; breeds do not determine a band.
 
 For independent sitters, a catalog card can enter the existing booking flow only when its active fixed advertisement, advertised unit, and charge unit exactly match a current legacy sitter service and rate. The selected catalog service is checked again on submission. This compatibility path does not add a new pricing formula. Organization service cards remain request-unavailable until O-01–O-04 and O-08 are approved and implemented. The five Pet Nanny mock entries remain inactive; no production catalog or authorized Pet Nanny listing is created by presentation code.
 
@@ -83,9 +93,9 @@ Only calculable estimates are stored as append-only, owner-scoped snapshots with
 
 Phase 07 may attach a newly persisted fixed-rate estimate to an existing **compatible independent-sitter request** after revalidating its owner, pets, provider, service, catalog version, dates, and quantities. The snapshot records what the owner submitted; it does not replace legacy schedule-entry rates or authorize a provider to change an agreed amount. A preview is recalculated as the owner changes selected pets, dates, or eligible fixed add-ons. Quotation, geographic confirmation, hourly extras without explicit minutes, and unresolved pricing remain unavailable for automatic submission. Organization booking and any changed-price acceptance process await O-01–O-04/O-08.
 
-## Proposed capabilities still requiring approval
+## Approved configuration and unresolved calculations
 
-Provider-owned service definitions cover configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future booking phase must decide when and how an estimate becomes an accepted price snapshot so later catalog edits do not rewrite history.
+Provider-owned service definitions cover configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, additional-pet fees, service-specific add-ons, multiple pets, and multiple dates. Additional-pet and species-specific charge representation needs an architecture review in Phase 07R.2; provider control is approved, but no unapproved formula or value should be inferred. A future booking phase must decide when and how an estimate becomes an accepted price snapshot; historical submitted snapshots already remain frozen.
 
 The narrow estimate permission above does **not** set Pet Nanny's exact surcharge amounts or units, discounts, service-specific date/duration rules, quote acceptance, payment boundary, or historical price migration. Preserve existing booking prices and records; do not retrofit a new formula onto old bookings.
 

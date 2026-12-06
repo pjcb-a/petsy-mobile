@@ -21,6 +21,7 @@ The exact application, verification, partnership, and operational states, transi
 - Admin reviews the submitted provider under server-side Admin authorization. The decision and actor are recorded. Rejection, suspension, or a request for changes must keep operational and publication gates closed unless later policy explicitly permits otherwise.
 - Each submission records the provider information snapshot used for review. Applicant edits are locked while submitted or under review; a correction request reopens permitted profile editing and resubmission records the corrected snapshot.
 - Verification status and partnership status are assessed independently from classification and authorization. Neither “verified” nor “partner” silently opens the dashboard or publishes a profile.
+- Once authorized to operate, a Pet Sitter of either classification manages validated pricing for its own services directly; Admin may view it for oversight but does not review, approve, reject, edit, or publish pricing changes. This does not alter the Admin application and provider-status decisions above. See [service and pricing](../requirements/service-and-pricing.md).
 - Re-review, appeal, evidence retention, and revocation mechanics are unresolved implementation/operating details; Admin must be able to prevent an unauthorized provider from operating or appearing publicly.
 
 ## Pet Nanny boundary

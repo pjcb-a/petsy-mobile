@@ -43,7 +43,7 @@ The [finalized account and provider state policy](../requirements/provider-statu
 ## Phase 06P.1 catalog record (2026-12-06)
 
 - The three user-attached Pet Nanny images confirm advertised services, price forms, add-ons, the Daet-only pet taxi limit, and the dog size chart. Their figures and source gaps are recorded once in [service and pricing](../requirements/service-and-pricing.md). No production catalog or price formula was created.
-- The continuous kilogram bands were proposed in 06P.1 and approved in 06P.2 below. Reusable pricing calculations remain **proposals**. Exact units, size fees, multiple-pet/date calculations, quote/payment boundary, and source-chart pound gaps remain within O-01. O-02–O-04 and O-08 remain open.
+- The continuous kilogram bands were proposed in 06P.1 and approved in 06P.2 below. Reusable pricing calculations were **proposals at this stage**; the narrow fixed-rate estimator was later approved in 06P.6. Exact Pet Nanny units, size fees, multiple-pet/date calculations, quote/payment boundary, and source-chart pound gaps remain within O-01. O-02–O-04 and O-08 remain open.
 
 ## Phase 06P.2 weight decision (2026-12-06)
 
@@ -59,6 +59,12 @@ The [finalized account and provider state policy](../requirements/provider-statu
 
 - The user directed Phase 07 to **keep organization request actions unavailable** and implement only approved shared integration while O-01–O-04/O-08 remain unresolved. This does not approve Pet Nanny service rates, public availability, organization capacity, quotation/changed-price acceptance, cancellation, or response transitions.
 - Existing independent-sitter booking compatibility may use an owner-only authoritative fixed-rate estimate, selected add-ons with complete rules, and an immutable submitted snapshot. The existing status and schedule lifecycle remains in force only for that independent-sitter path. No new status or payment flow is approved.
+
+## Phase 07R.1 pricing ownership decision (2026-12-06)
+
+- **Approved:** authorized independent and organization Pet Sitters directly manage validated pricing for their own services through the same catalog. A valid persisted change becomes effective without an Admin pricing request, proposal, review, approval/rejection, correction, or publication step. Admin retains read-only pricing oversight and its separate provider application, verification, partnership, and suspension responsibilities.
+- **Superseded:** any earlier proposal for mandatory Admin pricing approval or a pricing-specific status workflow. No dedicated pricing-approval workflow document exists in this V2 tree; provider application approval in [provider statuses](../requirements/provider-statuses.md) is unchanged.
+- Preserve catalog history, submitted and confirmed booking price snapshots, and customer review of material price changes during booking preparation. Booking-specific quotations remain separate. The authoritative pricing rules are in [service and pricing](../requirements/service-and-pricing.md); O-01–O-04/O-08 remain open for Pet Nanny-specific booking and charge policy.
 
 ## Unresolved operating decisions
 

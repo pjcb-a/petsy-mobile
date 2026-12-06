@@ -1,6 +1,8 @@
 # Petsy V2 specification
 
-**Status:** approved business direction; Phase 01 audit complete, Phases 02–06 and the limited Phase 07 shared booking integration are staged but not deployed. Phases 06P.1–06P.6 record Pet Nanny's advertised catalog and stage pet weights, provider catalog management, public presentation, and an explicit fixed-rate estimator. The shared Phase 07 path previews and freezes estimates for compatible independent-sitter requests; Pet Nanny organization requests remain unavailable. Pet Nanny's specific pricing and booking decisions remain open. Migrations 0015–0024 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
+**Status:** approved business direction; Phase 01 audit complete, Phases 02–06 and the limited Phase 07 shared booking integration are staged but not deployed. Phases 06P.1–06P.6 record Pet Nanny's advertised catalog and stage pet weights, provider catalog management, public presentation, and an explicit fixed-rate estimator. The shared Phase 07 path previews and freezes estimates for compatible independent-sitter requests; Pet Nanny organization requests remain unavailable. Pet Nanny's specific pricing and booking decisions remain open. Migrations 0015–0025 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
+
+Phase 07R.1 approves direct, validated Pet Sitter pricing changes without Admin pricing approval. [Service and pricing](requirements/service-and-pricing.md) is the authoritative policy; Phase 07R.2 audited the existing direct-save path and staged affected-service version metadata. Phases 07R.3–07R.4 retain implementation gaps. Provider onboarding approval and Pet Nanny booking gates remain in force.
 
 ## Read by task
 
@@ -14,6 +16,7 @@
 | Target architecture | [System design](architecture/system-design.md) |
 | Verified current architecture and impact | [Existing system audit](architecture/existing-system-audit.md) |
 | Verified Phase 07 booking dependencies | [Booking integration audit](architecture/booking-integration-audit.md) |
+| Verified direct-pricing implementation and gaps | [Pricing architecture audit](architecture/pricing-architecture-audit.md) |
 | Current-to-target data plan | [Data and migration](architecture/data-and-migration.md) |
 | Provider and Admin flow | [Onboarding and Admin](workflows/onboarding-admin.md) |
 | Pet Nanny request flow | [Booking](workflows/booking.md) |

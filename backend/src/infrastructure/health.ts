@@ -33,6 +33,9 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
            and exists (select 1 from pg_attribute
              where attrelid = to_regclass('public.petsy_provider_statuses')
                and attname = 'launch_eligible' and not attisdropped)
+           and exists (select 1 from pg_attribute
+             where attrelid = to_regclass('public.petsy_provider_catalog_versions')
+               and attname = 'changed_service_ids' and not attisdropped)
            and exists (select 1 from pg_constraint
              where conrelid = to_regclass('public.petsy_provider_application_reviews')
                and conname = 'petsy_provider_application_reviews_decision_check'

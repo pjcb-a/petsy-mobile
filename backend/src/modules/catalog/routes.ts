@@ -13,6 +13,31 @@ const saveRequest = z.object({
 }).strict();
 type CatalogRow = { catalog: ProviderCatalog; version: number };
 
+function changedServiceIds(next: ProviderCatalog, previous: ProviderCatalog | null): string[] {
+  const changed = new Set<string>();
+  const oldServices = new Map(previous?.services.map((service) => [service.id, service]) ?? []);
+  const newServices = new Map(next.services.map((service) => [service.id, service]));
+  for (const service of next.services)
+    if (JSON.stringify(service) !== JSON.stringify(oldServices.get(service.id))) changed.add(service.id);
+  for (const service of previous?.services ?? [])
+    if (!newServices.has(service.id)) changed.add(service.id);
+
+  const oldAddOns = new Map(previous?.addOns.map((addOn) => [addOn.id, addOn]) ?? []);
+  const newAddOns = new Map(next.addOns.map((addOn) => [addOn.id, addOn]));
+  for (const addOn of next.addOns)
+    if (JSON.stringify(addOn) !== JSON.stringify(oldAddOns.get(addOn.id)))
+      for (const id of [...addOn.serviceIds, ...(oldAddOns.get(addOn.id)?.serviceIds ?? [])]) changed.add(id);
+  for (const addOn of previous?.addOns ?? [])
+    if (!newAddOns.has(addOn.id)) for (const id of addOn.serviceIds) changed.add(id);
+
+  if (JSON.stringify(next.sizePolicies) !== JSON.stringify(previous?.sizePolicies ?? [])) {
+    for (const service of [...next.services, ...(previous?.services ?? [])])
+      if (service.petTypes?.some((type) => next.sizePolicies.some((policy) => policy.petType === type) ||
+          previous?.sizePolicies.some((policy) => policy.petType === type))) changed.add(service.id);
+  }
+  return [...changed].sort();
+}
+
 export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
   app.get("/v1/sitters/:id/catalog", async (request, response) => {
     const providerId = z.uuid().safeParse(typeof request.params.id === "string" &&
@@ -72,7 +97,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
     const row = result.rows[0];
     const catalog = row ? providerCatalogSchema.safeParse(row.catalog) : null;
     if (catalog && !catalog.success) {
-      response.status(503).json({ error: "Saved service catalog needs administrative review." }); return;
+      response.status(503).json({ error: "Saved service catalog needs correction." }); return;
     }
     response.json({ catalog: catalog?.data ?? null });
   });
@@ -108,12 +133,17 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
       const current = previous.rows[0];
       if ((current?.version ?? 0) !== input.data.expectedVersion)
         return { status: 409, error: "Services changed elsewhere. Reload before saving." };
-      if (!providerMaySetSizePolicies(catalog.data.sizePolicies, current?.catalog.sizePolicies ?? []))
+      const prior = current ? providerCatalogSchema.safeParse(current.catalog) : null;
+      if (prior && (!prior.success || prior.data.providerId !== accountId || prior.data.version !== current.version))
+        return { status: 503, error: "Saved service catalog needs correction." };
+      const priorCatalog = prior?.success ? prior.data : null;
+      if (!providerMaySetSizePolicies(catalog.data.sizePolicies, priorCatalog?.sizePolicies ?? []))
         return { status: 422, error: "Only the approved dog weight boundaries may be used." };
       await client.query(
-        `insert into public.petsy_provider_catalog_versions (provider_id, version, catalog)
-         values ($1, $2, $3::jsonb)`,
-        [accountId, catalog.data.version, JSON.stringify(catalog.data)],
+        `insert into public.petsy_provider_catalog_versions (provider_id, version, catalog, changed_service_ids)
+         values ($1, $2, $3::jsonb, $4::uuid[])`,
+        [accountId, catalog.data.version, JSON.stringify(catalog.data),
+          changedServiceIds(catalog.data, priorCatalog)],
       );
       return { status: 200, catalog: catalog.data };
     });
@@ -130,7 +160,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
     const row = result.rows[0];
     const catalog = row ? providerCatalogSchema.safeParse(row.catalog) : null;
     if (catalog && !catalog.success) {
-      response.status(503).json({ error: "Saved service catalog needs administrative review." }); return;
+      response.status(503).json({ error: "Saved service catalog needs correction." }); return;
     }
     response.json({ catalog: catalog?.data ?? null });
   });

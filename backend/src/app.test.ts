@@ -70,6 +70,7 @@ test("API requires a verified token and writes owner data in one transaction", a
     assert.ok(queries.some((sql) => sql.includes("petsy_notifications")));
     assert.ok(queries.some((sql) => sql.includes("petsy_email_outbox")));
     assert.ok(queries.some((sql) => sql.includes("petsy_booking_schedule_entries")));
+    assert.ok(queries.some((sql) => sql.includes("changed_service_ids")));
     schemaReady = false;
     const missingMigration = await fetch(`${base}/health`);
     assert.equal(missingMigration.status, 503);

@@ -14,6 +14,7 @@ The finalized provisioning, non-destructive migration, provider defaults, status
 | BR-06 | Pet Nanny is the primary pet sitting partner for the initial V2 release, with one Pet Sitter account and one organization-type public provider profile. |
 | BR-07 | Pet Owners send sitting requests to Pet Nanny's provider profile. Pet Nanny selects and assigns individual sitters outside Petsy. Its workers have no Petsy employee accounts or public employee profiles for this partnership. |
 | BR-08 | Pet Sitter classification (independent or organization), verification status, and partnership status are distinct facts. No one fact implies another. |
+| BR-09 | Authorized independent and organization Pet Sitters directly control validated pricing on their own services without mandatory Admin pricing approval. Admin retains provider onboarding and status oversight. Existing booking prices remain historically stable; see [service and pricing](service-and-pricing.md). |
 
 The release plan must resolve the operating questions listed in [decision log](../planning/decision-log.md) before promising price, availability, capacity, or cancellation behavior for Pet Nanny bookings.
 

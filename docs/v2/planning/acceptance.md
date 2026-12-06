@@ -62,7 +62,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 ## Phase 06P.1 — service and pricing requirements
 
 - [x] One [service and pricing specification](../requirements/service-and-pricing.md) records the supplied advertised catalog, add-ons, geographic taxi limit, and source-stated dog size chart without supplying missing rates.
-- [x] Continuous kilogram boundaries and configurable pricing capabilities are labeled as proposals; ambiguous per-pet/per-visit/hour wording and exact range, surcharge, quote, and add-on rules remain open.
+- [x] Continuous kilogram boundaries are approved. Provider pricing ownership is approved in Phase 07R.1; ambiguous Pet Nanny per-pet/per-visit/hour wording and exact range, surcharge, quote, and add-on rules remain open.
 - [x] The index, business/system requirements, data plan, booking workflow, decision log, roadmap, and progress tracker reference the authoritative specification without duplicating its tables.
 - [x] Verify the transcription against the three user-attached Pet Nanny images. This documentation milestone makes no source, schema, migration, or production catalog changes.
 
@@ -92,7 +92,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 - [x] Public catalog API reads the latest version only for providers passing server-side public eligibility; inactive services and unlinked or inactive extras are withheld.
 - [x] Shared provider profile labels advertised fixed, starting, range, and quotation prices; shows applicable pet types, duration options, restrictions, active add-ons, and provider-specific dog kilogram bands.
-- [x] Unapproved surcharge amounts and internal charge bases are withheld from public responses; private service images gain read access only for active eligible catalog services.
+- [x] The staged public API withholds configured surcharge amounts and internal charge bases; private service images gain read access only for active eligible catalog services. Phase 07R must reconcile public display of applicable validated fees without treating Admin approval as a prerequisite.
 - [x] Independent-sitter card entry preserves the selected service through authentication and rechecks its catalog ID and exact legacy rate on booking submission. Organization requests remain unavailable pending O-01–O-04/O-08.
 - [ ] Apply migrations 0015–0023 with matching API/mobile releases and verify real public image access, eligible/ineligible visibility, signup return intent, booking selection, and cross-account authorization on staging devices and PostgreSQL.
 
@@ -113,6 +113,14 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [ ] One Pet Nanny Pet Sitter account has one public organization profile and receives owner requests directly.
 - [ ] No Pet Nanny worker account, public worker profile, roster, or automatic assignment exists in Petsy.
 - [ ] Pricing, aggregate availability, capacity, cancellation, and partner response are approved, documented, and tested before release.
+
+## Phase 07R — direct provider pricing
+
+- [x] 07R.1: The [pricing specification](../requirements/service-and-pricing.md) records direct, own-service pricing control for both Pet Sitter classifications, valid-on-persistence effect, no Admin pricing approval, separate provider onboarding approval, and frozen booking prices. Conflicting V2 wording is reconciled; source code remains unchanged.
+- [x] 07R.2: [Audit](../architecture/pricing-architecture-audit.md) catalog, public API, estimator, and booking handoff. No pricing-approval implementation exists; direct provider saves retain validation and immutable versions. Stage affected-service metadata without changing booking snapshots or provider application review. Record additional-pet/species, fee visibility, and customer-review gaps for 07R.3–07R.4.
+- [ ] Apply migration 0025 with the matching backend after earlier V2 migrations and verify affected-service metadata, existing versions, direct provider writes, and denial on a staging database.
+- [ ] 07R.3: Verify provider-only direct edits, shared independent/organization management, server validation, Admin read-only pricing oversight, and retained version history in the implementation.
+- [ ] 07R.4: Verify public eligible prices and new estimates use the current valid version, a material in-progress change gets customer review, submitted/confirmed snapshots remain unchanged, and authorization/booking regressions pass. Organization requests remain gated by O-01–O-04/O-08.
 
 ## Later — hybrid expansion
 
