@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
+import { AdminLogoutButton } from "@/components/navigation/AdminLogoutButton";
 import { NotificationButton } from "@/components/navigation/NotificationButton";
 import { WorkspaceNavigation } from "@/components/navigation/WorkspaceNavigation";
 import { hasUtilityHeader } from "@/components/navigation/useUtilityHeader";
@@ -97,7 +98,12 @@ function WorkspaceStack() {
           headerShown: showUtilityHeader,
           headerTitle: () => <PetsyLogo size={25} showWordmark />,
           headerLeft: () => null,
-          headerRight: showUtilityHeader ? () => <NotificationButton onPress={() => role === "admin" ? router.push("/admin/notifications" as Href) : setOpenForWorkspace(workspaceKey)} /> : undefined,
+          headerRight: showUtilityHeader ? () => (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {role === "admin" ? <AdminLogoutButton /> : null}
+              <NotificationButton onPress={() => role === "admin" ? router.push("/admin/notifications" as Href) : setOpenForWorkspace(workspaceKey)} />
+            </View>
+          ) : undefined,
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.primary,
           headerShadowVisible: false,
