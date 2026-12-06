@@ -8,6 +8,8 @@ import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { useScreenSafeAreaEdges, useUtilityHeaderVisible } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { isBookingOwner, useBookings } from "@/features/bookings/BookingStore";
+import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
+import { formatBookingDates } from "@/features/bookings/bookingDates";
 import { BusinessCard } from "@/features/businesses/BusinessCard";
 import { useBusinesses } from "@/features/businesses/useBusinesses";
 import { useProfiles } from "@/features/profiles/ProfileStore";
@@ -79,9 +81,12 @@ export function HomeScreen() {
   const { accountId } = useRole();
   const sitters = useSitters();
   const businesses = useBusinesses();
-  const ownerBookingCount = bookings.filter((booking) =>
+  const ownerBookings = bookings.filter((booking) =>
     isBookingOwner(booking, owner?.email, accountId),
-  ).length;
+  );
+  const pendingCount = ownerBookings.filter((booking) => booking.status === "pending").length;
+  const acceptedCount = ownerBookings.filter((booking) => booking.status === "accepted").length;
+  const latestBooking = [...ownerBookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
@@ -188,13 +193,27 @@ export function HomeScreen() {
                 ? "Bookings could not be loaded"
                 : !isReady
                   ? "Loading bookings…"
-                  : ownerBookingCount > 0
-                    ? `${ownerBookingCount} ${ownerBookingCount === 1 ? "request" : "requests"} to track`
+                  : ownerBookings.length > 0
+                    ? `${pendingCount} pending · ${acceptedCount} accepted · ${ownerBookings.length} total`
                     : "No bookings yet"}
             </Text>
           </View>
           <Ionicons color={colors.text} name="chevron-forward" size={20} />
         </Pressable>
+
+        {isReady && !bookingsError && latestBooking ? <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`View ${latestBooking.serviceName} booking with ${latestBooking.sitterName}`}
+          onPress={() => router.push({ pathname: "/bookings/status/[id]", params: { id: latestBooking.id } })}
+          style={styles.recentBooking}
+        >
+          <View style={styles.recentBookingHeading}>
+            <Text style={styles.recentBookingTitle}>Latest care request</Text>
+            <BookingStatusBadge status={latestBooking.status} />
+          </View>
+          <Text style={styles.recentBookingText}>{latestBooking.sitterName} · {latestBooking.serviceName}</Text>
+          <Text style={styles.recentBookingDetail}>{formatBookingDates(latestBooking.dates, latestBooking.overnightStay)}</Text>
+        </Pressable> : null}
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Pet sitters</Text>
@@ -426,6 +445,13 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 12,
   },
+  recentBooking: { marginTop: spacing.sm, padding: spacing.md, gap: spacing.xs,
+    borderWidth: 1, borderColor: colors.border, borderRadius: radius.card,
+    backgroundColor: colors.surface },
+  recentBookingHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  recentBookingTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  recentBookingText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  recentBookingDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
   seeAllButton: {
     minHeight: 44,
     flexDirection: "row",

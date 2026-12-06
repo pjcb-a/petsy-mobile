@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text } from "react-native";
 
 import { colors, fontFamily, radius } from "@/styles/global";
@@ -18,6 +19,7 @@ export function PrimaryButton({
   busy = false,
 }: PrimaryButtonProps) {
   const isDisabled = disabled || busy || !onPress;
+  const [focused, setFocused] = useState(false);
 
   return (
     <MotionPressable
@@ -25,9 +27,12 @@ export function PrimaryButton({
       accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={[
         styles.button,
         isDisabled && styles.disabled,
+        focused && styles.focused,
       ]}
     >
       {busy ? <ActivityIndicator color={colors.textOnPrimary} size="small" /> : null}
@@ -50,6 +55,7 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.45,
   },
+  focused: { borderWidth: 2, borderColor: colors.secondary },
   label: {
     color: colors.textOnPrimary,
     fontFamily: fontFamily.extrabold,

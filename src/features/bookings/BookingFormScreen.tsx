@@ -122,6 +122,7 @@ export function BookingFormScreen({
 
       <BookingForm key={sitter.id} sitter={sitter} initialServiceName={catalogService?.name}
         catalogService={catalogService} catalogAddOns={catalog?.addOns ?? []}
+        catalogSizePolicies={catalog?.sizePolicies ?? []}
         catalogManagedNames={catalog?.services.map((service) => service.name) ?? []}
         catalogServiceId={catalogServiceId} />
     </Screen>

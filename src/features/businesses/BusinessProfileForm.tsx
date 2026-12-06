@@ -183,7 +183,7 @@ export function BusinessProfileForm({
         Show pet owners what you offer and where to find you.
       </Text>
       {isBackendConfigured ? <Text style={styles.subtitle}>
-        Your business details, services, and pictures appear to signed-in Petsy users across devices.
+        Your business details, services, and pictures are saved to your account. They appear in Stores only when your provider account is approved and eligible for public listing.
       </Text> : null}
 
       <View style={styles.section}>

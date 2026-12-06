@@ -8,6 +8,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
+import { useNotifications } from "@/features/notifications/NotificationStore";
+import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { BusinessImages } from "./BusinessImages";
@@ -19,13 +21,24 @@ export function BusinessHomeScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
   const { business } = useProfiles();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
+  const { providerPublicEligible } = useRole();
+  const { pendingBusinessCount, isReady: notificationsReady, error: notificationsError } = useNotifications();
   if (!business) return null;
+  const reviewCount = reviews.filter((review) => review.businessId === business.id).length;
   return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.eyebrow}>PET BUSINESS SPACE</Text>
       <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={88} />
       <Text style={styles.title}>{business.name}</Text>
       <Text style={styles.location}><Ionicons name="location-outline" size={16} color={colors.primary} /> {business.address}</Text>
+      <Text style={styles.visibility}>{providerPublicEligible
+        ? "Your business profile is available in Stores."
+        : "Your profile is saved. Public visibility depends on provider approval and activation."}</Text>
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryCard}><Text style={styles.summaryValue}>{business.services.length}</Text><Text style={styles.summaryLabel}>Services</Text></View>
+        <View style={styles.summaryCard}><Text style={styles.summaryValue}>{notificationsReady && !notificationsError ? pendingBusinessCount : "—"}</Text><Text style={styles.summaryLabel}>Open inquiries</Text></View>
+        <View style={styles.summaryCard}><Text style={styles.summaryValue}>{isReady && !error ? reviewCount : "—"}</Text><Text style={styles.summaryLabel}>Reviews</Text></View>
+      </View>
       <View style={styles.badges}>
         <RatingBadge rating={businessRatingSummary(reviews, business.id)} isReady={isReady} error={error} subject={`${business.name} rating`} emptyLabel="No reviews yet" />
       </View>
@@ -47,7 +60,11 @@ export function BusinessHomeScreen() {
           </View>;
         })}
       </View>
-      <View style={styles.action}><PrimaryButton label="Customer inquiries" onPress={() => router.push("/business/inquiries")} /><PrimaryButton label="Edit business profile" onPress={() => router.push("/setup-profile")} /></View>
+      <View style={styles.action}>
+        <PrimaryButton label="Customer inquiries" onPress={() => router.push("/business/inquiries")} />
+        <PrimaryButton label="Manage profile and services" onPress={() => router.push("/setup-profile")} />
+        {providerPublicEligible ? <PrimaryButton label="View public business profile" onPress={() => router.push({ pathname: "/stores/[id]", params: { id: business.id } })} /> : null}
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -58,6 +75,12 @@ const styles = StyleSheet.create({
   eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 29 },
   location: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },
+  visibility: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  summaryRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  summaryCard: { minWidth: 94, flexGrow: 1, padding: spacing.md, borderWidth: 1,
+    borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
+  summaryValue: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 21 },
+  summaryLabel: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   description: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
   descriptionCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: spacing.lg },

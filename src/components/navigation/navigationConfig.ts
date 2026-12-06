@@ -39,7 +39,7 @@ export const navigationConfig = {
   },
   owner: {
     items: [
-      { id: "home", label: "Home", href: "/home", icon: "home-outline", activeIcon: "home", matches: (path) => path === "/home", access: "owner" },
+      { id: "home", label: "Home", href: "/home", icon: "home-outline", activeIcon: "home", matches: (path) => path === "/home" || path === "/inquiries", access: "owner" },
       { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
       { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
       { id: "bookings", label: "Bookings", href: "/bookings", icon: "calendar-outline", activeIcon: "calendar", matches: (path) => path === "/bookings" || isBookingDetails(path), access: "owner" },

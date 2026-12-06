@@ -4,7 +4,7 @@
 
 Phase 07R.1 approves direct, validated Pet Sitter pricing changes without Admin pricing approval. [Service and pricing](requirements/service-and-pricing.md) is the authoritative policy; Phase 07R.2 audited the existing direct-save path and staged affected-service version metadata. Phase 07R.3 stages the shared review-and-confirm editor and stores additional-pet policy without charging it. Phase 07R.4 stages latest-version public pricing, in-progress customer review, and booking regression checks. Provider onboarding approval and Pet Nanny booking gates remain in force. All V2 migrations and live rollout verification remain outstanding.
 
-Phase 08 applies that policy across UI subphases. Landing (08A), discovery/profile (08B), booking review (08C), Pet Sitter workspace (08D.1), and Admin workspace (08D.2) are staged; 08E remains planned. The amendment and unresolved limits are recorded in the [roadmap](planning/roadmap.md) and [pricing specification](requirements/service-and-pricing.md).
+Phase 08 applies that policy across UI subphases. Landing (08A), discovery/profile (08B), booking review (08C), the Pet Sitter (08D.1), Admin (08D.2), Pet Owner (08D.3), and Pet Business Owner (08D.4) workspaces, and shared UI consistency work (08E) are staged. The amendment and unresolved limits are recorded in the [roadmap](planning/roadmap.md) and [pricing specification](requirements/service-and-pricing.md).
 
 ## Read by task
 

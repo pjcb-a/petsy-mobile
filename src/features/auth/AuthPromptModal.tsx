@@ -1,5 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import type { MarketplaceIntent } from "@/features/roles/marketplaceIntent";
@@ -14,20 +16,23 @@ export function AuthPromptModal({ visible, title, detail, onClose, onAuthenticat
   onAuthenticated: () => void;
   intent?: MarketplaceIntent;
 }) {
+  const [closeFocused, setCloseFocused] = useState(false);
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <View style={styles.backdrop}>
+    <SafeAreaView edges={["top", "bottom"]} style={styles.backdrop}>
       <Pressable accessibilityLabel="Close sign in" accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.card}>
+        <View accessibilityViewIsModal style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={styles.close}><Ionicons name="close" size={23} color={colors.text} /></Pressable>
+            <Pressable accessibilityLabel="Close sign in" accessibilityRole="button" onPress={onClose}
+              onFocus={() => setCloseFocused(true)} onBlur={() => setCloseFocused(false)}
+              style={[styles.close, closeFocused && styles.closeFocused]}><Ionicons name="close" size={23} color={colors.text} /></Pressable>
           </View>
           <Text style={styles.detail}>{detail}</Text>
           <AuthForm intent={intent} onAuthenticated={onAuthenticated} />
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   </Modal>;
 }
 
@@ -39,4 +44,5 @@ const styles = StyleSheet.create({
   title: { flex: 1, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 21 },
   detail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  closeFocused: { borderWidth: 2, borderColor: colors.focus, borderRadius: radius.pill },
 });

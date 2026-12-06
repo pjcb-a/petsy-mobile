@@ -24,6 +24,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { BookingActions } from "./BookingActions";
 import { formatBookingDates } from "./bookingDates";
 import { bookingPriceSummary } from "./bookingPricing";
+import { bookingScheduleLines } from "./bookingTime";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { isBookingOwner, useBookings, type Booking } from "./BookingStore";
 
@@ -36,7 +37,7 @@ const requestFilters = [
 type RequestFilter = (typeof requestFilters)[number]["status"];
 
 const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
-  const priceSummary = bookingPriceSummary(booking);
+  const priceSummary = booking.pricingSnapshot?.totalCentavos === null ? null : bookingPriceSummary(booking);
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -47,9 +48,17 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
         <BookingStatusBadge status={booking.status} />
       </View>
       <Text style={styles.dates}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
-      {priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
-        {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"} · Estimated total {formatPeso(priceSummary.total)}
+      {booking.timePreference ? <Text numberOfLines={2} style={styles.meta}>
+        {bookingScheduleLines(booking).slice(0, 2).join(" · ")}
       </Text> : null}
+      <Text numberOfLines={2} style={styles.meta}>
+        Pets: {booking.pets.map((pet) => pet.name).filter(Boolean).join(", ") ||
+          `${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
+      </Text>
+      {priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
+        {booking.status === "pending" ? "Submitted estimate" : "Recorded amount"}: {formatPeso(priceSummary.total)}
+      </Text> : null}
+      {booking.pricingSnapshot?.totalCentavos === null ? <Text style={styles.meta}>Provider quotation required</Text> : null}
       {booking.status === "draft" ? (
         <View style={styles.draftActions}>
           <Text style={styles.note}>
@@ -312,6 +321,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.bold,
     fontSize: 13,
   },
+  meta: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   cardActions: {
     flexDirection: "row",
     alignItems: "center",

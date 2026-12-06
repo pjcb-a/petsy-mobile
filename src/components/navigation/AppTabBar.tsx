@@ -20,6 +20,7 @@ export function AppTabBar({
   const { pendingRequestCount } = useNotifications();
   const { width } = useWindowDimensions();
   const [hovered, setHovered] = useState<TabName | null>(null);
+  const [focused, setFocused] = useState<TabName | null>(null);
   const tabs: readonly NavigationItem[] = navigationConfig[mode].items;
 
   return (
@@ -41,10 +42,13 @@ export function AppTabBar({
               onHoverOut={() =>
                 setHovered((current) => (current === tab.id ? null : current))
               }
+              onFocus={() => setFocused(tab.id)}
+              onBlur={() => setFocused((current) => current === tab.id ? null : current)}
               style={[
                 styles.tab,
                 selected && styles.selected,
                 hovered === tab.id && !selected && styles.hovered,
+                focused === tab.id && styles.focused,
               ]}
             >
               <View style={styles.iconContainer}>
@@ -109,6 +113,7 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: colors.primarySoft },
   iconContainer: { width: layout.iconSize - 2, height: layout.iconSize - 2 },
   hovered: { backgroundColor: colors.surfaceMuted },
+  focused: { borderWidth: 2, borderColor: colors.focus },
   label: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 10 },
   activeLabel: { color: colors.primary },
 });

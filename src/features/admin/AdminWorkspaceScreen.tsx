@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -63,6 +63,10 @@ function date(value: string | null | undefined) {
 }
 
 export function AdminWorkspaceScreen({ section }: { section: Section }) {
+  return <AdminWorkspaceContent key={section} section={section} />;
+}
+
+function AdminWorkspaceContent({ section }: { section: Section }) {
   const { dashboard, reviewQueue, loading, error, refresh } = useAdmin();
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
@@ -70,7 +74,6 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
   const providers = dashboard?.providers ?? [];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "listed" | "suspended">("all");
-  useEffect(() => { setQuery(""); setFilter("all"); }, [section]);
   const search = query.trim().toLowerCase();
   const matchingApplications = applications.filter((item) =>
     (filter !== "pending" || ["submitted", "under_review"].includes(item.application_status)) &&
@@ -889,7 +892,7 @@ const styles = StyleSheet.create({
   filterTextSelected: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   action: {
-    minHeight: 42,
+    minHeight: layout.minimumTouchTarget,
     justifyContent: "center",
     paddingHorizontal: spacing.md,
     borderRadius: radius.button,

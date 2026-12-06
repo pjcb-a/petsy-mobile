@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { colors, fontFamily, radius, spacing } from "@/styles/global";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { parsePesos, pesosText, type Basis, type Price, type PriceMethod } from "./catalogTypes";
 
@@ -93,12 +94,15 @@ export function PricingFields({ draft, onChange, label = "Advertised pricing" }:
 export function BasisChoices({ label, value, onChange }: {
   label: string; value: Basis[] | null; onChange: (value: Basis[] | null) => void;
 }) {
+  const [focused, setFocused] = useState<string | null>(null);
   return <View style={styles.field}><Text style={styles.label}>{label}</Text>
     <View style={styles.choices}>{basisChoices.map((option) => <Pressable key={option.label}
       accessibilityRole="button"
       accessibilityState={{ selected: JSON.stringify(value) === JSON.stringify(option.value) }}
       onPress={() => onChange(option.value)}
-      style={[styles.choice, JSON.stringify(value) === JSON.stringify(option.value) && styles.selected]}>
+      onFocus={() => setFocused(option.label)} onBlur={() => setFocused((current) => current === option.label ? null : current)}
+      style={[styles.choice, JSON.stringify(value) === JSON.stringify(option.value) && styles.selected,
+        focused === option.label && styles.focused]}>
       <Text style={styles.choiceText}>{option.label}</Text>
     </Pressable>)}</View>
   </View>;
@@ -113,8 +117,9 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 90, textAlignVertical: "top", paddingTop: spacing.md },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   choice: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.pill,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 40, justifyContent: "center" },
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: layout.minimumTouchTarget, justifyContent: "center" },
   selected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  focused: { borderWidth: 2, borderColor: colors.focus },
   choiceText: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 13 },
   hint: { color: colors.warning, fontFamily: fontFamily.regular, fontSize: 13 },
 });
