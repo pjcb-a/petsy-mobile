@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import type { Sitter } from "@/features/sitters/model";
 import {
@@ -16,6 +17,8 @@ import { usePublicProviderCatalog } from "@/features/sitters/PublicProviderCatal
 import { advertisedPriceText } from "@/features/sitterWorkspace/catalogTypes";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
+import { LandingViewportReveal } from "./LandingViewportReveal";
+
 const suppliedServiceNames = [
   "Dog Walking & Outings",
   "Vet Runs & Grooming Companion",
@@ -27,9 +30,11 @@ const suppliedServiceNames = [
 export function PetNannyLandingSection({
   provider,
   desktop,
+  nativeVisible,
 }: {
   provider: Sitter | null;
   desktop: boolean;
+  nativeVisible: boolean;
 }) {
   const { catalog, error } = usePublicProviderCatalog(provider?.id ?? "");
   const organization =
@@ -45,12 +50,14 @@ export function PetNannyLandingSection({
     <View style={styles.section}>
       <View style={[styles.intro, desktop && styles.introDesktop]}>
         <View style={styles.identity}>
+          <LandingViewportReveal nativeVisible={nativeVisible} variant="left" delay={80}>
           <Image
             source={require("../../../assets/branding/PetNanny_Logo.jpg")}
             alt="Pet Nanny official logo"
             contentFit="contain"
             style={styles.logo}
           />
+          </LandingViewportReveal>
           <Text style={styles.eyebrow}>PRIMARY PET SITTING PARTNER</Text>
           {organization ? (
             <View style={styles.providerRow}>
@@ -140,10 +147,11 @@ export function PetNannyLandingSection({
               : "Service preview"}
           </Text>
           {organization && catalog?.services.length ? (
-            catalog.services.slice(0, 5).map((service) => (
-              <Pressable
-                key={service.id}
+            catalog.services.slice(0, 5).map((service, index) => (
+              <LandingViewportReveal key={service.id} nativeVisible={nativeVisible} variant="up" delay={80 + index * 65}>
+              <MotionPressable
                 accessibilityRole="button"
+                hoverScale={1.008}
                 accessibilityLabel={`View ${service.name} on ${organization.name}'s Petsy profile`}
                 onPress={() =>
                   router.push({
@@ -168,7 +176,8 @@ export function PetNannyLandingSection({
                   size={17}
                   color={colors.primary}
                 />
-              </Pressable>
+              </MotionPressable>
+              </LandingViewportReveal>
             ))
           ) : (
             <>
@@ -176,8 +185,9 @@ export function PetNannyLandingSection({
                 {error ||
                   "Pet Nanny’s live Petsy catalog is not published yet. These supplied service names are a preview, without live rates or booking actions."}
               </Text>
-              {suppliedServiceNames.map((name) => (
-                <View key={name} style={styles.serviceRow}>
+              {suppliedServiceNames.map((name, index) => (
+                <LandingViewportReveal key={name} nativeVisible={nativeVisible} variant="up" delay={80 + index * 65}>
+                <View style={styles.serviceRow}>
                   <Ionicons
                     name="paw-outline"
                     size={20}
@@ -185,6 +195,7 @@ export function PetNannyLandingSection({
                   />
                   <Text style={styles.serviceName}>{name}</Text>
                 </View>
+                </LandingViewportReveal>
               ))}
             </>
           )}
