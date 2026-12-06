@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeInDown, FadeOutUp, interpolateColor, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { MotionPressable } from "@/components/ui/MotionPressable";
@@ -76,111 +77,141 @@ export function WelcomeScreen() {
   const scroll = useRef<ScrollView>(null);
   const [exploreOffset, setExploreOffset] = useState(0);
   const [howOffset, setHowOffset] = useState(0);
-  const scrollTo = (offset: number) =>
+  const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<"explore" | "how">("explore");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [primaryHovered, setPrimaryHovered] = useState(false);
+  const [secondaryHovered, setSecondaryHovered] = useState(false);
+  const [primaryFocused, setPrimaryFocused] = useState(false);
+  const [secondaryFocused, setSecondaryFocused] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const headerProgress = useSharedValue(0);
+  const primaryProgress = useSharedValue(0);
+  const secondaryProgress = useSharedValue(0);
+  useEffect(() => { headerProgress.set(withTiming(scrolled ? 1 : 0, { duration: reduceMotion ? 0 : 180 })); }, [headerProgress, reduceMotion, scrolled]);
+  useEffect(() => { primaryProgress.set(withTiming(primaryHovered || primaryFocused ? 1 : 0, { duration: reduceMotion ? 0 : 170 })); }, [primaryFocused, primaryHovered, primaryProgress, reduceMotion]);
+  useEffect(() => { secondaryProgress.set(withTiming(secondaryHovered || secondaryFocused ? 1 : 0, { duration: reduceMotion ? 0 : 170 })); }, [secondaryFocused, secondaryHovered, secondaryProgress, reduceMotion]);
+  const headerStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(headerProgress.get(), [0, 1], [colors.background, colors.surface]),
+    shadowOpacity: headerProgress.get() * 0.1,
+    elevation: headerProgress.get() * 5,
+  }));
+  const primaryHoverStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(primaryProgress.get(), [0, 1], [colors.primary, colors.primaryHover]),
+  }));
+  const secondaryHoverStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(secondaryProgress.get(), [0, 1], [colors.background, colors.primarySoft]),
+  }));
+  const scrollTo = (offset: number) => {
+    setMenuOpen(false);
     scroll.current?.scrollTo({
       y: Math.max(0, offset - spacing.xl),
       animated: true,
     });
+  };
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.scrollContent}>
-        <View style={[styles.shell, desktop && styles.shellDesktop]}>
-          <View style={styles.header}>
+      <Animated.View style={[styles.stickyHeader, headerStyle]}>
+        <View style={[styles.header, desktop && styles.headerDesktop]}>
             <PetsyLogo variant="primary" showWordmark />
             {desktop ? (
               <View style={styles.headerLinks}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => scrollTo(exploreOffset)}
-                  style={styles.navLink}
-                >
-                  <Text style={styles.navText}>Explore</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => scrollTo(howOffset)}
-                  style={styles.navLink}
-                >
-                  <Text style={styles.navText}>How it works</Text>
-                </Pressable>
+                <LandingNavLink label="Explore" active={activeSection === "explore"} onPress={() => scrollTo(exploreOffset)} />
+                <LandingNavLink label="How it works" active={activeSection === "how"} onPress={() => scrollTo(howOffset)} />
               </View>
             ) : null}
-            <MotionPressable
-              accessibilityRole="button"
-              onPress={() => router.push(accountRoute as Href)}
-              style={styles.signIn}
-            >
-              <Text style={styles.signInText}>
-                {role ? "My workspace" : user ? "Finish setup" : "Sign in"}
-              </Text>
-            </MotionPressable>
+            <View style={styles.headerActions}>
+              {desktop ? <MotionPressable accessibilityRole="button" accessibilityLabel="Become a Provider" onPress={() => router.push("/providers" as Href)} style={styles.providerHeaderAction}>
+                <Text style={styles.providerHeaderText}>Become a Provider</Text>
+                <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
+              </MotionPressable> : null}
+              <MotionPressable accessibilityRole="button" onPress={() => router.push(accountRoute as Href)} style={styles.signIn}>
+                <Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text>
+              </MotionPressable>
+              {!desktop ? <MotionPressable accessibilityRole="button" accessibilityLabel={menuOpen ? "Close navigation menu" : "Open navigation menu"} accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen((open) => !open)} style={styles.menuToggle}>
+                <Ionicons name={menuOpen ? "close" : "menu"} size={23} color={colors.primary} />
+              </MotionPressable> : null}
+            </View>
           </View>
-
+          {!desktop && menuOpen ? <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)} exiting={FadeOutUp.duration(160).reduceMotion(ReduceMotion.System)} style={styles.mobileMenu}>
+            <LandingNavLink label="Explore" active={activeSection === "explore"} onPress={() => scrollTo(exploreOffset)} />
+            <LandingNavLink label="How it works" active={activeSection === "how"} onPress={() => scrollTo(howOffset)} />
+            <MotionPressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push("/providers" as Href); }} style={styles.mobileProviderAction}>
+              <Text style={styles.providerHeaderText}>Become a Provider</Text>
+              <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
+            </MotionPressable>
+          </Animated.View> : null}
+      </Animated.View>
+      <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.scrollContent} scrollEventThrottle={16} onScroll={(event) => {
+        const y = event.nativeEvent.contentOffset.y;
+        setScrolled(y > 12);
+        setActiveSection(howOffset > 0 && y >= howOffset - 180 ? "how" : "explore");
+      }}>
+        <View style={[styles.shell, desktop && styles.shellDesktop]}>
           <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <MotionReveal
-              style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}
-            >
-              <View style={styles.eyebrow}>
+            <View style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
+              <View pointerEvents="none" accessible={false} style={styles.heroPaw}><Ionicons name="paw-outline" size={56} color={colors.primarySoft} /></View>
+              <MotionReveal style={styles.eyebrow}>
                 <View style={styles.eyebrowDot} />
                 <Text style={styles.eyebrowText}>PET CARE, CLOSE TO HOME</Text>
-              </View>
-              <Text
-                accessibilityRole="header"
-                style={[
-                  styles.heroTitle,
-                  narrow && styles.heroTitleNarrow,
-                  desktop && styles.heroTitleDesktop,
-                  compactDesktop && styles.heroTitleCompactDesktop,
-                ]}
-              >
-                Pet care made{"\n"}
-                <Text style={styles.heroAccent}>closer to home.</Text>
-              </Text>
-              <Text style={styles.heroDescription}>
-                Petsy brings pet sitting and local pet businesses together. Explore trusted care, compare services, and plan around your pet.
-              </Text>
-              <View
-                style={[
-                  styles.heroActions,
-                  !desktop && styles.heroActionsMobile,
-                ]}
-              >
-                <MotionPressable
-                  accessibilityRole="button"
-                  onPress={() => router.push("/sitters")}
+              </MotionReveal>
+              <MotionReveal delay={80}>
+                <Text
+                  accessibilityRole="header"
                   style={[
-                    styles.primaryAction,
-                    !desktop && styles.primaryActionMobile,
+                    styles.heroTitle,
+                    narrow && styles.heroTitleNarrow,
+                    desktop && styles.heroTitleDesktop,
+                    compactDesktop && styles.heroTitleCompactDesktop,
                   ]}
                 >
-                  <Text style={styles.primaryActionText}>
-                    Discover pet sitting
-                  </Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={19}
-                    color={colors.textOnPrimary}
-                  />
-                </MotionPressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push("/stores")}
-                  style={styles.secondaryAction}
-                >
-                  <Text style={styles.secondaryActionText}>Explore pet businesses</Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={16}
-                    color={colors.primary}
-                  />
-                </Pressable>
-              </View>
-              {!user ? <Pressable accessibilityRole="link" onPress={() => router.push("/sign-up")} style={styles.ownerLink}>
+                  Pet care made{"\n"}
+                  <Text style={styles.heroAccent}>closer to home.</Text>
+                </Text>
+              </MotionReveal>
+              <MotionReveal delay={160}>
+                <Text style={styles.heroDescription}>
+                  Petsy brings pet sitting and local pet businesses together. Explore trusted care, compare services, and plan around your pet.
+                </Text>
+              </MotionReveal>
+              <MotionReveal delay={240}>
+                <View style={[styles.heroActions, !desktop && styles.heroActionsMobile]}>
+                  <Animated.View style={[styles.primaryActionShell, !desktop && styles.primaryActionMobile, primaryHoverStyle]}>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      onPress={() => router.push("/sitters")}
+                      onHoverIn={() => setPrimaryHovered(true)}
+                      onHoverOut={() => setPrimaryHovered(false)}
+                      onFocus={() => setPrimaryFocused(true)}
+                      onBlur={() => setPrimaryFocused(false)}
+                      style={[styles.primaryAction, primaryFocused && styles.actionFocused]}
+                    >
+                      <Text style={styles.primaryActionText}>Discover pet sitting</Text>
+                      <Ionicons name="arrow-forward" size={19} color={colors.textOnPrimary} />
+                    </MotionPressable>
+                  </Animated.View>
+                  <Animated.View style={[styles.secondaryActionShell, secondaryHoverStyle]}>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      onPress={() => router.push("/stores")}
+                      onHoverIn={() => setSecondaryHovered(true)}
+                      onHoverOut={() => setSecondaryHovered(false)}
+                      onFocus={() => setSecondaryFocused(true)}
+                      onBlur={() => setSecondaryFocused(false)}
+                      style={[styles.secondaryAction, secondaryFocused && styles.actionFocused]}
+                    >
+                      <Text style={styles.secondaryActionText}>Explore pet businesses</Text>
+                      <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+                    </MotionPressable>
+                  </Animated.View>
+                </View>
+              </MotionReveal>
+              {!user ? <MotionReveal delay={320}><Pressable accessibilityRole="link" onPress={() => router.push("/sign-up")} style={styles.ownerLink}>
                 <Text style={styles.ownerLinkText}>New to Petsy? Register as a Pet Owner</Text>
-              </Pressable> : null}
-            </MotionReveal>
-            <LandingHeroArt large={desktop} />
+              </Pressable></MotionReveal> : null}
+            </View>
+            <MotionReveal delay={280} style={[styles.heroArtReveal, desktop && styles.heroArtRevealDesktop]}><LandingHeroArt large={desktop} /></MotionReveal>
           </View>
 
           <View
@@ -360,8 +391,29 @@ export function WelcomeScreen() {
   );
 }
 
+function LandingNavLink({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const progress = useSharedValue(active ? 1 : 0);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => { progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 })); }, [active, progress, reduceMotion]);
+  const underlineStyle = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ scaleX: progress.get() }] }));
+  return <MotionPressable
+    accessibilityRole="button"
+    accessibilityState={{ selected: active }}
+    onPress={onPress}
+    onHoverIn={() => progress.set(withTiming(1, { duration: reduceMotion ? 0 : 180 }))}
+    onHoverOut={() => progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 }))}
+    onFocus={() => progress.set(withTiming(1, { duration: reduceMotion ? 0 : 180 }))}
+    onBlur={() => progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 }))}
+    style={styles.navLink}
+  >
+    <Text style={[styles.navText, active && styles.navTextActive]}>{label}</Text>
+    <Animated.View style={[styles.navUnderline, underlineStyle]} />
+  </MotionPressable>;
+}
+
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   shell: {
     width: "100%",
@@ -371,26 +423,48 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   shellDesktop: { paddingHorizontal: spacing.xxxl },
+  stickyHeader: {
+    zIndex: 2,
+    shadowColor: colors.text,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
   header: {
-    minHeight: 76,
+    width: "100%",
+    maxWidth: 1200,
+    alignSelf: "center",
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: spacing.lg,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  headerLinks: { flexDirection: "row", alignItems: "center", gap: spacing.xxl },
+  headerDesktop: { minHeight: 80, paddingHorizontal: spacing.xxxl, gap: spacing.xl },
+  headerLinks: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   navLink: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   navText: {
     color: colors.textMuted,
     fontFamily: fontFamily.bold,
     fontSize: 13,
   },
+  navTextActive: { color: colors.primary },
+  navUnderline: { height: 2, borderRadius: radius.pill, backgroundColor: colors.primary, marginTop: 2 },
+  providerHeaderAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm,
+    paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.primary },
+  providerHeaderText: { color: colors.textOnPrimary, fontFamily: fontFamily.extrabold, fontSize: 13 },
+  menuToggle: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
+  mobileMenu: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.xs,
+    backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
+  mobileProviderAction: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
+    marginTop: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primary },
   signIn: {
     minHeight: 44,
     alignItems: "center",
@@ -415,8 +489,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.massive,
     paddingBottom: spacing.section,
   },
-  heroCopy: { gap: spacing.lg },
+  heroCopy: { gap: spacing.lg, position: "relative" },
   heroCopyDesktop: { flex: 1 },
+  heroPaw: { position: "absolute", top: -spacing.xxl, right: spacing.sm, opacity: 0.7 },
+  heroArtReveal: { width: "100%", alignSelf: "center" },
+  heroArtRevealDesktop: { width: "46%" },
   eyebrow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   eyebrowDot: {
     width: 9,
@@ -463,6 +540,7 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     gap: spacing.sm,
   },
+  primaryActionShell: { borderRadius: radius.pill },
   primaryAction: {
     minHeight: 54,
     flexDirection: "row",
@@ -471,17 +549,17 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingHorizontal: spacing.xxl,
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
   },
   primaryActionMobile: { width: "100%" },
+  actionFocused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: "solid" },
   primaryActionText: {
     color: colors.textOnPrimary,
     fontFamily: fontFamily.extrabold,
     fontSize: 15,
   },
+  secondaryActionShell: { alignSelf: "flex-start", borderRadius: radius.pill },
   secondaryAction: {
     minHeight: 44,
-    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
