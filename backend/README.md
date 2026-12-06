@@ -1,6 +1,6 @@
 # Petsy API
 
-This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet text and private pet photo paths, sitter listings and schedules, booking requests and ratings, business listings with image paths, private business inquiries, and business reviews. Pet files use owner-only Supabase Storage; business and service images use a separate authenticated-readable bucket.
+This Express service uses Supabase Auth for identity and Supabase PostgreSQL for account roles, owner/pet profiles, provider listings and schedules, bookings and ratings, business inquiries, and reviews. Supabase Storage holds private pet and provider images; V2 Storage policies restrict reads and writes by account role and provider eligibility.
 
 ## Source layout
 
@@ -11,11 +11,13 @@ src/
   app.test.ts              Whole-app behavior checks
   infrastructure/          Environment config, PostgreSQL, authentication, health
   modules/
-    accounts/              Account and active-role endpoints
+    accounts/              Assigned account-role and Admin status endpoints
+    admin/                 Admin overview, review, provider oversight, audit reads
     owners/                Owner and pet profile endpoints and validation
     sitters/               Sitter profiles, schedules, availability, validation
     bookings/              Booking endpoints and authoritative booking rules
     businesses/            Business, inquiry, and review endpoints and validation
+    providers/             Provider application and organization profile endpoints
   testing/                 Fixtures shared by module tests
 migrations/                Ordered PostgreSQL and Storage changes
 ```
@@ -27,7 +29,7 @@ Each module keeps its `routes.ts`, validation `schema.ts`, business `rules.ts` w
 ## Configure
 
 1. Create a Supabase project and enable the email/password Auth provider. Decide whether email confirmation is required for test accounts.
-2. Apply [`0001_accounts_and_owner_profiles.sql`](migrations/0001_accounts_and_owner_profiles.sql) through [`0013_sitter_scheduling_foundation.sql`](migrations/0013_sitter_scheduling_foundation.sql) in numeric order in the Supabase SQL editor. The API's database connection must be able to read and write the app tables; public Data API roles have no access to them. Migrations 0006–0007 create private 5 MB image buckets and Storage policies. Migration 0008 assigns monotonic revisions to existing and new bookings. Migration 0009 adds private business inquiries. Migration 0010 adds a private, retryable email outbox. Migration 0011 adds inquiry handling and account-scoped in-app notifications. Migration 0012 adds optional sitter picture and business logo references, plus a separate private 5 MB profile image bucket. Only an owner's role-specific folder accepts uploads; public signed reads require a saved profile reference. Migration 0013 adds validated multi-window storage and child booking schedule records; accepted bookings now write Manila-time appointment records there. Apply all migrations before running the current backend app.
+2. Apply migrations [`0001`](migrations/0001_accounts_and_owner_profiles.sql) through [`0025`](migrations/0025_v2_catalog_change_metadata.sql) in numeric order in the Supabase SQL editor, coordinated with this API and mobile release. Migrations 0015–0025 are staged and have **not** been applied to the connected project. Migration 0021 adds an empty, immutable provider catalog version table; 0022 separates authorized workspace access from public listing eligibility; 0023 allows public reads of eligible active service images; 0024 adds append-only owner-scoped rate estimates; 0025 records affected service IDs on catalog versions. The owner-scoped catalog API validates new versions, while the estimate API calculates only complete, explicit fixed rates; neither creates accepted booking prices. Review the [V2 migration plan](../docs/v2/architecture/data-and-migration.md), current account inventory, and a recoverable database snapshot before deployment. Existing multi-profile accounts remain restricted pending authorized resolution; no existing provider is automatically approved, verified, active, or launch eligible. The API's database connection must be able to read and write app tables; public Data API roles have no access to them.
 3. Copy [`backend/.env.example`](.env.example) to `backend/.env` and enter your own `DATABASE_URL`, `SUPABASE_URL`, and publishable key. Keep the database URL and password on the server only.
 4. Copy the repository [`.env.example`](../.env.example) to `.env.local` and enter the same Supabase URL and publishable key plus the API URL. `EXPO_PUBLIC_` values are embedded in the app, so only use the publishable key there. For a physical phone, use your computer's LAN address for `EXPO_PUBLIC_API_URL`; `localhost` points to the phone itself.
 
@@ -51,7 +53,13 @@ npm ci
 npm run dev
 ```
 
-In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required app tables, notification table, inquiry handling column, business image column, or booking revision schema are missing. It does not verify Supabase Storage buckets or policies.
+In a second terminal, run `npx expo start` from the repository root. The API defaults to port 3001 and permits browser requests from `http://localhost:8082`; set `CORS_ORIGINS` to the exact web origins you use. Native requests have no browser origin. `GET /health` returns 503 if PostgreSQL is unavailable or the required V2 tables, columns, or public eligibility function are missing. It does not verify Supabase Storage buckets or policies.
+
+To provision an Admin **after** applying migrations 0018–0019, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend process environment, then run `npm run provision:admin` from `backend/` in a trusted local/server environment. The script uses Supabase Auth Admin `createUser`, supplies the role through server-controlled `app_metadata`, and verifies the resulting Petsy account row. Keep the service key and password out of mobile/public environment variables and source control. Admin dashboard and review actions are staged, not live verified.
+
+For a trusted Pet Sitter account **after** migration 0020, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITTER_EMAIL`, a unique `SITTER_PASSWORD` of at least 12 characters, and `SITTER_PROVIDER_TYPE=organization` or `independent` in the backend process environment. Run `npm run provision:sitter` from `backend/`. It creates one Auth identity, classified unpublished profile, and draft application. A trusted operator must arrange email confirmation separately; an authorized Admin then reviews the completed application and independently records verification, partnership, operation, and launch decisions. Use `organization` for Pet Nanny. The script is not a public registration path, and no production account was created by this phase.
+
+For **local Supabase only**, use `npm run seed:local-demo` after applying all migrations to the local stack. It reads only ignored `backend/.env.demo.local` (copy from [`local-demo.env.example`](local-demo.env.example)) and rejects hosted/nonstandard targets. The [demo guide](../docs/v2/planning/demo-guide.md#local-supabase-test-accounts) lists the six local identities, roles, and setup steps. Do not use these shared-password fixtures in staging or production.
 
 ## Current API
 
@@ -60,8 +68,16 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 | Route | Purpose |
 | --- | --- |
 | `GET /health` | PostgreSQL connection and core app schema readiness |
-| `GET /v1/me` | Read account ID and active workspace |
-| `PUT /v1/me/role` | Set the active `owner`, `sitter`, or `pet-business` workspace for the same account |
+| `GET /v1/me` | Read the resolved canonical role, migration restriction, and provider operation eligibility |
+| `GET/POST /v1/me/provider-application` | Read the applicant's current application and Admin feedback, or start its draft |
+| `PUT /v1/me/provider-application/submit` | Submit a complete draft or corrected provider application |
+| `PUT /v1/me/provider-organization` | Save a classified organization sitter's basic profile while editing is allowed |
+| `PUT /v1/me/role` | Retired; always rejects self-service role changes |
+| `GET /v1/admin/status` | Minimal Admin-only authorization check |
+| `GET /v1/admin/dashboard` | Admin-only operational counts, applications, provider/account summaries, and audit activity |
+| `GET /v1/admin/notifications` | Admin-only submitted and under-review application queue |
+| `PUT /v1/admin/applications/:id/review` | Admin-only application decisions with append-only review and applicant notification |
+| `PUT /v1/admin/providers/:id/status` | Admin-only verification, partnership, operational, and launch changes with audit record |
 | `GET /v1/me/owner` | Read owner profile and pets |
 | `PUT /v1/me/owner` | Validate and save owner profile and pets in one transaction |
 | `GET /v1/me/business` | Read the signed-in account's business |
@@ -94,7 +110,7 @@ Account and booking routes require `Authorization: Bearer <Supabase access token
 
 Owner/pet text, business text/services/image paths, private business inquiries, and business reviews sync. The API derives business ownership, inquiry sender, and reviewer identity from the verified token, checks the current role, and rejects self inquiries and reviews. A business receives the customer's profile email only in its private inbox and can reply outside the app. An inquiry is not a booking, checkout, or payment. Reviews do not verify a purchase or visit.
 
-Sitter profiles, services, custom or weekly base schedules, and per-date open/closed/time-range overrides sync. Shared calendars include accepted and completed booking occupancy. Owners can send requests to other sitter accounts; sitters can refresh their inbox and accept or decline. The API derives owner name, contact, address, and pets from the verified account's saved profile, rather than trusting those request fields. It checks service, time, pet count, schedule, and occupied dates when creating and accepting. Accepted and completed bookings occupy the full care dates and any overnight spillover date; cancellation releases them. One booking can occupy each sitter care day; this conservative rule applies even when the sitter's pet capacity is higher. A PostgreSQL primary key on sitter and occupied date protects against concurrent acceptance. Changing a booked date or a booking-relevant sitter listing field is blocked while a future booking occupies it. Server transactions use one database client for each lifecycle change, following the [node-postgres transaction guidance](https://node-postgres.com/features/transactions).
+Sitter profiles, services, custom or weekly base schedules, and per-date open/closed/time-range overrides sync. Shared calendars include accepted and completed booking occupancy. Owners can send requests to other sitter accounts; sitters can refresh their inbox and accept or decline. The API derives owner name, contact, address, and pets from the verified account's saved profile, rather than trusting those request fields. It checks service, time, pet count, schedule, and appointment conflicts when creating and accepting. Accepted and completed bookings record occupied care dates and any overnight spillover date; cancellation releases them. After migration 0014, nonconflicting appointments may share a care date. The API serializes acceptance for a sitter and checks interval overlap, service exclusivity, and configured limits before committing. Changing a booked date or a booking-relevant sitter listing field is blocked while a future booking occupies it. These individual-sitter rules do not establish organization capacity policy for [Petsy V2](../docs/v2/README.md). Server transactions use one database client for each lifecycle change, following the [node-postgres transaction guidance](https://node-postgres.com/features/transactions).
 
 The owner can cancel a pending or accepted request, confirm accepted care as completed, and leave one optional-comment rating. Booking writes assign a new revision to the changed row. The API sums revisions across the signed-in account's bookings and returns that aggregate with a count; the full list computes the same value. Using only the highest row revision can miss a transaction that commits after another transaction with a higher assigned sequence value. While the app is active it checks the account-scoped aggregate every 30 seconds and on foreground return; it fetches the full booking list, occupancy, and sitter ratings only when the aggregate or count changes. Manual refresh remains available. A failed check shows a nonblocking warning and retries on the next active check. Booking and inquiry events also create in-app notifications for the recipient workspace. These ratings confirm only an owner-marked completion; there is no independent proof of service. There is no chat, payment, push delivery, or scheduled booking reminder.
 

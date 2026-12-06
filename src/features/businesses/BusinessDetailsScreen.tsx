@@ -50,7 +50,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
     if (!user) { setAuthOpen(true); return; }
     const params = { inquiryBusinessId: business.id };
     if (!role) router.push({ pathname: "/choose-role", params });
-    else if (role !== "owner") router.push({ pathname: "/settings", params });
+    else if (role !== "owner") return;
     else if (!hasCompleteOwnerProfile(owner)) router.push({ pathname: "/setup-profile", params });
     else router.push({ pathname: "/stores/[id]/inquire", params: { id: business.id } });
   }
@@ -88,6 +88,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
     <View style={styles.section}>
       {business.ownerAccountId === accountId
         ? <Text style={styles.note}>You cannot inquire with your own business.</Text>
+        : role && role !== "owner" ? <Text style={styles.note}>Inquiries require a separate Pet Owner account.</Text>
         : <><PrimaryButton label="Ask about a service" onPress={startInquiry} /><Text style={styles.note}>Send a private inquiry. The business can reply using your profile email. This is not a booking or payment.</Text></>}
     </View>
     <View style={styles.section}>
@@ -102,7 +103,7 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
             </View>)}
             {role === null ? <PrimaryButton label={user ? "Finish account setup to review" : "Sign in to review"} onPress={() => router.push(user ? "/choose-role" : "/sign-in")} />
               : reviewRestriction === "own-business" ? <Text style={styles.note}>You cannot review your own business.</Text>
-              : role !== "owner" ? <View><Text style={styles.note}>Open your pet owner workspace to leave a review.</Text><Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Open workspace options</Text></Pressable></View>
+              : role !== "owner" ? <Text style={styles.note}>Reviews require a separate Pet Owner account.</Text>
               : reviewRestriction === "already-reviewed" ? <Text style={styles.note}>You have already reviewed this business.</Text>
                 : !isValidEmail(owner?.email ?? "") ? <Pressable accessibilityRole="button" onPress={() => router.push("/settings")} style={styles.reviewLink}><Text style={styles.reviewLinkText}>Add your email in Settings to review</Text></Pressable>
                   : <PrimaryButton label="Rate and review" onPress={() => router.push({ pathname: "/stores/[id]/review", params: { id: business.id } })} />}

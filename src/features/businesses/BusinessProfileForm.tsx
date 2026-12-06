@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -38,9 +38,11 @@ type Errors = Record<string, string | undefined>;
 export function BusinessProfileForm({
   initial,
   save,
+  afterSave,
 }: {
   initial: BusinessProfile | null;
   save: (profile: BusinessProfileInput) => Promise<void>;
+  afterSave?: Href;
 }) {
   const { showFeedback } = useFeedback();
   const source = initial;
@@ -156,7 +158,7 @@ export function BusinessProfileForm({
       return;
     }
     showFeedback("Business profile saved.");
-    router.replace("/business/home");
+    router.replace(afterSave ?? "/business/home");
   }
 
   return (
@@ -164,13 +166,13 @@ export function BusinessProfileForm({
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.dismissTo(initial ? "/business/home" : "/settings")
+          router.dismissTo(afterSave ?? (initial ? "/business/home" : "/settings"))
         }
         style={styles.back}
       >
         <Ionicons name="arrow-back" color={colors.primary} size={19} />
         <Text style={styles.backText}>
-          {initial ? "Business home" : "Settings"}
+          {afterSave ? "Application" : initial ? "Business home" : "Settings"}
         </Text>
       </Pressable>
       <Text style={styles.eyebrow}>PET BUSINESS</Text>
@@ -181,7 +183,7 @@ export function BusinessProfileForm({
         Show pet owners what you offer and where to find you.
       </Text>
       {isBackendConfigured ? <Text style={styles.subtitle}>
-        Your business details, services, and pictures appear to signed-in Petsy users across devices.
+        Your business details, services, and pictures are saved to your account. They appear in Stores only when your provider account is approved and eligible for public listing.
       </Text> : null}
 
       <View style={styles.section}>

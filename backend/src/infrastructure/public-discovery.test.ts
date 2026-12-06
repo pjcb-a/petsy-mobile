@@ -18,7 +18,7 @@ test("visitors can read listings while account and booking writes stay private",
   });
   assert.ok(config.corsOrigins.includes("https://petsy-mobile-delta.vercel.app"));
 
-  const pool = { query: async (sql: string) => ({ rows: sql.includes("from public.petsy_businesses order by")
+  const pool = { query: async (sql: string) => ({ rows: sql.includes("from public.petsy_businesses") && sql.includes("petsy_provider_public_eligible")
     ? [{ account_id: "business-owner", name: "Pet shop", description: "Care and supplies", address: "Naga City", image_paths: ["business-owner/photo.jpg"],
       services: [{ name: "Grooming", imagePaths: ["business-owner/service.jpg"] }] }]
     : [] }) } as unknown as pg.Pool;
@@ -33,7 +33,7 @@ test("visitors can read listings while account and booking writes stay private",
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    for (const path of ["/v1/sitters", "/v1/sitter-ratings", "/v1/businesses", "/v1/business-reviews", "/v1/sitter-availability", "/v1/sitter-occupancy"]) {
+    for (const path of ["/v1/sitters", "/v1/sitter-ratings", "/v1/sitters/sitter-b22576f1-0371-45a8-865e-829ee990174e/reviews", "/v1/businesses", "/v1/business-reviews", "/v1/sitter-availability", "/v1/sitter-occupancy"]) {
       assert.equal((await fetch(`${base}${path}`)).status, 200, path);
     }
     assert.deepEqual(verified, []);

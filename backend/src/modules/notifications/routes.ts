@@ -27,8 +27,8 @@ export function registerNotificationRoutes(app: Express, pool: pg.Pool) {
       "select active_role from public.petsy_accounts where id = $1", [accountId],
     );
     const role = account.rows[0]?.active_role;
-    if (role !== "owner" && role !== "sitter" && role !== "pet-business") {
-      response.status(403).json({ error: "Choose a workspace to view notifications." });
+    if (role !== "pet_owner" && role !== "pet_sitter" && role !== "pet_business_owner") {
+      response.status(403).json({ error: "This account has no notification workspace." });
       return;
     }
     const [list, unread, pendingBusiness] = await Promise.all([
@@ -42,7 +42,7 @@ export function registerNotificationRoutes(app: Express, pool: pg.Pool) {
         `select count(*)::text as count from public.petsy_notifications
          where recipient_id = $1 and recipient_role = $2 and read_at is null`, [accountId, role],
       ),
-      role === "pet-business" ? pool.query<{ count: string }>(
+      role === "pet_business_owner" ? pool.query<{ count: string }>(
         `select count(*)::text as count from public.petsy_business_inquiries
          where business_owner_id = $1 and handled_at is null`, [accountId],
       ) : Promise.resolve({ rows: [{ count: "0" }] }),
@@ -62,7 +62,7 @@ export function registerNotificationRoutes(app: Express, pool: pg.Pool) {
       "select active_role from public.petsy_accounts where id = $1", [accountId],
     );
     if (!account.rows[0]?.active_role) {
-      response.status(403).json({ error: "Choose a workspace to read notifications." });
+      response.status(403).json({ error: "This account has no notification workspace." });
       return;
     }
     await pool.query(
@@ -85,22 +85,22 @@ export function registerNotificationRoutes(app: Express, pool: pg.Pool) {
     const account = await pool.query<{ active_role: string | null }>(
       "select active_role from public.petsy_accounts where id = $1", [accountId],
     );
-    if (account.rows[0]?.active_role !== "pet-business") {
+    if (account.rows[0]?.active_role !== "pet_business_owner") {
       response.status(403).json({ error: "Open your business workspace to read inquiry notifications." });
       return;
     }
     await pool.query(
       `update public.petsy_notifications notification set read_at = now()
-       where notification.recipient_id = $1 and notification.recipient_role = 'pet-business'
+       where notification.recipient_id = $1 and notification.recipient_role = 'pet_business_owner'
          and notification.kind = 'business_inquiry' and notification.read_at is null
          and notification.reference_id = any($2::uuid[])
          and exists (select 1 from public.petsy_accounts account
-                     where account.id = $1 and account.active_role = 'pet-business')`,
+                     where account.id = $1 and account.active_role = 'pet_business_owner')`,
       [accountId, parsed.data.inquiryIds],
     );
     const unread = await pool.query<{ count: string }>(
       `select count(*)::text as count from public.petsy_notifications
-       where recipient_id = $1 and recipient_role = 'pet-business' and read_at is null`,
+       where recipient_id = $1 and recipient_role = 'pet_business_owner' and read_at is null`,
       [accountId],
     );
     response.json({ unreadCount: Number(unread.rows[0]?.count ?? 0) });

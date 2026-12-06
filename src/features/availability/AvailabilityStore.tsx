@@ -372,7 +372,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       const legacyDate = timesRef.current[sitterId]?.[date];
       if (legacyDate) return legacyDate;
       const savedDate =
-        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "custom"
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule?.mode === "custom"
           ? sitter.schedule.dateRanges?.[date]
           : undefined;
       if (savedDate) return startsWithinRanges([savedDate]);
@@ -384,12 +384,12 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
         : undefined;
       if (weeklyWindows) return startsWithinRanges(weeklyWindows);
       const weekly =
-        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode === "weekly"
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule?.mode === "weekly"
           ? sitter.schedule.weeklyRanges?.[String(weekdayFor(date))]
           : undefined;
       if (weekly) return startsWithinRanges([weekly]);
       const configured =
-        sitterId === CURRENT_SITTER_ID && sitter?.schedule.mode !== "weekly"
+        sitterId === CURRENT_SITTER_ID && sitter?.schedule?.mode !== "weekly"
           ? []
           : getConfiguredTimeSlots(sitterId, date);
       return configured.length

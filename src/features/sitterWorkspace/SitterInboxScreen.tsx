@@ -15,7 +15,7 @@ import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
-import { datesInRange, localIsoDate } from "@/features/availability/dates";
+import { datesInRange, localIsoDate, todayIso } from "@/features/availability/dates";
 import { minuteOf } from "@/features/availability/timeSlots";
 import {
   formatBookingDates,
@@ -26,6 +26,7 @@ import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
 import { useBookings, type Booking } from "@/features/bookings/BookingStore";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
+import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
 import { exceedsKnownCapacity, formatPeso } from "@/features/sitters/model";
@@ -88,9 +89,10 @@ function IncomingCard({
         ? bookingScheduleLines(booking).map((line, index) =>
           <Text key={`${booking.id}-${index}`} style={styles.detail}>{line}</Text>)
         : <Text style={styles.detail}>Preferred time: {formatBookingTime(booking)}</Text> : null}
-      {priceSummary ? <Text style={styles.detail}>
+      {priceSummary && !booking.pricingSnapshot ? <Text style={styles.detail}>
         Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
       </Text> : null}
+      <BookingPriceBreakdown booking={booking} />
       {booking.careNotes ? (
         <Text style={styles.detail}>Care notes: {booking.careNotes}</Text>
       ) : null}
@@ -173,6 +175,7 @@ export function SitterInboxScreen() {
     retryLoad: retryAvailability,
   } = useAvailability();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [view, setView] = useState<"requests" | "upcoming" | "history">("requests");
   const [actionError, setActionError] = useState<string | null>(null);
   const { activeSitterId } = useRole();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
@@ -185,6 +188,13 @@ export function SitterInboxScreen() {
     .sort(
       (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
     );
+  const requests = incoming.filter((booking) => booking.status === "pending");
+  const upcoming = incoming.filter((booking) => booking.status === "accepted" &&
+    booking.dates.some((date) => date >= todayIso())).sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
+  const history = incoming.filter((booking) => ["completed", "declined", "cancelled"].includes(booking.status) ||
+    booking.status === "accepted" && booking.dates.every((date) => date < todayIso()))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const visibleBookings = view === "requests" ? requests : view === "upcoming" ? upcoming : history;
 
   async function handleRespond(id: string, status: "accepted" | "declined") {
     setBusyId(id);
@@ -197,6 +207,10 @@ export function SitterInboxScreen() {
         return;
       }
       if (status === "accepted") {
+        if (!sitter || sitter.providerClassification !== "independent") {
+          setActionError("Organization requests require an approved provider response process.");
+          return;
+        }
         const [availabilityLoaded, bookingsLoaded] = await Promise.all([
           retryAvailability(),
           retryLoad(),
@@ -324,17 +338,27 @@ export function SitterInboxScreen() {
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
-        data={isReady ? incoming : []}
+        data={isReady ? visibleBookings : []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.content}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.eyebrow}>SITTER SPACE</Text>
-            <Text style={styles.title}>Booking requests</Text>
+            <Text style={styles.eyebrow}>PET SITTER SPACE</Text>
+            <Text style={styles.title}>Bookings</Text>
             <Text style={styles.subtitle}>
-              Review pet details before you respond.
+              Review customer, pet, schedule, and recorded pricing details.
             </Text>
+            <View style={styles.filters}>
+              {(["requests", "upcoming", "history"] as const).map((option) => <Pressable key={option}
+                accessibilityRole="button" accessibilityState={{ selected: view === option }}
+                onPress={() => setView(option)} style={[styles.filter, view === option && styles.filterSelected]}>
+                <Text style={view === option ? styles.filterTextSelected : styles.filterText}>
+                  {option === "requests" ? `Requests (${requests.length})` :
+                    option === "upcoming" ? `Upcoming (${upcoming.length})` : `History (${history.length})`}
+                </Text>
+              </Pressable>)}
+            </View>
             {isBackendConfigured ? <Pressable accessibilityRole="button"
               onPress={() => { void retryLoad(); }} style={styles.retryRow}>
               <Text style={styles.retryText}>Refresh requests</Text>
@@ -348,10 +372,10 @@ export function SitterInboxScreen() {
             </View>
             <Text style={styles.subtitle}>
               {rating
-                ? `★ ${rating.average.toFixed(1)} reliability · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}`
-                : "No reliability ratings yet"}
+                ? `★ ${rating.average.toFixed(1)} ${sitter?.providerClassification === "organization" ? "provider rating" : "reliability"} · ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}`
+                : "No provider ratings yet"}
             </Text>
-            {availabilityError && (
+            {sitter?.providerClassification !== "organization" && availabilityError && (
               <View style={styles.retryRow}>
                 <Text accessibilityRole="alert" style={styles.errorText}>
                   {availabilityError}
@@ -389,9 +413,12 @@ export function SitterInboxScreen() {
           ) : !isReady ? (
             <LoadingState label="Loading requests…" />
           ) : (
-            <EmptyState icon="mail-open-outline" title="No requests for you yet" description={isBackendConfigured
-              ? "Requests sent to your account will appear here. Petsy checks for updates while the app is open."
-              : "Booking requests recorded on this device will appear here."} />
+            <EmptyState icon="mail-open-outline"
+              title={view === "requests" ? "No requests awaiting response" :
+                view === "upcoming" ? "No upcoming bookings" : "No booking history yet"}
+              description={isBackendConfigured
+                ? "Bookings for this provider account appear here. Petsy checks for updates while the app is open."
+                : "Booking requests recorded on this device appear here."} />
           )
         }
         renderItem={({ item }) => (
@@ -420,6 +447,13 @@ const styles = StyleSheet.create({
     paddingBottom: layout.floatingNavClearance,
   },
   header: { gap: spacing.sm, marginBottom: spacing.xl },
+  filters: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
+  filter: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface },
+  filterSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  filterText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12 },
+  filterTextSelected: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   profileSelect: {
     minHeight: 48,
     flexDirection: "row",

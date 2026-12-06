@@ -107,6 +107,8 @@ export const sitterSchema = z.object({
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
   photoPath: photoPath.nullish(),
+  websiteUrl: z.string().trim().url().startsWith("https://").optional(),
+  facebookUrl: z.string().trim().url().startsWith("https://").optional(),
   schedule,
   listing,
 }).superRefine((value, context) => {

@@ -11,7 +11,10 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "provision:admin": "tsx src/scripts/provision-admin.ts",
+    "provision:sitter": "tsx src/scripts/provision-sitter.ts",
+    "seed:local-demo": "tsx src/scripts/seed-local-demo.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

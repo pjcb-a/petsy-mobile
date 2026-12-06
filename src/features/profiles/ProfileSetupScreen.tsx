@@ -1,4 +1,4 @@
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams, type Href } from "expo-router";
 import { ActivityIndicator, Text } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -14,14 +14,15 @@ import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
 
 export function ProfileSetupScreen() {
-  const { section, pet: petParam, returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
+  const { section, pet: petParam, returnTo, bookingSitterId, bookingServiceId, inquiryBusinessId } = useLocalSearchParams<{
     section?: string;
     pet?: string;
     returnTo?: string;
     bookingSitterId?: string;
+    bookingServiceId?: string;
     inquiryBusinessId?: string;
   }>();
-  const { role, accountId, isReady: roleReady } = useRole();
+  const { role, restricted, accountId, providerOperational, providerClassification, isReady: roleReady } = useRole();
   const { user, isReady: authReady } = useAuth();
   const metadata = user?.user_metadata;
   const registeredName = typeof metadata?.full_name === "string" ? metadata.full_name : typeof metadata?.name === "string" ? metadata.name : "";
@@ -57,7 +58,10 @@ export function ProfileSetupScreen() {
       </Screen>
     );
   }
-  if (!role) return <Redirect href="/choose-role" />;
+  if (!role || restricted) return <Redirect href="/choose-role" />;
+  if (role === "admin") return <Redirect href={"/admin" as Href} />;
+  if (role === "sitter" && providerClassification === "organization")
+    return <Redirect href={"/providers/application" as Href} />;
   if (
     role === "pet-business" &&
     business &&
@@ -98,7 +102,7 @@ export function ProfileSetupScreen() {
       mode={mode}
       selectedPetIndex={petIndex}
       returnTo={returnTo === "/sitters" ? returnTo : undefined}
-      intent={validMarketplaceIntent({ bookingSitterId, inquiryBusinessId })}
+      intent={validMarketplaceIntent({ bookingSitterId, bookingServiceId, inquiryBusinessId })}
     />
   ) : role === "sitter" ? (
     <SitterProfileForm
@@ -106,12 +110,14 @@ export function ProfileSetupScreen() {
       initial={sitter}
       registeredName={registeredName}
       save={saveSitter}
+      afterSave={!providerOperational ? "/providers/application" as Href : undefined}
     />
   ) : (
     <BusinessProfileForm
       key="business"
       initial={business}
       save={saveBusiness}
+      afterSave={!providerOperational ? "/providers/application" as Href : undefined}
     />
   );
 }

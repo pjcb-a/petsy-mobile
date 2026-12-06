@@ -1,5 +1,5 @@
 import { usePathname } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccountState } from "@/features/roles/useAccountState";
@@ -12,8 +12,10 @@ export function WorkspaceNavigation() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { navigationMode } = useAccountState();
+  const { width } = useWindowDimensions();
 
   if (!navigationMode) return null;
+  if (navigationMode === "admin" && pathname.startsWith("/admin") && width >= 900) return null;
   const selected = navigationForPath(pathname, navigationMode);
   if (selected === undefined) return null;
 

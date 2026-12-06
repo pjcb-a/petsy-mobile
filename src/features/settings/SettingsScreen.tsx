@@ -16,7 +16,6 @@ import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useRole } from "@/features/roles/RoleStore";
-import { WorkspaceOptions } from "@/features/roles/WorkspaceOptions";
 import { hasMarketplaceIntent, validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -30,7 +29,7 @@ export function SettingsScreen() {
   }>();
   const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
   const { signOut } = useAuth();
-  const { role, isReady, error } = useRole();
+  const { role, restricted, providerOperational, isReady, error, retryLoad: refreshAccount } = useRole();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const {
@@ -78,30 +77,35 @@ export function SettingsScreen() {
         </Pressable>
       </View>
     );
-  if (!role) return <Redirect href="/choose-role" />;
+  if (!role || restricted) return <Redirect href="/choose-role" />;
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>PREFERENCES</Text>
         <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>{hasMarketplaceIntent(intent) ? "Open your pet owner workspace to continue your request." : "Manage your profile and account."}</Text>
+        <Text style={styles.subtitle}>{hasMarketplaceIntent(intent) && role !== "owner" ? "Care requests require a separate Pet Owner account." : "Manage your profile and account."}</Text>
 
-        <Text style={styles.sectionTitle}>Current workspace</Text>
+        <Text style={styles.sectionTitle}>Account role</Text>
         {error && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
         )}
         <View style={[styles.roleRow, styles.selectedRow]}>
-          <Ionicons name={role === "owner" ? "heart-outline" : role === "sitter" ? "paw-outline" : "storefront-outline"} color={colors.primary} size={24} />
+          <Ionicons name={role === "owner" ? "heart-outline" : role === "sitter" ? "paw-outline" : role === "admin" ? "shield-outline" : "storefront-outline"} color={colors.primary} size={24} />
           <View style={styles.rowCopy}>
-            <Text style={styles.rowTitle}>{role === "owner" ? "Pet owner" : role === "sitter" ? "Pet sitter" : "Pet business"}</Text>
-            <Text style={styles.rowDetail}>Your account stays the same when you move between workspaces.</Text>
+            <Text style={styles.rowTitle}>{role === "owner" ? "Pet owner" : role === "sitter" ? "Pet sitter" : role === "admin" ? "Admin" : "Pet business"}</Text>
+            <Text style={styles.rowDetail}>This is your assigned account role.</Text>
           </View>
           <Ionicons name="checkmark-circle" color={colors.primary} size={22} />
         </View>
-        <WorkspaceOptions intent={intent} />
+        {(role === "sitter" || role === "pet-business") && !providerOperational
+          ? <View><Text style={styles.subtitle}>Provider operations are unavailable until your application, verification, and activation are complete.</Text>
+            <Pressable accessibilityRole="link" onPress={() => router.push("/providers/application" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>View provider application</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { void refreshAccount(); }} style={styles.infoRow}><Text style={styles.retry}>Refresh account status</Text></Pressable>
+          </View>
+          : null}
 
         {role === "owner" ? (
           <OwnerProfileSettings profile={owner} />
@@ -130,7 +134,7 @@ export function SettingsScreen() {
                 size={20}
               />
             </Pressable>
-            {hasCompleteSitterProfile(sitter) ? <Pressable
+            {providerOperational && hasCompleteSitterProfile(sitter) ? <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/sitters/calendar")}
               style={styles.infoRow}
@@ -155,7 +159,7 @@ export function SettingsScreen() {
               />
             </Pressable> : null}
           </>
-        ) : (
+        ) : role === "pet-business" ? (
           <>
             <Text style={styles.sectionTitle}>Your business</Text>
             <Pressable
@@ -181,7 +185,7 @@ export function SettingsScreen() {
               />
             </Pressable>
           </>
-        )}
+        ) : <Pressable accessibilityRole="link" onPress={() => router.push("/admin" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>Open Admin workspace</Text></Pressable>}
 
         <Text style={styles.sectionTitle}>Your data</Text>
         <InfoRow

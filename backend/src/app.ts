@@ -4,16 +4,21 @@ import express, { type ErrorRequestHandler, type Express, type Request, type Res
 import type pg from "pg";
 
 import { createAuthenticate } from "./infrastructure/auth.js";
+import { createAccountAccess, isPublicRead } from "./infrastructure/accountAccess.js";
 import { readConfig, type BackendConfig } from "./infrastructure/config.js";
 import { createPool } from "./infrastructure/db.js";
 import { EmailNotifications } from "./infrastructure/emailNotifications.js";
 import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
+import { registerAdminRoutes } from "./modules/admin/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
+import { registerProviderCatalogRoutes } from "./modules/catalog/routes.js";
+import { registerCatalogEstimateRoutes } from "./modules/catalog/estimate-routes.js";
 import { registerNotificationRoutes } from "./modules/notifications/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
 import { registerBusinessInquiryRoutes } from "./modules/businesses/inquiries.js";
 import { registerOwnerRoutes } from "./modules/owners/routes.js";
+import { registerProviderApplicationRoutes } from "./modules/providers/routes.js";
 import { registerSitterRoutes } from "./modules/sitters/routes.js";
 
 type Dependencies = {
@@ -39,16 +44,20 @@ export function createApp({ config, pool, auth }: Dependencies) {
 
   registerHealthRoute(app, pool);
   const authenticate = createAuthenticate(supabase);
-  const publicReads = new Set(["/sitters", "/sitter-ratings", "/businesses", "/business-reviews", "/sitter-availability", "/sitter-occupancy"]);
   app.use("/v1", (request, response, next) => {
-    if (request.method === "GET" && publicReads.has(request.path) && !request.header("authorization")) return next();
+    if (isPublicRead(request.method, request.path) && !request.header("authorization")) return next();
     authenticate(request, response, next);
   });
+  app.use("/v1", createAccountAccess(pool));
   registerAccountRoutes(app, pool);
+  registerProviderApplicationRoutes(app, pool);
+  registerAdminRoutes(app, pool);
   registerOwnerRoutes(app, pool);
   registerBusinessRoutes(app, pool, notifications);
   registerBusinessInquiryRoutes(app, pool, notifications);
   registerSitterRoutes(app, pool);
+  registerProviderCatalogRoutes(app, pool);
+  registerCatalogEstimateRoutes(app, pool);
   registerBookingRoutes(app, pool, notifications);
   registerNotificationRoutes(app, pool);
 

@@ -67,6 +67,8 @@ export type BookingInput = {
   ownerAddress?: string;
   ownerContact: string;
   serviceName: string;
+  catalogServiceId?: string;
+  estimateId?: string;
   petCount: number;
   pets: BookingPet[];
   selectedPetIndices?: number[];
@@ -87,6 +89,7 @@ export type BookingInput = {
 };
 
 export type Booking = BookingInput & {
+  pricingSnapshot?: import("./useCatalogEstimate").EstimateResult["snapshot"];
   id: string;
   createdAt: string;
   status: BookingStatus;
@@ -364,7 +367,8 @@ export function BookingProvider({ children }: PropsWithChildren) {
   const { owner, sitter } = useProfiles();
   const { retryLoad: retryAvailability } = useAvailability();
   const { retryLoad: retrySitters } = useSitterDirectory();
-  const { accountId } = useRole();
+  const { accountId, role, providerPublicEligible } = useRole();
+  const canLoadBookings = role === "owner" || role === "sitter" && providerPublicEligible;
   const storageKey = deviceStorageKey(STORAGE_KEY, accountId);
   const ownerEmail = owner?.email;
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -385,7 +389,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       if (!readyRef.current) setIsReady(false);
       const operation = queueRef.current.then(async () => {
         if (isBackendConfigured) {
-          if (!accountId) {
+          if (!accountId || !canLoadBookings) {
             bookingsRef.current = [];
             revisionRef.current = null;
             setBookings([]);
@@ -436,7 +440,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
         return false;
       }
     },
-    [sitter, storageKey, accountId],
+    [sitter, storageKey, accountId, canLoadBookings],
   );
 
   useEffect(() => {
@@ -447,7 +451,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
   }, [retryLoad]);
 
   const checkForChanges = useCallback(async () => {
-    if (!isBackendConfigured || !accountId || pollingRef.current) return;
+    if (!isBackendConfigured || !accountId || !canLoadBookings || pollingRef.current) return;
     pollingRef.current = true;
     try {
       if (!readyRef.current || revisionRef.current === null) {
@@ -464,10 +468,10 @@ export function BookingProvider({ children }: PropsWithChildren) {
     } finally {
       pollingRef.current = false;
     }
-  }, [accountId, retryLoad, retryAvailability, retrySitters]);
+  }, [accountId, canLoadBookings, retryLoad, retryAvailability, retrySitters]);
 
   useEffect(() => {
-    if (!isBackendConfigured || !accountId) return;
+    if (!isBackendConfigured || !accountId || !canLoadBookings) return;
     const isActive = () => Platform.OS === "web"
       ? document.visibilityState === "visible"
       : AppState.currentState === "active";
@@ -482,7 +486,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       appState?.remove();
       if (Platform.OS === "web") document.removeEventListener("visibilitychange", checkIfActive);
     };
-  }, [accountId, checkForChanges]);
+  }, [accountId, canLoadBookings, checkForChanges]);
 
   const commit = useCallback(
     (operation: () => Promise<void>): Promise<void> => {

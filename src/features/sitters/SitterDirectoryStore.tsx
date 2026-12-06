@@ -2,6 +2,7 @@ import type { PropsWithChildren } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { hasCompleteSitterProfile, resolveSitterImage, useProfiles, type SitterProfile } from "@/features/profiles/ProfileStore";
+import { signedProviderProfileImageUrl } from "@/features/profiles/providerProfileImageStorage";
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest, publicApiRequest } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/backendConfig";
@@ -9,10 +10,21 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import type { Sitter } from "./model";
 
-type SavedSitter = { id: string; profile: SitterProfile };
+type OrganizationProfile = { name: string; address: string; description: string;
+  websiteUrl?: string; facebookUrl?: string;
+  coverage?: string; photoPath?: string | null; imageUri?: string | null;
+  services?: { name: string; description: string }[] };
+type SavedProvider = { id: string; profile: SitterProfile | OrganizationProfile;
+  catalogServices?: { name: string; petTypes: string[] }[];
+  providerClassification: Sitter["providerClassification"] | null;
+  verificationStatus: Sitter["verificationStatus"];
+  partnershipStatus: Sitter["partnershipStatus"];
+  advertisedRate?: Sitter["advertisedRate"] };
+type SavedSitter = SavedProvider & { profile: SitterProfile; providerClassification: "independent" };
 type SavedRating = { sitterId: string; average: number; count: number };
 type DirectoryValue = {
   sitters: Sitter[];
+  publicSitters: Sitter[];
   profiles: SavedSitter[];
   ratings: Record<string, { average: number; count: number }>;
   isReady: boolean;
@@ -22,18 +34,41 @@ type DirectoryValue = {
 
 const DirectoryContext = createContext<DirectoryValue | null>(null);
 
-function toListing(profile: SitterProfile, id: string): Sitter {
-  const listing = profile.listing!;
+function toListing(item: SavedProvider): Sitter | null {
+  const { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate } = item;
+  const catalogServices = Array.isArray(item.catalogServices) ? item.catalogServices : [];
+  const catalogNames = catalogServices.map((service) => service.name);
+  const catalogPetTypes = [...new Set(catalogServices.flatMap((service) => service.petTypes))];
+  const profile = item.profile;
+  if (providerClassification === "organization") {
+    if (!profile || typeof profile.name !== "string" || typeof profile.description !== "string" ||
+      typeof profile.address !== "string") return null;
+    const organization = profile as OrganizationProfile;
+    const services = Array.isArray(organization.services)
+      ? organization.services.filter((service) => typeof service.name === "string" && typeof service.description === "string") : [];
+    return { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate,
+      websiteUrl: organization.websiteUrl, facebookUrl: organization.facebookUrl,
+      name: organization.name, imageUri: organization.imageUri,
+      initials: organization.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
+      area: organization.address, city: "", experience: organization.description,
+      coverage: organization.coverage, careTypes: catalogNames.length ? catalogNames : services.map((service) => service.name),
+      petTypes: catalogPetTypes, services };
+  }
+  if (providerClassification !== "independent" || !hasCompleteSitterProfile(profile as SitterProfile)) return null;
+  const independent = profile as SitterProfile;
+  const listing = independent.listing!;
   return {
     id,
-    name: profile.name,
-    imageUri: profile.imageUri,
-    initials: profile.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
-    area: profile.address,
+    websiteUrl: independent.websiteUrl, facebookUrl: independent.facebookUrl,
+    providerClassification, verificationStatus, partnershipStatus, advertisedRate,
+    name: independent.name,
+    imageUri: independent.imageUri,
+    initials: independent.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
+    area: independent.address,
     city: "",
-    experience: profile.description,
-    careTypes: listing.services.map((service) => service.name),
-    petTypes: listing.petTypes,
+    experience: independent.description,
+    careTypes: catalogNames.length ? catalogNames : listing.services.map((service) => service.name),
+    petTypes: catalogPetTypes.length ? catalogPetTypes : listing.petTypes,
     experienceYears: listing.experienceYears,
     experienceYearsPlus: listing.experienceYearsPlus,
     careApproach: listing.careApproach,
@@ -46,9 +81,9 @@ function toListing(profile: SitterProfile, id: string): Sitter {
 }
 
 export function SitterDirectoryProvider({ children }: PropsWithChildren) {
-  const { accountId } = useRole();
+  const { accountId, providerOperational, providerClassification } = useRole();
   const { sitter } = useProfiles();
-  const [remote, setRemote] = useState<SavedSitter[]>([]);
+  const [remote, setRemote] = useState<SavedProvider[]>([]);
   const [ratings, setRatings] = useState<Record<string, { average: number; count: number }>>({});
   const [isReady, setIsReady] = useState(!isBackendConfigured);
   const [error, setError] = useState<string | null>(null);
@@ -66,10 +101,14 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
     try {
       const read = accountId ? apiRequest : publicApiRequest;
       const [result, ratingResult] = await Promise.all([
-        read<{ sitters: SavedSitter[] }>("/v1/sitters"),
+        read<{ sitters: SavedProvider[] }>("/v1/sitters"),
         read<{ ratings: SavedRating[] }>("/v1/sitter-ratings"),
       ]);
-      const resolved = await Promise.all(result.sitters.map(async (item) => ({ ...item, profile: await resolveSitterImage(item.profile) ?? item.profile })));
+      const resolved = await Promise.all(result.sitters.map(async (item) => ({ ...item,
+        profile: item.providerClassification === "organization"
+          ? { ...item.profile, imageUri: item.profile.photoPath
+            ? await signedProviderProfileImageUrl(item.profile.photoPath).catch(() => null) : null }
+          : await resolveSitterImage(item.profile as SitterProfile) ?? item.profile })));
       setRemote(resolved);
       setRatings(Object.fromEntries(ratingResult.ratings.map((rating) => [
         rating.sitterId === `sitter-${accountId}` ? CURRENT_SITTER_ID : rating.sitterId,
@@ -88,15 +127,25 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
   }, [retryLoad, sitter]);
 
   const sitters = useMemo(() => {
-    const own = sitter && hasCompleteSitterProfile(sitter) ? toListing(sitter, CURRENT_SITTER_ID) : null;
-    if (!accountId) return remote.map((item) => toListing(item.profile, item.id));
     const ownServerId = accountId ? `sitter-${accountId}` : null;
-    const listings = remote.map((item) => item.id === ownServerId && own
-      ? own : toListing(item.profile, item.id));
+    const ownMetadata = remote.find((item) => item.id === ownServerId);
+    const own = providerOperational && providerClassification === "independent" && sitter && hasCompleteSitterProfile(sitter)
+      ? toListing({ id: CURRENT_SITTER_ID, profile: sitter, providerClassification: "independent",
+        verificationStatus: ownMetadata?.verificationStatus, partnershipStatus: ownMetadata?.partnershipStatus }) : null;
+    if (!accountId) return remote.map(toListing).filter((item): item is Sitter => item !== null);
+    const listings = remote.map((item) => item.id === ownServerId
+      ? own ?? toListing({ ...item, id: CURRENT_SITTER_ID }) : toListing(item))
+      .filter((item): item is Sitter => item !== null);
     if (own && !remote.some((item) => item.id === ownServerId)) listings.unshift(own);
     return listings;
-  }, [remote, sitter, accountId]);
-  const value = useMemo(() => ({ sitters, profiles: remote, ratings, isReady, error, retryLoad }), [sitters, remote, ratings, isReady, error, retryLoad]);
+  }, [remote, sitter, accountId, providerOperational, providerClassification]);
+  const publicSitters = useMemo(() => isBackendConfigured
+    ? remote.map(toListing).filter((item): item is Sitter => item !== null)
+    : sitters, [remote, sitters]);
+  const profiles = useMemo(() => remote.filter((item): item is SavedSitter =>
+    item.providerClassification === "independent" && hasCompleteSitterProfile(item.profile as SitterProfile)), [remote]);
+  const value = useMemo(() => ({ sitters, publicSitters, profiles, ratings, isReady, error, retryLoad }),
+    [sitters, publicSitters, profiles, ratings, isReady, error, retryLoad]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

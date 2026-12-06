@@ -14,7 +14,7 @@ type AuthValue = {
   error: string | null;
   sessionIssue: "invalid" | "unavailable" | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string) => Promise<boolean>;
+  signUp: (email: string, password: string, name: string, registrationKind?: "pet_business_owner") => Promise<boolean>;
   handleAuthCallback: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -91,13 +91,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setSessionIssue(null);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, name: string) => {
+  const signUp = useCallback(async (email: string, password: string, name: string, registrationKind?: "pet_business_owner") => {
     const { data, error: signUpError } = await getSupabase().auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: getAuthRedirectUrl(), data: { full_name: name.trim() } },
+      options: { emailRedirectTo: getAuthRedirectUrl(), data: {
+        full_name: name.trim(), ...(registrationKind ? { petsy_registration_kind: registrationKind } : {}),
+      } },
     });
-    if (signUpError) throw new Error(signUpError.message);
+    if (signUpError) {
+      if (/already registered|already exists/i.test(signUpError.message))
+        throw new Error("This email already belongs to a Petsy account. Sign in or contact account support; registration cannot add another role.");
+      throw new Error(signUpError.message);
+    }
+    // Supabase may return an obfuscated user for an existing confirmed email
+    // when email confirmation is enabled. It has no linked identity.
+    if (data.user?.identities?.length === 0)
+      throw new Error("This email already belongs to a Petsy account. Sign in or contact account support; registration cannot add another role.");
     if (data.session) setSession(data.session);
     setError(null);
     setSessionIssue(null);

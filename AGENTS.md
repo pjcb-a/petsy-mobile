@@ -42,23 +42,26 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Project-specific app guidance
 
-Read [SKILLS.md](SKILLS.md) and the relevant references in `.claude/skills/building-petsy-mobile/` when changing product flows, persistence, or architecture. They describe the current three-role app and distinguish implemented local behavior from the roadmap.
+Read the current task and relevant documentation before source files. Use [docs/v2/README.md](docs/v2/README.md) as the V2 index; read only the sections needed for the requested phase. Approved [business rules](docs/v2/requirements/business-rules.md) govern V2 target behavior. [SKILLS.md](SKILLS.md), [docs/mvp-direction.md](docs/mvp-direction.md), and relevant `.claude/skills/building-petsy-mobile/` references describe the current implementation. Report conflicts between them and approved V2 requirements; do not silently resolve or implement speculative policy.
 
 ## Token efficiency
 
-- Inspect only files relevant to the current task; prefer targeted symbol searches over reading entire directories.
-- Do not repeatedly read unchanged files. Keep responses concise and avoid printing complete source files.
+- Use targeted repository searches; follow imports and dependencies only when relevant. Avoid generated files, dependencies, build artifacts, and unrelated assets.
+- Do not reread unchanged files in one task. Reuse existing components, utilities, hooks, services, types, and layouts; avoid duplicate requirements, unnecessary abstractions, and new dependencies.
+- Use surgical patches. Run targeted tests during implementation and broader regression checks at milestones. Investigate command failures before repeating them. Never trade correctness, authorization, or necessary testing for token savings.
+- Keep reports concise and update the compact [V2 progress handoff](docs/v2/planning/progress.md) when working on a V2 phase.
 
 ## Code editing
 
-- Prefer surgical patches and the smallest correct change over complete file replacements.
+- Prefer the smallest correct change over complete file replacements.
 - Preserve unrelated code and existing functionality. Avoid unnecessary refactoring, formatting, or dependency installation.
 - Never overwrite uncommitted user changes.
 
 ## Development workflow
 
-- Inspect before editing, define the task scope, and implement only the requested changes.
-- Run focused validation and review Git diffs for accidental modifications.
+- Inspect before editing; implement only the requested phase. Use approved business requirements as the source of truth and do not implement unresolved decisions.
+- Verify that phase's [acceptance criteria](docs/v2/planning/acceptance.md), run focused validation, and review Git diffs for accidental modifications. Never claim a test passed unless it was executed.
+- Treat local builds and mocked tests as staging evidence; verify migrations, real authorization, and device flows before claiming V2 release readiness. Use the [migration runbook](docs/v2/planning/supabase-migration-runbook.md) for ordered database checks.
 
 ## Git safety
 

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Pressable,
@@ -16,28 +16,37 @@ import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
+import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import { petNannyProviderId } from "@/features/sitters/petNannyBranding";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { LandingHeroArt } from "./LandingHeroArt";
 import { LandingMapArt } from "./LandingMapArt";
 import { LandingReviews } from "./LandingReviews";
+import { PetNannyLandingSection } from "./PetNannyLandingSection";
 
 const sunny = "#FBC75C";
 const steps = [
   {
     icon: "compass-outline",
-    title: "Look around",
-    detail: "Get to know local sitters and pet businesses.",
+    title: "Discover",
+    detail: "Find a pet care provider or local pet business.",
   },
   {
     icon: "paw-outline",
-    title: "Make it personal",
-    detail: "Add your pet and the care that works for them.",
+    title: "Choose your care",
+    detail: "Select your pets and preferred schedules.",
   },
   {
     icon: "calendar-outline",
-    title: "Plan with ease",
-    detail: "Pick your dates and send a care request.",
+    title: "Review and request",
+    detail: "Review available pricing, then submit a booking request.",
+  },
+  {
+    icon: "checkmark-circle-outline",
+    title: "Get confirmation",
+    detail: "Your provider reviews the request and confirms the care.",
   },
 ] as const;
 
@@ -46,15 +55,21 @@ export function WelcomeScreen() {
   const desktop = width >= 900;
   const narrow = width < 360;
   const compactDesktop = desktop && width < 1100;
-  const { role } = useRole();
+  const { role, providerOperational } = useRole();
   const { user } = useAuth();
+  const { publicSitters: sitters, isReady: sittersReady, error: sittersError } = useSitterDirectory();
+  const petNanny = isBackendConfigured && sittersReady && !sittersError && petNannyProviderId
+    ? sitters.find((sitter) => sitter.id === petNannyProviderId && sitter.providerClassification === "organization"
+      && sitter.partnershipStatus === "active_partner") ?? null : null;
   const accountRoute =
     role === "owner"
       ? "/home"
       : role === "sitter"
-        ? "/sitters/home"
+        ? providerOperational ? "/sitters/home" : "/settings"
         : role === "pet-business"
-          ? "/business/home"
+          ? providerOperational ? "/business/home" : "/settings"
+          : role === "admin"
+            ? "/admin"
           : user
             ? "/choose-role"
             : "/sign-in";
@@ -93,7 +108,7 @@ export function WelcomeScreen() {
             ) : null}
             <MotionPressable
               accessibilityRole="button"
-              onPress={() => router.push(accountRoute)}
+              onPress={() => router.push(accountRoute as Href)}
               style={styles.signIn}
             >
               <Text style={styles.signInText}>
@@ -119,12 +134,11 @@ export function WelcomeScreen() {
                   compactDesktop && styles.heroTitleCompactDesktop,
                 ]}
               >
-                Good care for{"\n"}
-                <Text style={styles.heroAccent}>their best days.</Text>
+                Pet care made{"\n"}
+                <Text style={styles.heroAccent}>closer to home.</Text>
               </Text>
               <Text style={styles.heroDescription}>
-                Discover pet sitters and pet businesses around Naga, all in one
-                place.
+                Petsy brings pet sitting and local pet businesses together. Explore trusted care, compare services, and plan around your pet.
               </Text>
               <View
                 style={[
@@ -134,14 +148,14 @@ export function WelcomeScreen() {
               >
                 <MotionPressable
                   accessibilityRole="button"
-                  onPress={() => router.push("/browse")}
+                  onPress={() => router.push("/sitters")}
                   style={[
                     styles.primaryAction,
                     !desktop && styles.primaryActionMobile,
                   ]}
                 >
                   <Text style={styles.primaryActionText}>
-                    {role ? "Open my app" : "Explore care"}
+                    Discover pet sitting
                   </Text>
                   <Ionicons
                     name="arrow-forward"
@@ -151,17 +165,20 @@ export function WelcomeScreen() {
                 </MotionPressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => scrollTo(howOffset)}
+                  onPress={() => router.push("/stores")}
                   style={styles.secondaryAction}
                 >
-                  <Text style={styles.secondaryActionText}>How it works</Text>
+                  <Text style={styles.secondaryActionText}>Explore pet businesses</Text>
                   <Ionicons
-                    name="arrow-down"
+                    name="arrow-forward"
                     size={16}
                     color={colors.primary}
                   />
                 </Pressable>
               </View>
+              {!user ? <Pressable accessibilityRole="link" onPress={() => router.push("/sign-up")} style={styles.ownerLink}>
+                <Text style={styles.ownerLinkText}>New to Petsy? Register as a Pet Owner</Text>
+              </Pressable> : null}
             </MotionReveal>
             <LandingHeroArt large={desktop} />
           </View>
@@ -251,6 +268,8 @@ export function WelcomeScreen() {
             </View>
           </View>
 
+          <PetNannyLandingSection provider={petNanny} desktop={desktop} />
+
           <View
             onLayout={(event) => setHowOffset(event.nativeEvent.layout.y)}
             style={[styles.how, desktop && styles.howDesktop]}
@@ -261,7 +280,7 @@ export function WelcomeScreen() {
                 Simple from the start.
               </Text>
               <Text style={styles.sectionDescription}>
-                Three small steps to a care request.
+                Four simple steps, from discovery to provider confirmation.
               </Text>
             </View>
             <View style={[styles.steps, desktop && styles.stepsDesktop]}>
@@ -294,6 +313,18 @@ export function WelcomeScreen() {
 
           <LandingReviews desktop={desktop} />
 
+          <View style={[styles.providerEntry, desktop && styles.providerEntryDesktop]}>
+            <View style={styles.providerEntryCopy}>
+              <Text style={styles.sectionEyebrow}>GROW WITH PETSY</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Offer care or grow your pet business.</Text>
+              <Text style={styles.sectionDescription}>Pet Business Owners can apply through dedicated onboarding. Pet Sitter applications are currently closed to the public; learn about future opportunities.</Text>
+            </View>
+            <MotionPressable accessibilityRole="button" onPress={() => router.push("/providers" as Href)} style={styles.providerEntryAction}>
+              <Text style={styles.primaryActionText}>Explore provider opportunities</Text>
+              <Ionicons name="arrow-forward" size={18} color={colors.textOnPrimary} />
+            </MotionPressable>
+          </View>
+
           <View style={[styles.closing, desktop && styles.closingDesktop]}>
             <View style={styles.closingCopy}>
               <Text style={styles.closingEyebrow}>READY WHEN YOU ARE</Text>
@@ -313,6 +344,15 @@ export function WelcomeScreen() {
               <Text style={styles.closingActionText}>Explore Petsy</Text>
               <Ionicons name="arrow-forward" size={18} color={colors.text} />
             </MotionPressable>
+          </View>
+          <View style={styles.footer}>
+            <PetsyLogo variant="primary" size={30} showWordmark />
+            <View style={styles.footerLinks}>
+              <Pressable accessibilityRole="link" onPress={() => router.push("/sitters")}><Text style={styles.footerLink}>Pet sitting</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => router.push("/stores")}><Text style={styles.footerLink}>Pet businesses</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)}><Text style={styles.footerLink}>For providers</Text></Pressable>
+              <Pressable accessibilityRole="link" onPress={() => router.push(accountRoute as Href)}><Text style={styles.footerLink}>{role ? "My workspace" : "Sign in"}</Text></Pressable>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -452,6 +492,8 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.bold,
     fontSize: 14,
   },
+  ownerLink: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  ownerLinkText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   explore: { paddingVertical: spacing.xxxl, gap: spacing.xxxl },
   exploreDesktop: { paddingVertical: spacing.section },
   sectionHeading: { gap: spacing.sm },
@@ -475,6 +517,16 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   pathCards: { gap: spacing.lg },
+  providerEntry: { gap: spacing.xxl, padding: spacing.xxl, marginTop: spacing.xxxl,
+    borderRadius: radius.modal, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  providerEntryDesktop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  providerEntryCopy: { flex: 1, gap: spacing.sm },
+  providerEntryAction: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
+    paddingHorizontal: spacing.xl, borderRadius: radius.pill, backgroundColor: colors.primary },
+  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+    gap: spacing.lg, paddingVertical: spacing.xxxl },
+  footerLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.lg },
+  footerLink: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   pathCardsDesktop: { flexDirection: "row" },
   pathCard: {
     flex: 1,

@@ -45,7 +45,7 @@ import {
   exceedsKnownCapacity,
   formatPeso,
   serviceDurationMinutes,
-  type Sitter,
+  type IndependentSitter,
 } from "@/features/sitters/model";
 import {
   colors,
@@ -59,6 +59,20 @@ import {
 import { BookingDateCalendar } from "./BookingDateCalendar";
 import { useServerSlots, useServerStayOptions, type ServerSlot } from "./useServerSlots";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useCatalogEstimate, useEstimatePets, previewCatalogEstimate, saveCatalogEstimate,
+  pricingReviewKey } from "./useCatalogEstimate";
+import type { EstimateInput, EstimateResult } from "./useCatalogEstimate";
+import type { PublicAddOn, PublicCatalogService } from "@/features/sitters/PublicProviderCatalog";
+import { advertisedPriceText, type SizePolicy } from "@/features/sitterWorkspace/catalogTypes";
+import { isValidWeightKg } from "@/features/profiles/petWeight";
+
+function catalogPetSize(petType: string | null | undefined, weightKg: number | null | undefined,
+  policies: SizePolicy[]): string | null {
+  if (!isValidWeightKg(weightKg)) return null;
+  const policy = policies.find((item) => item.active && item.petType === petType);
+  return policy?.bands.find((band) => (band.minInclusive ? weightKg >= band.minKg : weightKg > band.minKg) &&
+    (band.maxKg === null || (band.maxInclusive ? weightKg <= band.maxKg : weightKg < band.maxKg)))?.label ?? null;
+}
 
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -128,7 +142,7 @@ function commonServerTimes(dates: string[], slots: Record<string, ServerSlot[]>,
 
 function validate(
   input: BookingInput,
-  sitter: Sitter,
+  sitter: IndependentSitter,
   isBlocked: (sitterId: string, date: string) => boolean,
   availableTimes: string[],
   availableTimesByDate: Record<string, string[]>,
@@ -210,7 +224,10 @@ function TimeSelector({ label, times, selected, open, onToggle, onSelect,
   </>;
 }
 
-export function BookingForm({ sitter }: { sitter: Sitter }) {
+export function BookingForm({ sitter, initialServiceName, catalogServiceId, catalogService,
+  catalogAddOns = [], catalogSizePolicies = [], catalogManagedNames = [] }: { sitter: IndependentSitter; initialServiceName?: string;
+  catalogServiceId?: string; catalogService?: PublicCatalogService;
+  catalogAddOns?: PublicAddOn[]; catalogSizePolicies?: SizePolicy[]; catalogManagedNames?: string[] }) {
   const { owner, isReady: profileReady } = useProfiles();
   const {
     bookings,
@@ -237,13 +254,20 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const registeredPets = owner?.pets ?? [];
   const [selectedPetIndices, setSelectedPetIndices] = useState<number[]>([]);
   const activePetIndices = selectedPetIndices.filter((index) => index >= 0 && index < registeredPets.length);
-  const selectedPets = registeredPets.filter((_, index) => activePetIndices.includes(index));
+  const selectedPets = activePetIndices.map((index) => registeredPets[index]);
   const petCount = selectedPets.length;
   const [serviceName, setServiceName] = useState(
-    sitter.services[0]?.name ?? "",
+    initialServiceName ?? sitter.services[0]?.name ?? "",
   );
   const selectedService = sitter.services.find((service) => service.name === serviceName);
   const durationMinutes = serviceDurationMinutes(selectedService);
+  const catalogEnabled = Boolean(isBackendConfigured && catalogServiceId && catalogService &&
+    serviceName === initialServiceName && serviceName !== "Overnight care");
+  const managedWithoutSelection = isBackendConfigured && !catalogEnabled &&
+    catalogManagedNames.includes(serviceName);
+  const estimatePets = useEstimatePets(catalogEnabled);
+  const [addOnQuantities, setAddOnQuantities] = useState<Record<string, number>>({});
+  const applicableAddOns = catalogAddOns.filter((addOn) => addOn.serviceIds.includes(catalogServiceId ?? ""));
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [visibleMonth, setVisibleMonth] = useState(() => `${todayIso().slice(0, 7)}-01`);
@@ -258,12 +282,36 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   const [openTimeField, setOpenTimeField] = useState<string | null>(null);
   const [careNotes, setCareNotes] = useState("");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
+  const petRows = activePetIndices.map((index) => estimatePets.pets.find((pet) => pet.position === index));
+  const durationOption = catalogService?.durationOptions.find((option) =>
+    (option.unit === "minute" ? option.value : option.unit === "hour" ? option.value * 60 : -1)
+      === durationMinutes);
+  const estimateInput: EstimateInput | null = catalogEnabled && catalogServiceId &&
+    selectedDates.length && petRows.length && petRows.every(Boolean) &&
+    (!catalogService?.durationOptions.length || durationOption) ? {
+      providerId: sitter.id.slice("sitter-".length), serviceId: catalogServiceId,
+      petIds: petRows.map((row) => row!.id), dates: selectedDates,
+      duration: durationOption ?? null,
+      visitsPerDate: (catalogService?.durationPrices.find((price) =>
+        price.duration.value === durationOption?.value && price.duration.unit === durationOption.unit)
+        ?.advertisedBasis ?? catalogService?.advertisedBasis)?.includes("visit") ? 1 : null,
+      addOns: applicableAddOns.filter((addOn) => (addOnQuantities[addOn.id] ?? 0) > 0)
+        .map((addOn) => ({ id: addOn.id, quantity: addOnQuantities[addOn.id],
+          petIds: petRows.map((row) => row!.id), billableMinutes: null })),
+    } : null;
+  const estimate = useCatalogEstimate(estimateInput);
+  const estimateInputKey = estimateInput ? JSON.stringify(estimateInput) : "";
+  const [changedPricing, setChangedPricing] = useState<{
+    inputKey: string; result: EstimateResult; confirmed: boolean } | null>(null);
+  const currentChange = changedPricing?.inputKey === estimateInputKey ? changedPricing : null;
+  const displayedEstimate = currentChange?.result ?? estimate.result;
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
   const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
-    selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes, introPreferred });
+    selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes,
+    introPreferred, addOnQuantities });
   const selectionKeyRef = useRef(selectionKey);
   useEffect(() => { selectionKeyRef.current = selectionKey; }, [selectionKey]);
   const serverSlots = useServerSlots({ sitterId: sitter.id, serviceName,
@@ -424,7 +472,8 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
   }
 
   async function handleSave() {
-    if (savingRef.current || !profileReady || !isReady || !bookingAvailabilityReady)
+    if (savingRef.current || !profileReady || !isReady || !bookingAvailabilityReady ||
+        managedWithoutSelection)
       return;
     savingRef.current = true;
     setIsSaving(true);
@@ -518,6 +567,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       ownerAddress,
       ownerContact: ownerEmail,
       serviceName,
+      ...(catalogServiceId && serviceName === initialServiceName ? { catalogServiceId } : {}),
       petCount,
       pets,
       selectedPetIndices: activePetIndices,
@@ -583,6 +633,26 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
     }
     let bookingId: string;
     try {
+      if (catalogEnabled) {
+        if (!estimateInput || displayedEstimate?.status !== "estimate" ||
+            currentChange && !currentChange.confirmed)
+          throw new Error("Review the current price estimate before requesting care.");
+        const freshPreview = await previewCatalogEstimate(estimateInput);
+        if (pricingReviewKey(freshPreview) !== pricingReviewKey(displayedEstimate)) {
+          setChangedPricing({ inputKey: estimateInputKey, result: freshPreview, confirmed: false });
+          throw new Error("Provider pricing changed. Review the updated breakdown before requesting care.");
+        }
+        const savedEstimate = await saveCatalogEstimate(estimateInput);
+        if (pricingReviewKey(savedEstimate) !== pricingReviewKey(displayedEstimate)) {
+          setChangedPricing({ inputKey: estimateInputKey, result: savedEstimate, confirmed: false });
+          throw new Error("Provider pricing changed. Review the updated breakdown before requesting care.");
+        }
+        if (savedEstimate.status !== "estimate" || !savedEstimate.estimateId)
+          throw new Error(savedEstimate.reason ?? "The price estimate needs review.");
+        if (selectionKeyRef.current !== submittedSelection)
+          throw new Error("Your booking details changed. Review the estimate and try again.");
+        input.estimateId = savedEstimate.estimateId;
+      }
       bookingId = (await createBooking(input)).id;
     } catch (error) {
       setSaveError(isBackendConfigured && error instanceof Error
@@ -642,8 +712,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
           <View style={styles.stepMark}>
             <Text style={styles.stepText}>1</Text>
           </View>
-          <Text style={styles.sectionTitle}>What care do you need?</Text>
+          <Text style={styles.sectionTitle}>Provider and service</Text>
         </View>
+        <Text style={styles.helper}>Request care from {sitter.name}. Choose a service from this provider&apos;s current offerings.</Text>
         <View style={styles.field}>
           <Text style={styles.label}>Care service</Text>
           <Pressable
@@ -688,12 +759,25 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               ))}
             </View>
           )}
-          {displayedService ? <Text style={styles.helper}>
+          {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             {formatPeso(displayedService.price)} /{displayedService.unit}
             {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
               ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
           </Text> : null}
+          {catalogEnabled && catalogService ? <Text style={styles.helper}>
+            Current advertised rate: {advertisedPriceText(catalogService.advertisedPrice)}
+            {catalogService.advertisedBasis ? ` / ${catalogService.advertisedBasis.join(" + ")}` : ""}
+          </Text> : null}
+          {managedWithoutSelection ? <Text style={styles.helper}>
+            Choose this service from the provider&apos;s current catalog to review its effective pricing.
+          </Text> : null}
           <ErrorText message={errors.serviceName} />
+        </View>
+      </View>
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <View style={styles.stepMark}><Text style={styles.stepText}>2</Text></View>
+          <Text style={styles.sectionTitle}>Select your pets</Text>
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Which pets need care?</Text>
@@ -711,6 +795,7 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
               const ageRange = petAgeRange(pet);
               const notes = combinedPetNotes(pet);
               const selected = activePetIndices.includes(index);
+              const size = catalogPetSize(pet.petType, pet.weightKg, catalogSizePolicies);
               return (
                 <Pressable
                   key={`${pet.name}-${index}`}
@@ -757,6 +842,17 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
                       <Text style={styles.petDetail}>{ageRange ? `Age range: ${ageRange}` : "Age not specified"}</Text>
                       {pet.birthday ? <Text style={styles.petDetail}>Date of birth: {readableDate(pet.birthday)}</Text> : null}
                       <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
+                      <Text style={styles.petDetail}>Weight: {pet.weightKg == null ? "Not recorded" : `${pet.weightKg} kg`}
+                        {size ? ` · ${size}` : ""}</Text>
+                      {catalogService?.sizeFeeMayApply && catalogSizePolicies.some((policy) =>
+                        policy.active && policy.petType === pet.petType) && !isValidWeightKg(pet.weightKg) ?
+                        <Pressable accessibilityRole="button" onPress={(event) => {
+                          event.stopPropagation();
+                          router.push({ pathname: "/setup-profile", params: { section: "pet", pet: String(index),
+                            bookingSitterId: sitter.id, bookingServiceId: catalogServiceId } });
+                        }}>
+                          <Text style={styles.settingsLinkText}>Add {pet.name}&apos;s weight for pricing</Text>
+                        </Pressable> : null}
                       {notes ? <Text style={styles.petDetail}>Care instructions: {notes}</Text> : null}
                     </>
                   ) : (
@@ -775,9 +871,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
           <View style={styles.stepMark}>
-            <Text style={styles.stepText}>2</Text>
+            <Text style={styles.stepText}>3</Text>
           </View>
-          <Text style={styles.sectionTitle}>When do you need care?</Text>
+          <Text style={styles.sectionTitle}>Schedule and duration</Text>
         </View>
         {isReady && (isBackendConfigured ? serverSlotsLoaded : availabilityReady) ? (
           <BookingDateCalendar
@@ -987,9 +1083,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
           <View style={styles.stepMark}>
-            <Text style={styles.stepText}>3</Text>
+            <Text style={styles.stepText}>4</Text>
           </View>
-          <Text style={styles.sectionTitle}>Anything else to share?</Text>
+          <Text style={styles.sectionTitle}>Add-ons and care notes</Text>
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>
@@ -1032,22 +1128,113 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
             </View>
           </Pressable>
         )}
+        {catalogEnabled ? <View style={styles.field}>
+          <Text style={styles.label}>Optional add-ons</Text>
+          {!applicableAddOns.length ? <Text style={styles.helper}>No add-ons are available for this service.</Text> : null}
+          {applicableAddOns.map((addOn) => {
+            const selectable = addOn.kind !== "overtime" &&
+              addOn.advertisedPrice?.method === "fixed" &&
+              !addOn.advertisedBasis?.includes("hour") && !addOn.coverageRestriction;
+            const quantity = addOnQuantities[addOn.id] ?? 0;
+            const minimum = Math.max(1, addOn.quantityLimit?.min ?? 1);
+            const maximum = addOn.quantityLimit?.max ?? 1;
+            return <View key={addOn.id} style={styles.field}>
+              <Text style={styles.label}>{addOn.name}</Text>
+              <Text style={styles.helper}>{selectable
+                ? `Optional · ${advertisedPriceText(addOn.advertisedPrice)}${addOn.advertisedBasis ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}`
+                : "Requires provider confirmation; unavailable for automatic estimate."}</Text>
+              {addOn.coverageRestriction ? <Text style={styles.helper}>Coverage: {addOn.coverageRestriction}</Text> : null}
+              {selectable ? <View style={styles.options}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${quantity ? "Remove" : "Add"} ${addOn.name}`}
+                  onPress={() => setAddOnQuantities((current) => ({ ...current,
+                    [addOn.id]: quantity ? 0 : minimum }))} style={styles.option}>
+                  <Text style={styles.optionText}>{quantity ? "Remove" : "Add"} {addOn.name}</Text>
+                </Pressable>
+                {quantity > 0 && maximum > minimum ? <View style={styles.option}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${addOn.name} quantity`}
+                    disabled={quantity <= minimum} onPress={() => setAddOnQuantities((current) => ({
+                      ...current, [addOn.id]: quantity - 1 }))}>
+                    <Text style={styles.optionText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.optionText}>Quantity {quantity}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${addOn.name} quantity`}
+                    disabled={quantity >= maximum} onPress={() => setAddOnQuantities((current) => ({
+                      ...current, [addOn.id]: quantity + 1 }))}>
+                    <Text style={styles.optionText}>+</Text>
+                  </Pressable>
+                </View> : null}
+              </View> : null}
+            </View>;
+          })}
+        </View> : null}
       </View>
 
       <View style={styles.saveSection}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Schedule summary</Text>
+          <View style={styles.sectionHeading}>
+            <View style={styles.stepMark}><Text style={styles.stepText}>5</Text></View>
+            <Text style={styles.sectionTitle}>Review pricing and request</Text>
+          </View>
+          <Text style={styles.helper}>Provider: {sitter.name}</Text>
           <Text style={styles.helper}>Service: {serviceName || "Choose a service"}</Text>
+          <Text style={styles.helper}>Pets: {selectedPets.length ? selectedPets.map((pet) => pet.name).join(", ") : "Select a pet above"}</Text>
           <Text style={styles.helper}>Care dates: {selectedDates.length}</Text>
           {serviceName !== "Overnight care" && displayedService ?
             <Text style={styles.helper}>Appointment duration: {isBackendConfigured
               ? serverSlots.service?.durationMinutes : durationMinutes} minutes</Text> : null}
-          {displayedService ? <Text style={styles.helper}>
+          {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
           </Text> : null}
-          {displayedService && selectedDates.length ? <Text style={styles.helper}>
-            Estimated total for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}
+          {!isBackendConfigured && !catalogEnabled && displayedService && selectedDates.length ? <Text style={styles.helper}>
+            On-device demo estimate for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}. This is not a server-validated price.
           </Text> : null}
+          {isBackendConfigured && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
+            This legacy service has no itemized provider catalog estimate. Confirm the listed rate and request details with the provider.
+          </Text> : null}
+          {catalogEnabled ? <View style={styles.field}>
+            <Text style={styles.label}>Current provider price estimate</Text>
+            {catalogService ? <Text style={styles.helper}>Current advertised rate: {catalogService.name} · {advertisedPriceText(catalogService.advertisedPrice)}{catalogService.advertisedBasis ? ` / ${catalogService.advertisedBasis.join(" + ")}` : ""}</Text> : null}
+            {catalogService?.additionalPetFee?.state === "configured" ? <Text style={styles.helper}>
+              Additional-pet policy is configured but not charged automatically. Multi-pet requests need a complete approved pricing rule before an exact total can be shown.
+            </Text> : catalogService?.additionalPetFee?.state === "unconfigured" ? <Text style={styles.helper}>
+              Additional-pet fee is not configured; it is not assumed to be zero.
+            </Text> : null}
+            {currentChange ? <View style={styles.field}>
+              <Text accessibilityRole="alert" style={styles.label}>Provider pricing changed while you prepared this request.</Text>
+              <Text style={styles.helper}>Review the updated charges below. Your earlier estimate was not submitted.</Text>
+              {!currentChange.confirmed && currentChange.result.status === "estimate" ?
+                <Pressable accessibilityRole="button" onPress={() => {
+                  setChangedPricing({ ...currentChange, confirmed: true }); setSaveError(null);
+                }}><Text style={styles.settingsLinkText}>I reviewed the updated pricing</Text></Pressable> : null}
+            </View> : null}
+            {estimatePets.loading || estimate.loading ? <Text style={styles.helper}>Calculating current rates…</Text> : null}
+            {estimatePets.error || estimate.error ? <ErrorText message={estimatePets.error || estimate.error} /> : null}
+            {catalogService?.durationOptions.length && !durationOption ?
+              <Text style={styles.helper}>This service duration needs provider confirmation.</Text> : null}
+            {displayedEstimate?.snapshot.pets.map((pet) => {
+              const index = petRows.findIndex((row) => row?.id === pet.id);
+              return <Text key={pet.id} style={styles.helper}>
+                {selectedPets[index]?.name ?? "Pet"}: {pet.weightKg === null ? "weight unknown"
+                  : `${pet.weightKg} kg`}{pet.classification ? ` · ${pet.classification}` : ""}
+                {pet.sizeSurchargeCentavos !== null ?
+                  ` · size fee ${formatPeso(pet.sizeSurchargeCentavos / 100)}` : ""}
+              </Text>;
+            })}
+            {displayedEstimate?.snapshot.lines.map((line, index) => <Text key={`${line.kind}-${line.id}-${index}`}
+              style={styles.helper}>
+              {line.label} · {formatPeso(line.rateCentavos / 100)} × {line.quantityNumerator / line.quantityDenominator}
+              {` ${line.basis.join(" + ")}`} · {formatPeso(line.amountCentavos / 100)}
+            </Text>)}
+            {displayedEstimate?.status === "estimate" && displayedEstimate.snapshot.totalCentavos !== null ?
+              <Text style={styles.label}>Estimated total: {formatPeso(displayedEstimate.snapshot.totalCentavos / 100)}</Text>
+              : displayedEstimate ? <Text style={styles.helper}>
+                {displayedEstimate.status === "quotation_required" ? "Provider quotation required. "
+                  : displayedEstimate.status === "incomplete_configuration" ? "Provider pricing is incomplete. "
+                    : "Booking information needs correction. "}
+                {displayedEstimate.reason ?? "No exact estimate can be calculated."} No definitive total is available.
+              </Text> : null}
+            <Text style={styles.helper}>This is an estimate for a new request, not a confirmed booking amount or payment. Current rates are checked again when you submit.</Text>
+          </View> : null}
           {serviceName === "Overnight care" && selectedDates.length ? <>
             <Text style={styles.helper}>Check-in: {readableDate(selectedDates[0])} · {timePreference
               ? formatClock(timePreference) : "Choose a time"}</Text>
@@ -1107,7 +1294,9 @@ export function BookingForm({ sitter }: { sitter: Sitter }) {
         <PrimaryButton
           label={isSaving ? "Recording request…" : "Request booking"}
           busy={isSaving}
-          disabled={!profileReady || !isReady || !scheduleValid || isSaving}
+          disabled={!profileReady || !isReady || !scheduleValid || isSaving || managedWithoutSelection ||
+            catalogEnabled && (displayedEstimate?.status !== "estimate" ||
+              Boolean(currentChange && !currentChange.confirmed))}
           onPress={() => {
             void handleSave();
           }}

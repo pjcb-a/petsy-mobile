@@ -65,7 +65,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
       response.status(403).json({ error: "You cannot inquire with your own business." });
       return;
     }
-    if (!await hasRole(pool, senderId, "owner")) {
+    if (!await hasRole(pool, senderId, "pet_owner")) {
       response.status(403).json({ error: "Open your pet owner workspace to send an inquiry." });
       return;
     }
@@ -77,7 +77,8 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
       return;
     }
     const business = await pool.query<BusinessRow>(
-      "select name, services from public.petsy_businesses where account_id = $1", [businessOwnerId],
+      `select name, services from public.petsy_businesses
+       where account_id = $1 and public.petsy_provider_public_eligible(account_id)`, [businessOwnerId],
     );
     const service = business.rows[0]?.services.find((item) => item.id === parsed.data.serviceId);
     if (!service) {
@@ -92,7 +93,8 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
          from public.petsy_accounts account
          join public.petsy_owner_profiles owner on owner.account_id = account.id
          join public.petsy_businesses business on business.account_id = $1
-         where account.id = $2 and account.active_role = 'owner'
+         where account.id = $2 and account.active_role = 'pet_owner'
+           and public.petsy_provider_public_eligible(business.account_id)
          returning id, business_owner_id, sender_id, service_id, service_name, message, created_at`,
         [businessOwnerId, senderId, service.id, service.name, parsed.data.message],
       );
@@ -127,7 +129,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
 
   app.get("/v1/me/business/inquiries", async (_request, response) => {
     const accountId = response.locals.userId as string;
-    if (!await hasRole(pool, accountId, "pet-business")) {
+    if (!await hasRole(pool, accountId, "pet_business_owner")) {
       response.status(403).json({ error: "Open your business workspace to view inquiries." });
       return;
     }
@@ -146,7 +148,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
 
   app.get("/v1/me/owner/inquiries", async (_request, response) => {
     const accountId = response.locals.userId as string;
-    if (!await hasRole(pool, accountId, "owner")) {
+    if (!await hasRole(pool, accountId, "pet_owner")) {
       response.status(403).json({ error: "Open your pet owner workspace to view inquiries." });
       return;
     }
@@ -175,7 +177,7 @@ export function registerBusinessInquiryRoutes(app: Express, pool: pg.Pool, notif
        set handled_at = coalesce(inquiry.handled_at, now())
        where inquiry.id = $1 and inquiry.business_owner_id = $2
          and exists (select 1 from public.petsy_accounts account
-                     where account.id = $2 and account.active_role = 'pet-business')
+                     where account.id = $2 and account.active_role = 'pet_business_owner')
        returning inquiry.id, inquiry.handled_at`,
       [id, accountId],
     );

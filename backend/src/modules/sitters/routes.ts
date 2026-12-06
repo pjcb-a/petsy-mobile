@@ -3,9 +3,15 @@ import type pg from "pg";
 
 import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
 import { inTransaction } from "../../infrastructure/db.js";
+import { providerProfileLocked, type OrganizationSitterInput } from "../providers/profile.js";
+import { providerCatalogSchema } from "../catalog/model.js";
 import { sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
+type PublicSitterRow = { account_id: string; profile: SitterInput | OrganizationSitterInput;
+  provider_classification?: "independent" | "organization" | null;
+  verification_status?: string | null; partnership_status?: string | null;
+  catalog?: unknown };
 type AvailabilityRow = {
   account_id: string;
   date: string;
@@ -15,8 +21,24 @@ type AvailabilityRow = {
   ranges?: { start: string; end: string; overnight: boolean }[] | null;
 };
 const sitterId = (accountId: string) => `sitter-${accountId}`;
-const toSitter = (row: SitterRow) => ({
+const toSitter = (row: PublicSitterRow) => ({
   id: sitterId(row.account_id),
+  providerClassification: row.provider_classification ?? null,
+  verificationStatus: row.verification_status ?? "unverified",
+  partnershipStatus: row.partnership_status ?? "non_partner",
+  catalogServices: (() => {
+    const catalog = providerCatalogSchema.safeParse(row.catalog);
+    return catalog.success && catalog.data.providerId === row.account_id
+      ? catalog.data.services.filter((service) => service.active).map((service) => ({
+        name: service.name, petTypes: service.petTypes,
+      })) : [];
+  })(),
+  advertisedRate: (() => {
+    const catalog = providerCatalogSchema.safeParse(row.catalog);
+    const service = catalog.success && catalog.data.providerId === row.account_id
+      ? catalog.data.services.find((item) => item.active && item.advertisedPrice) : null;
+    return service ? { price: service.advertisedPrice, basis: service.advertisedBasis } : null;
+  })(),
   profile: {
     ...row.profile,
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
@@ -48,6 +70,17 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       return;
     }
     const accountId = response.locals.userId as string;
+    if (await providerProfileLocked(pool, accountId)) {
+      response.status(409).json({ error: "This profile is locked during application review." });
+      return;
+    }
+    const classification = await pool.query<{ provider_classification: string | null }>(
+      "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
+    );
+    if (classification.rows[0]?.provider_classification === "organization") {
+      response.status(403).json({ error: "Organization applicants use their organization profile." });
+      return;
+    }
     if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
       response.status(422).json({ error: "Sitter picture must belong to your account." });
       return;
@@ -57,7 +90,8 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
         "select account_id, profile from public.petsy_sitter_profiles where account_id = $1 for update",
         [accountId],
       );
-      if (existing.rows[0] && bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
+      if (existing.rows[0] && sitterSchema.safeParse(existing.rows[0].profile).success &&
+        bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
         const occupied = await client.query(
           `select care_date from public.petsy_booking_occupancy
            where sitter_id = $1 and care_date >= $2::date limit 1`,
@@ -71,7 +105,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const saved = await client.query<SitterRow>(
       `insert into public.petsy_sitter_profiles (account_id, profile)
        select id, $2::jsonb from public.petsy_accounts
-       where id = $1 and active_role = 'sitter'
+       where id = $1 and active_role = 'pet_sitter'
        on conflict (account_id) do update set profile = excluded.profile, updated_at = now()
        returning account_id, profile`,
       [accountId, JSON.stringify(profile)],
@@ -81,15 +115,25 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     if (result.status !== 200) {
       response.status(result.status).json({ error: result.status === 409
         ? "Future accepted bookings must be completed or cancelled before changing services or availability."
-        : "Choose the sitter role before saving." });
+        : "A Pet Sitter account is required to save this profile." });
       return;
     }
     response.json({ sitter: result.sitter });
   });
 
   app.get("/v1/sitters", async (_request, response) => {
-    const result = await pool.query<SitterRow>(
-      "select account_id, profile from public.petsy_sitter_profiles order by updated_at desc, account_id",
+    const result = await pool.query<PublicSitterRow>(
+      `select sitter.account_id, sitter.profile, sitter.provider_classification,
+         status.verification_status, status.partnership_status, latest.catalog
+       from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+         and account.active_role = 'pet_sitter' and not account.migration_resolution_required
+       join public.petsy_provider_statuses status on status.account_id = sitter.account_id
+       left join lateral (select catalog from public.petsy_provider_catalog_versions
+         where provider_id = sitter.account_id order by version desc limit 1) latest on true
+       where public.petsy_provider_public_eligible(sitter.account_id)
+       order by (status.partnership_status = 'active_partner') desc,
+         sitter.updated_at desc, sitter.account_id`,
     );
     response.json({ sitters: result.rows.map(toSitter) });
   });
@@ -102,6 +146,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        from public.petsy_sitter_availability availability
        join public.petsy_sitter_profiles sitter on sitter.account_id = availability.account_id
        where availability.care_date >= (now() at time zone 'Asia/Manila')::date
+         and public.petsy_provider_public_eligible(availability.account_id)
          and (availability.closed is not null or availability.time_range is not null or availability.override_type is not null)
        order by availability.account_id, availability.care_date`,
     );
@@ -123,7 +168,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const allowed = await client.query(
         `select sitter.account_id from public.petsy_sitter_profiles sitter
          join public.petsy_accounts account on account.id = sitter.account_id
-         where sitter.account_id = $1 and account.active_role = 'sitter'
+         where sitter.account_id = $1 and account.active_role = 'pet_sitter'
          for update of sitter`, [accountId],
       );
       if (!allowed.rows.length) return { status: 403, dates: [] as string[] };
@@ -139,7 +184,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
        cross join unnest($2::date[]) as chosen(care_date)
-       where sitter.account_id = $1 and account.active_role = 'sitter'
+       where sitter.account_id = $1 and account.active_role = 'pet_sitter'
        on conflict (account_id, care_date) do update
          set closed = false, time_range = excluded.time_range,
              override_type = null, time_ranges = null, updated_at = now()
@@ -150,7 +195,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     });
     if (result.status !== 200) {
       response.status(result.status).json({ error: result.status === 409
-        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+        ? "Booked dates cannot be changed." : "Save a Pet Sitter listing first." });
       return;
     }
     response.json({ dates: result.dates, range: parsed.data.range });
@@ -171,7 +216,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       const allowed = await client.query(
         `select sitter.account_id from public.petsy_sitter_profiles sitter
          join public.petsy_accounts account on account.id = sitter.account_id
-         where sitter.account_id = $1 and account.active_role = 'sitter'
+         where sitter.account_id = $1 and account.active_role = 'pet_sitter'
          for update of sitter`, [accountId],
       );
       if (!allowed.rows.length) return 403;
@@ -195,7 +240,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
            select sitter.account_id, $2::date, $3::boolean, null, $4, $5::jsonb
            from public.petsy_sitter_profiles sitter
            join public.petsy_accounts account on account.id = sitter.account_id
-           where sitter.account_id = $1 and account.active_role = 'sitter'
+           where sitter.account_id = $1 and account.active_role = 'pet_sitter'
            on conflict (account_id, care_date) do update
              set closed = excluded.closed, time_range = null,
                  override_type = excluded.override_type, time_ranges = excluded.time_ranges,
@@ -211,7 +256,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        select sitter.account_id, $2::date, $3::boolean
        from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
-       where sitter.account_id = $1 and account.active_role = 'sitter'
+       where sitter.account_id = $1 and account.active_role = 'pet_sitter'
        on conflict (account_id, care_date) do update
          set closed = excluded.closed, override_type = null, time_ranges = null, updated_at = now()
        returning care_date::text as date`,
@@ -221,7 +266,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     });
     if (status !== 200) {
       response.status(status).json({ error: status === 409
-        ? "Booked dates cannot be changed." : "Choose the sitter role and save a listing first." });
+        ? "Booked dates cannot be changed." : "Save a Pet Sitter listing first." });
       return;
     }
     response.json(override.success ? { date, ...override.data } : { date, closed: legacy.data!.closed });

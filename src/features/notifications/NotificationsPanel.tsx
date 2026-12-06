@@ -18,6 +18,7 @@ const titles: Record<AppNotification["kind"], string> = {
   booking_cancelled: "Care request cancelled",
   booking_completed: "Care marked complete",
   business_inquiry: "New customer inquiry",
+  provider_application_update: "Provider application updated",
 };
 
 export function NotificationsPanel({ onClose }: { onClose: () => void }) {
@@ -42,7 +43,8 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
     setActionError(null);
     try {
       if (!item.readAt) await markRead(item.id);
-      if (item.kind === "business_inquiry") router.push("/business/inquiries");
+      if (item.kind === "provider_application_update") router.push("/settings");
+      else if (item.kind === "business_inquiry") router.push("/business/inquiries");
       else if (item.kind === "booking_requested" || item.kind === "booking_cancelled" || item.kind === "booking_completed")
         router.push("/sitters/inbox");
       else router.push({ pathname: "/bookings/status/[id]", params: { id: item.referenceId } });

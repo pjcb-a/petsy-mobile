@@ -3,6 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
+import { legacyBookableCatalogService, providerCatalogSchema } from "../catalog/model.js";
 import {
   enqueueForAccount,
   type EmailNotifications,
@@ -58,6 +59,17 @@ type ReservationRow = {
 type OccupiedRow = { date: string };
 const columns =
   "id, owner_id, sitter_id, revision, status, details, created_at, completed_at, rating_score, rating_comment, rated_at";
+const estimateSnapshotSchema = z.object({
+  providerId: z.uuid(), serviceId: z.uuid(), catalogVersion: z.number().int().positive(),
+  dates: z.array(z.iso.date()),
+  duration: z.object({ value: z.number().positive(), unit: z.enum(["minute", "hour", "day", "night"]) }).nullable(),
+  visitsPerDate: z.number().int().positive().nullable(),
+  pets: z.array(z.object({ id: z.uuid(), weightKg: z.number().positive().nullable() })),
+  lines: z.array(z.object({ amountCentavos: z.number().int().nonnegative().safe() }).passthrough()).min(1),
+  totalCentavos: z.number().int().nonnegative().safe(),
+}).passthrough().refine((snapshot) =>
+  snapshot.lines.reduce((total, line) => total + BigInt(line.amountCentavos), 0n) ===
+    BigInt(snapshot.totalCentavos), "Estimate lines do not match the total.");
 const reservationsSql = `select entry.booking_id::text as booking_id, entry.starts_at, entry.ends_at, entry.service_name,
   coalesce((booking.details->>'petCount')::integer, 1) as pet_count
   from public.petsy_booking_schedule_entries entry
@@ -267,7 +279,10 @@ export function registerBookingRoutes(
       parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
-      "select profile from public.petsy_sitter_profiles where account_id = $1",
+      `select sitter.profile from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+         and account.active_role = 'pet_sitter' and not account.migration_resolution_required
+       where sitter.account_id = $1 and public.petsy_provider_public_eligible(sitter.account_id)`,
       [accountId],
     );
     const profile = sitter.rows[0]?.profile;
@@ -434,6 +449,7 @@ export function registerBookingRoutes(
     const result = await pool.query<{ sitter_id: string; date: string }>(
       `select distinct sitter_id, care_date::text as date from public.petsy_booking_occupancy
        where care_date >= (now() at time zone 'Asia/Manila')::date
+         and public.petsy_provider_public_eligible(sitter_id)
        order by sitter_id, care_date::text`,
     );
     response.json({
@@ -451,7 +467,8 @@ export function registerBookingRoutes(
       count: string;
     }>(
       `select sitter_id, avg(rating_score)::text as average, count(*)::text as count
-       from public.petsy_bookings where rating_score is not null group by sitter_id`,
+       from public.petsy_bookings where rating_score is not null
+         and public.petsy_provider_public_eligible(sitter_id) group by sitter_id`,
     );
     response.json({
       ratings: result.rows.map((row) => ({
@@ -460,6 +477,26 @@ export function registerBookingRoutes(
         count: Number(row.count),
       })),
     });
+  });
+
+  app.get("/v1/sitters/:id/reviews", async (request, response) => {
+    const providerId = typeof request.params.id === "string" && request.params.id.startsWith("sitter-")
+      ? request.params.id.slice("sitter-".length) : "";
+    if (!z.uuid().safeParse(providerId).success) {
+      response.status(404).json({ error: "Provider unavailable" });
+      return;
+    }
+    const result = await pool.query<{ id: string; rating_score: number; rating_comment: string | null;
+      reviewed_at: Date | string }>(
+      `select id, rating_score, rating_comment, coalesce(rated_at, created_at) as reviewed_at
+       from public.petsy_bookings where sitter_id = $1 and status = 'completed'
+         and rating_score is not null and public.petsy_provider_public_eligible(sitter_id)
+       order by reviewed_at desc, id desc limit 20`, [providerId],
+    );
+    response.json({ reviews: result.rows.map((row) => ({
+      id: row.id, score: row.rating_score, comment: row.rating_comment ?? "",
+      createdAt: new Date(row.reviewed_at).toISOString(),
+    })) });
   });
 
   app.post("/v1/bookings", async (request, response) => {
@@ -488,7 +525,7 @@ export function registerBookingRoutes(
                from public.petsy_pets pet where pet.owner_id = profile.account_id), '[]'::jsonb) as pets
            from public.petsy_owner_profiles profile
            join public.petsy_accounts account on account.id = profile.account_id
-           where profile.account_id = $1 and account.active_role = 'owner'
+           where profile.account_id = $1 and account.active_role = 'pet_owner'
            for update of profile`,
           [userId],
         );
@@ -503,11 +540,40 @@ export function registerBookingRoutes(
             "You cannot book your own sitter listing.",
           );
         const sitter = await client.query<SitterRow>(
-          "select profile from public.petsy_sitter_profiles where account_id = $1 for update",
+          `select sitter.profile from public.petsy_sitter_profiles sitter
+           join public.petsy_accounts account on account.id = sitter.account_id
+             and account.active_role = 'pet_sitter' and not account.migration_resolution_required
+           join public.petsy_provider_statuses state on state.account_id = sitter.account_id
+           where sitter.account_id = $1
+             and public.petsy_provider_public_eligible(sitter.account_id)
+           for update of sitter, state`,
           [sitterId],
         );
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
         const profile = sitter.rows[0].profile;
+        let catalogVersion: number | null = null;
+        let catalogBaseRate: number | null = null;
+        const catalogRows = await client.query<{ catalog: unknown }>(
+          `select catalog from public.petsy_provider_catalog_versions
+           where provider_id = $1 order by version desc limit 1`, [sitterId],
+        );
+        const catalog = providerCatalogSchema.safeParse(catalogRows.rows[0]?.catalog);
+        if (catalogRows.rows[0] && !catalog.success)
+          throw new BookingError(503, "Provider pricing needs review.");
+        if (!input.catalogServiceId && catalog.success && catalog.data.services.some((item) =>
+            item.active && item.name === input.serviceName))
+          throw new BookingError(409, "Choose this service from the current provider catalog.");
+        if (input.catalogServiceId) {
+          const selected = catalog.success && catalog.data.services.find((item) =>
+            item.id === input.catalogServiceId && item.name === input.serviceName);
+          if (!selected || !legacyBookableCatalogService(selected, profile) ||
+              selected.advertisedPrice?.method !== "fixed")
+            throw new BookingError(409, "This service changed. Return to the provider profile and choose it again.");
+          if (!input.estimateId)
+            throw new BookingError(409, "Review the current provider estimate before requesting care.");
+          catalogVersion = catalog.data.version;
+          catalogBaseRate = selected.advertisedPrice.amountCentavos / 100;
+        }
         const dates = [...input.dates].sort();
         const primaryTime =
           input.timePreferences?.[dates[0]] ?? input.timePreference;
@@ -528,6 +594,39 @@ export function registerBookingRoutes(
           } = ownerPets[index];
           return pet;
         });
+        let pricingSnapshot: z.infer<typeof estimateSnapshotSchema> | undefined;
+        if (input.estimateId) {
+          const savedEstimate = await client.query<{ snapshot: unknown }>(
+            `select snapshot from public.petsy_provider_price_estimates
+             where id = $1 and owner_id = $2 and provider_id = $3 and service_id = $4`,
+            [input.estimateId, userId, sitterId, input.catalogServiceId],
+          );
+          const parsedEstimate = estimateSnapshotSchema.safeParse(savedEstimate.rows[0]?.snapshot);
+          if (!parsedEstimate.success || parsedEstimate.data.providerId !== sitterId ||
+              parsedEstimate.data.serviceId !== input.catalogServiceId ||
+              parsedEstimate.data.catalogVersion !== catalogVersion ||
+              JSON.stringify([...parsedEstimate.data.dates].sort()) !== JSON.stringify(dates))
+            throw new BookingError(409, "The price estimate changed. Refresh it before requesting care.");
+          const bookedService = profile.listing.services.find((item) => item.name === input.serviceName)!;
+          const duration = parsedEstimate.data.duration;
+          const durationMinutes = duration?.unit === "hour" ? duration.value * 60
+            : duration?.unit === "minute" ? duration.value : null;
+          if (input.overnightStay ||
+              parsedEstimate.data.visitsPerDate !== null && parsedEstimate.data.visitsPerDate !== 1 ||
+              duration && durationMinutes !== configuredServiceDuration(bookedService))
+            throw new BookingError(409, "The estimate quantity does not match this request.");
+          const selectedRows = await client.query<{ id: string; position: number; profile: { weightKg?: number | null } }>(
+            `select id, position, profile from public.petsy_pets
+             where owner_id = $1 and position = any($2::integer[]) for share`,
+            [userId, selectedPetIndices],
+          );
+          const matchingPets = selectedRows.rows.length === pets.length &&
+            selectedRows.rows.every((row) => parsedEstimate.data.pets.some((pet) =>
+              pet.id === row.id && pet.weightKg === (row.profile.weightKg ?? null)));
+          if (!matchingPets || parsedEstimate.data.pets.length !== pets.length)
+            throw new BookingError(409, "Pet details changed. Refresh the estimate before requesting care.");
+          pricingSnapshot = parsedEstimate.data;
+        }
         const reserved = await client.query<ReservationRow>(reservationsSql, [
           sitterId,
         ]);
@@ -583,8 +682,9 @@ export function registerBookingRoutes(
           ownerContact: owner.rows[0].email,
           petCount: pets.length,
           pets,
+          ...(pricingSnapshot ? { pricingSnapshot } : {}),
           petDetails: pets.map((pet) => String(pet.name ?? "")).join(" · "),
-          servicePrice: service.price,
+          servicePrice: catalogBaseRate ?? service.price,
           serviceUnit: service.unit,
           serviceDurationMinutes: configuredServiceDuration(service),
           timeEnd: checked.timeEnd,
@@ -662,10 +762,10 @@ export function registerBookingRoutes(
           "select active_role from public.petsy_accounts where id = $1",
           [userId],
         );
-        if (actor.rows[0]?.active_role !== (sitterAction ? "sitter" : "owner"))
+        if (actor.rows[0]?.active_role !== (sitterAction ? "pet_sitter" : "pet_owner"))
           throw new BookingError(
             403,
-            "Choose the matching role before changing this booking.",
+            "This account role cannot change this booking.",
           );
         if (
           sitterAction
@@ -862,7 +962,7 @@ export function registerBookingRoutes(
            rated_at = now(), updated_at = now(), revision = nextval('public.petsy_booking_revision_seq')
          where id = $1 and owner_id = $2 and status = 'completed' and rating_score is null
            and exists (select 1 from public.petsy_accounts account
-                       where account.id = $2 and account.active_role = 'owner')
+                       where account.id = $2 and account.active_role = 'pet_owner')
          returning ${columns}`,
         [id, userId, parsed.data.score, parsed.data.comment],
       );
@@ -899,7 +999,7 @@ export function registerBookingRoutes(
         .status(
           !current
             ? 404
-            : current.owner_id !== userId || current.active_role !== "owner"
+            : current.owner_id !== userId || current.active_role !== "pet_owner"
               ? 403
               : 409,
         )
@@ -908,8 +1008,8 @@ export function registerBookingRoutes(
             ? "Booking unavailable."
             : current.owner_id !== userId
               ? "Only the booking owner can rate this sitter."
-              : current.active_role !== "owner"
-                ? "Choose the owner role before rating."
+              : current.active_role !== "pet_owner"
+                ? "A Pet Owner account is required to rate this booking."
                 : "This booking is not ready for a new rating.",
         });
       return;

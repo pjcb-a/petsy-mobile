@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { Screen } from "@/components/ui/Screen";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
+import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { formatPeso } from "@/features/sitters/model";
@@ -124,8 +125,9 @@ export function BookingStatusScreen({
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
           label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
         /> : null}
-        {priceSummary ? <Row label={`Estimated total · ${priceSummary.appointments} ${booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}`}
+        {priceSummary && !booking.pricingSnapshot ? <Row label={`Estimated total · ${priceSummary.appointments} ${booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}`}
           value={formatPeso(priceSummary.total)} /> : null}
+        <BookingPriceBreakdown booking={booking} />
         <Row label={booking.overnightStay ? "Nights" : "Dates"}
           value={formatBookingDates(booking.dates, booking.overnightStay)} />
         {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1

@@ -56,9 +56,16 @@ function WeeklyPatternEditor({ profile, save }: {
 
 export function SitterCalendarScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { activeSitterId } = useRole();
+  const { activeSitterId, providerClassification } = useRole();
   const { sitter: profile, saveSitter } = useProfiles();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
+  if (providerClassification === "organization") return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Organization availability</Text>
+      <Text style={styles.subtitle}>Aggregate availability and booking capacity require an approved organization policy.</Text>
+      <PrimaryButton label="Back to provider home" onPress={() => router.replace("/sitters/home")} />
+    </ScrollView>
+  </SafeAreaView>;
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -68,6 +75,7 @@ export function SitterCalendarScreen() {
           Editing {sitter?.name ?? "your profile"}. Your chosen dates and times
           {isBackendConfigured ? " sync to your shared schedule." : " appear in booking requests."}
         </Text>
+        <Text style={styles.subtitle}>Set recurring windows and date-specific changes below. Existing confirmed reservations remain recorded when availability changes.</Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/setup-profile")}

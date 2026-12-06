@@ -1,0 +1,44 @@
+import { StyleSheet, Text, View } from "react-native";
+
+import type { Booking } from "./BookingStore";
+import { formatPeso } from "@/features/sitters/model";
+import { colors, fontFamily, spacing } from "@/styles/global";
+
+export function BookingPriceBreakdown({ booking }: { booking: Booking }) {
+  const snapshot = booking.pricingSnapshot;
+  if (!snapshot) return null;
+  return <View style={styles.wrap}>
+    <Text style={styles.heading}>{booking.status === "pending" ? "Submitted estimate" :
+      booking.status === "accepted" || booking.status === "completed" ? "Accepted booking · submitted price snapshot" :
+        "Recorded price snapshot"}</Text>
+    <Text style={styles.text}>{snapshot.dates.length} care {snapshot.dates.length === 1 ? "date" : "dates"}
+      {snapshot.duration ? ` · ${snapshot.duration.value} ${snapshot.duration.unit}` : ""}</Text>
+    {snapshot.pets.map((pet, index) => <Text key={pet.id} style={styles.text}>
+      {booking.pets[index]?.name ?? "Pet"}: {pet.weightKg === null ? "weight unknown" : `${pet.weightKg} kg`}
+      {pet.classification ? ` · ${pet.classification}` : ""}
+      {pet.sizeSurchargeCentavos !== null ?
+        ` · size fee ${formatPeso(pet.sizeSurchargeCentavos / 100)}` : ""}
+    </Text>)}
+    {snapshot.lines.map((line, index) => <View key={`${line.kind}-${line.id}-${index}`} style={styles.line}>
+      <View style={styles.lineTop}>
+        <Text style={styles.lineLabel}>{line.label}</Text>
+        <Text style={styles.lineAmount}>{formatPeso(line.amountCentavos / 100)}</Text>
+      </View>
+      <Text style={styles.text}>{formatPeso(line.rateCentavos / 100)} × {line.quantityNumerator / line.quantityDenominator}
+        {` ${line.basis.join(" + ")}`}</Text>
+    </View>)}
+    <Text style={styles.total}>{booking.status === "pending" ? "Submitted estimate" : "Recorded amount"}: {snapshot.totalCentavos === null ? "Provider quotation required"
+      : formatPeso(snapshot.totalCentavos / 100)}</Text>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: spacing.xs, paddingTop: spacing.sm },
+  heading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  text: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13 },
+  line: { gap: spacing.xs, paddingVertical: spacing.xs },
+  lineTop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.sm },
+  lineLabel: { flex: 1, minWidth: 120, color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  lineAmount: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  total: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+});

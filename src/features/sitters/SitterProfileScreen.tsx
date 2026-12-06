@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
@@ -24,6 +25,10 @@ import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
+import { ProviderIndicators } from "./ProviderIndicators";
+import { petNannyLogoFallback, providerExternalLinks } from "./petNannyBranding";
+import { PublicProviderCatalog, usePublicProviderCatalog } from "./PublicProviderCatalog";
+import { SitterReviews } from "./SitterReviews";
 import { sitterLocation, useSitters } from "./useSitters";
 
 export function SitterProfileScreen({
@@ -32,11 +37,19 @@ export function SitterProfileScreen({
   sitterId: string | undefined;
 }) {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const sitter = useSitters().find((item) => item.id === sitterId);
+  const directory = useSitterDirectory();
+  const allSitterListings = useSitters();
+  const sitter = directory.publicSitters.find((item) => item.id === sitterId)
+    ?? (sitterId === CURRENT_SITTER_ID
+      ? allSitterListings.find((item) => item.id === sitterId) : undefined);
   const { user } = useAuth();
-  const { role } = useRole();
+  const { role, accountId } = useRole();
+  const publicProviderId = sitter?.id === CURRENT_SITTER_ID && accountId
+    ? `sitter-${accountId}` : sitter?.id ?? "";
+  const { catalog: publicCatalog, ready: catalogReady,
+    error: catalogError } = usePublicProviderCatalog(publicProviderId);
   const visitor = role === null;
-  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory, ratings } = useSitterDirectory();
+  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory, ratings } = directory;
   const {
     bookings,
     isReady: ratingsReady,
@@ -44,14 +57,26 @@ export function SitterProfileScreen({
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
-  const canRequest = Boolean(sitter) && (visitor || remoteListing);
+  const canRequest = sitter?.providerClassification === "independent" && (visitor || remoteListing);
+  const legacyBookingAction = catalogReady && !catalogError && !publicCatalog?.services.length;
   const [authOpen, setAuthOpen] = useState(false);
+  const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>();
   const [showScrollCue, setShowScrollCue] = useState(true);
   const cueOffset = useSharedValue(0);
   const reduceMotion = useReducedMotion();
   const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
   const returnToResults = () => router.dismissTo("/sitters");
+  const requestCatalogService = (serviceId: string) => {
+    if (role === "owner") {
+      router.push({ pathname: "/bookings/new/[id]", params: { id: sitter!.id, serviceId } });
+    } else if (!user) {
+      setSelectedCatalogServiceId(serviceId); setAuthOpen(true);
+    } else if (role === null) {
+      router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter!.id,
+        bookingServiceId: serviceId } });
+    }
+  };
 
   useEffect(() => {
     if (remoteListing) void retryAvailability();
@@ -80,6 +105,7 @@ export function SitterProfileScreen({
       </Screen>
     );
   }
+  const links = providerExternalLinks(sitter);
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
@@ -98,25 +124,39 @@ export function SitterProfileScreen({
       </Pressable>
 
       <View style={styles.identityCard}>
-        <ProfileImage uri={sitter.imageUri} name={sitter.name} kind="sitter" size={80} />
+        <ProfileImage uri={sitter.imageUri} fallbackSource={petNannyLogoFallback(sitter)} name={sitter.name}
+          kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={80} />
+        <ProviderIndicators sitter={sitter} />
         <Text style={styles.title}>{sitter.name}</Text>
         <SitterRating
           rating={rating}
           isReady={isBackendConfigured || ratingsReady}
           error={isBackendConfigured ? null : ratingsError}
           centered
+          subject={sitter.providerClassification === "organization" ? "Provider rating" : "Sitter reliability"}
         />
         <View style={styles.locationRow}>
           <Ionicons color={colors.text} name="location-outline" size={16} />
           <Text style={styles.location}>{sitterLocation(sitter)}</Text>
         </View>
         <Text style={styles.identityNote}>
-          {sitter.petTypes.join(" & ")} care · {experienceLabel(sitter)} of
-          experience
+          {sitter.providerClassification === "organization"
+            ? sitter.coverage || "Pet care services by this organization"
+            : `${sitter.petTypes.join(" & ")} care · ${experienceLabel(sitter)} of experience`}
         </Text>
+        {links.facebookUrl || links.websiteUrl ? <View style={styles.externalLinks}>
+          {links.facebookUrl ? <Pressable accessibilityRole="link" accessibilityLabel={`Open ${sitter.name} Facebook page`}
+            onPress={() => { void WebBrowser.openBrowserAsync(links.facebookUrl!); }} style={styles.externalLink}>
+            <Ionicons name="logo-facebook" size={18} color={colors.primary} /><Text style={styles.externalText}>Facebook</Text>
+          </Pressable> : null}
+          {links.websiteUrl ? <Pressable accessibilityRole="link" accessibilityLabel={`Open ${sitter.name} website`}
+            onPress={() => { void WebBrowser.openBrowserAsync(links.websiteUrl!); }} style={styles.externalLink}>
+            <Ionicons name="globe-outline" size={18} color={colors.primary} /><Text style={styles.externalText}>Website</Text>
+          </Pressable> : null}
+        </View> : null}
       </View>
 
-      <View style={styles.factGrid}>
+      {sitter.providerClassification === "independent" ? <View style={styles.factGrid}>
         <View style={styles.fact}>
           <Ionicons color={colors.primary} name="paw-outline" size={22} />
           <Text style={styles.factValue}>
@@ -145,18 +185,23 @@ export function SitterProfileScreen({
           </Text>
           <Text style={styles.factLabel}>introduction</Text>
         </View>
-      </View>
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>
-          A little about {sitter.name.split(" ")[0]}
+          {sitter.providerClassification === "organization" ? `About ${sitter.name}` : `A little about ${sitter.name.split(" ")[0]}`}
         </Text>
         <View style={styles.copyCard}>
           <Text style={styles.body}>{sitter.experience}</Text>
         </View>
       </View>
 
-      {sitter.careApproach ? (
+      {sitter.providerClassification === "organization" && sitter.petTypes?.length ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Pets cared for</Text>
+        <Text style={styles.body}>{sitter.petTypes.join(" · ")}</Text>
+      </View> : null}
+
+      {sitter.providerClassification === "independent" && sitter.careApproach ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Their care approach</Text>
           <View style={styles.copyCard}>
@@ -165,8 +210,11 @@ export function SitterProfileScreen({
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Services & rates</Text>
+      {!catalogReady ? <View style={styles.section}><LoadingState label="Loading services…" compact /></View>
+        : publicCatalog ? <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService}
+          canRequest={visitor || role === "owner"} /> : catalogError ?
+          <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
         <View style={styles.serviceList}>
           {sitter.services.map((service) => (
             <View key={service.name} style={styles.serviceCard}>
@@ -175,42 +223,52 @@ export function SitterProfileScreen({
                 <Text style={styles.serviceDescription}>
                   {service.description}
                 </Text>
-                {service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
+                {"price" in service && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
                   {serviceDurationMinutes(service)}-minute appointment
                 </Text> : null}
               </View>
-              <Text style={styles.servicePrice}>
+              {"price" in service ? <Text style={styles.servicePrice}>
                 {formatPeso(service.price)}
                 <Text style={styles.serviceUnit}> /{service.unit}</Text>
-              </Text>
+              </Text> : null}
             </View>
           ))}
         </View>
-      </View>
+      </View>}
 
-      {visitor ? <><View style={styles.section}>
+      <SitterReviews providerId={publicProviderId} />
+
+      {sitter.providerClassification === "organization" ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Request care from {sitter.name}</Text>
+        <View style={styles.copyCard}><Text style={styles.body}>
+          The organization handles individual sitter selection outside Petsy. Request details and availability will appear here after the provider&apos;s booking process is approved.
+        </Text></View>
+      </View> : visitor ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         {isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
         <View style={styles.previewNote}><Text style={styles.body}>{user ? "Finish account setup to request care." : "Sign in when you are ready to request care."}</Text></View>
-      </View><View style={styles.cta}>
-        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => user ? router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }) : setAuthOpen(true)} />
-      </View></> : role !== "owner" ? <><View style={styles.section}>
+      </View>{legacyBookingAction ? <View style={styles.cta}>
+        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => {
+          setSelectedCatalogServiceId(undefined);
+          if (user) router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } });
+          else setAuthOpen(true);
+        }} />
+      </View> : null}</> : role !== "owner" ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         {isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
-        <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Open your pet owner workspace to request care."}</Text></View>
-        {sitter.id !== CURRENT_SITTER_ID ? <PrimaryButton label="Open pet owner workspace" onPress={() => router.push({ pathname: "/settings", params: { bookingSitterId: sitter.id } })} /> : null}
+        <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Care requests require a separate Pet Owner account."}</Text></View>
       </View></> : remoteListing ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         <AvailabilityCalendar sitterId={sitter.id} />
-      </View><View style={styles.cta}>
+      </View>{legacyBookingAction ? <View style={styles.cta}>
         <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`}
           onPress={() => router.push({ pathname: "/bookings/new/[id]", params: { id: sitter.id } })} />
-      </View></> : <><View style={styles.section}>
+      </View> : null}</> : <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Availability</Text>
         <AvailabilityCalendar sitterId={sitter.id} />
       </View>
 
-      {isBackendConfigured ? <Text style={styles.identityNote}>You cannot request your own listing.</Text> : <View style={styles.cta}>
+      {isBackendConfigured ? <Text style={styles.identityNote}>You cannot request your own listing.</Text> : legacyBookingAction ? <View style={styles.cta}>
         <PrimaryButton
           label={`Request ${sitter.name.split(" ")[0]}`}
           onPress={() =>
@@ -220,7 +278,7 @@ export function SitterProfileScreen({
             })
           }
         />
-      </View>}
+      </View> : null}
       </>}
       </ScrollView>
       {canRequest && showScrollCue ? (
@@ -231,11 +289,12 @@ export function SitterProfileScreen({
       ) : null}
       <AuthPromptModal
         visible={authOpen}
-        intent={{ bookingSitterId: sitter.id }}
+        intent={{ bookingSitterId: sitter.id, bookingServiceId: selectedCatalogServiceId }}
         title="Continue to request care"
         detail="Sign in or create an account to request care from this sitter."
-        onClose={() => setAuthOpen(false)}
-        onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }); }}
+        onClose={() => { setAuthOpen(false); setSelectedCatalogServiceId(undefined); }}
+        onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: {
+          bookingSitterId: sitter.id, ...(selectedCatalogServiceId ? { bookingServiceId: selectedCatalogServiceId } : {}) } }); }}
       />
     </SafeAreaView>
   );
@@ -243,7 +302,13 @@ export function SitterProfileScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: layout.floatingNavClearance },
+  content: { flexGrow: 1, width: "100%", maxWidth: 980, alignSelf: "center",
+    paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: layout.floatingNavClearance },
+  externalLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md, marginTop: spacing.sm },
+  externalLink: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs,
+    paddingHorizontal: spacing.md, borderRadius: radius.pill, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.border },
+  externalText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   scrollCue: {
     position: "absolute", bottom: layout.floatingNavClearance + spacing.lg, alignSelf: "center",
     alignItems: "center", minWidth: 190, paddingHorizontal: spacing.lg,
@@ -348,15 +413,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing.lg,
   },
-  serviceList: { gap: spacing.sm },
+  serviceList: { overflow: "hidden", borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.card, backgroundColor: colors.surface },
   serviceCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     padding: spacing.lg,
   },
   serviceDetails: { flex: 1, gap: 4 },

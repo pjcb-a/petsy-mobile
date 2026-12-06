@@ -34,7 +34,8 @@ test("business inquiries require an owner session and reach only the business in
     query: async (sql: string, values?: unknown[]) => {
       if (sql.includes("from auth.users")) return { rows: [{ email: `${values?.[0]}@example.com` }] };
       if (sql.includes("insert into public.petsy_email_outbox")) { emailEvents.push(values?.[0] as string); return { rows: [] }; }
-      if (sql.includes("select active_role")) return { rows: [{ active_role: values?.[0] === ownerId ? "owner" : "pet-business" }] };
+      if (sql.includes("select active_role")) return { rows: [{ active_role: values?.[0] === ownerId ? "pet_owner" : "pet_business_owner", migration_resolution_required: false }] };
+      if (sql.includes("select public.petsy_provider_public_eligible")) return { rows: [{ eligible: true }] };
       if (sql.includes("select name, email from public.petsy_owner_profiles")) return { rows: [{ name: "Nina", email: "nina@example.com" }] };
       if (sql.includes("select name, services from public.petsy_businesses")) return { rows: [{ name: "Paws and Co.", services: [{ id: "grooming", name: "Grooming" }] }] };
       if (sql.includes("insert into public.petsy_business_inquiries")) { writes.push(values ?? []); return { rows: [row] }; }
@@ -88,7 +89,7 @@ test("business inquiries require an owner session and reach only the business in
     const handle = (token: string) => fetch(`${base}/v1/me/business/inquiries/${row.id}/handled`, {
       method: "PUT", headers: { Authorization: `Bearer ${token}` },
     });
-    assert.equal((await handle("owner")).status, 404);
+    assert.equal((await handle("owner")).status, 403);
     const updated = await handle("business");
     assert.equal(updated.status, 200);
     assert.equal((await updated.json() as { pendingCount: number }).pendingCount, 0);

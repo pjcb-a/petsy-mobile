@@ -1,5 +1,7 @@
 # Petsy product flows
 
+**Current implementation only.** The [Petsy V2 specification](v2/README.md) supersedes conflicting role, onboarding, and provider requirements for future phases.
+
 Petsy opens to a public visitor catalog. People can browse published sitter and business listings and read profiles without signing in. The informational landing page remains at `/about`. A sitter booking or business inquiry prompts the existing sign-in form at the point of action and continues with the selected listing after authentication and owner setup. A new signed-in account chooses where to begin and completes that profile. The same account can later start another workspace. Starting a provider workspace asks for confirmation, then opens the existing sitter or business profile form. Returning to a completed workspace restores its saved profile. Settings shows the active workspace, lets the member open another workspace, and offers sign-out.
 
 ## Pet owner
