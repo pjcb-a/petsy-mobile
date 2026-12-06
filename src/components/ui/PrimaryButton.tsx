@@ -10,6 +10,8 @@ type PrimaryButtonProps = {
   onPress?: () => void;
   disabled?: boolean;
   busy?: boolean;
+  variant?: "primary" | "outline";
+  hoverScale?: number;
 };
 
 export function PrimaryButton({
@@ -17,9 +19,12 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   busy = false,
+  variant = "primary",
+  hoverScale = 1,
 }: PrimaryButtonProps) {
   const isDisabled = disabled || busy || !onPress;
   const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
 
   return (
     <MotionPressable
@@ -27,16 +32,21 @@ export function PrimaryButton({
       accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       onPress={onPress}
+      hoverScale={hoverScale}
+      onHoverIn={variant === "outline" ? () => setHovered(true) : undefined}
+      onHoverOut={variant === "outline" ? () => setHovered(false) : undefined}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={[
         styles.button,
+        variant === "outline" && styles.outline,
+        variant === "outline" && hovered && styles.outlineHovered,
         isDisabled && styles.disabled,
         focused && styles.focused,
       ]}
     >
-      {busy ? <ActivityIndicator color={colors.textOnPrimary} size="small" /> : null}
-      <Text style={styles.label}>{label}</Text>
+      {busy ? <ActivityIndicator color={variant === "outline" ? colors.primary : colors.textOnPrimary} size="small" /> : null}
+      <Text style={[styles.label, variant === "outline" && styles.outlineLabel]}>{label}</Text>
     </MotionPressable>
   );
 }
@@ -55,6 +65,9 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.45,
   },
+  outline: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface },
+  outlineHovered: { backgroundColor: colors.primarySoft },
+  outlineLabel: { color: colors.primary },
   focused: { borderWidth: 2, borderColor: colors.secondary },
   label: {
     color: colors.textOnPrimary,
