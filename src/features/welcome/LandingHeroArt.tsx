@@ -28,7 +28,7 @@ export function LandingHeroArt({ large }: { large: boolean }) {
 
 const styles = StyleSheet.create({
   art: { width: "100%", height: 340, maxWidth: 560, alignSelf: "center", overflow: "hidden", borderRadius: 32, backgroundColor: "#E7F2EF" },
-  artLarge: { width: "46%", height: 520 },
+  artLarge: { width: "100%", height: 520 },
   sun: { position: "absolute", width: 280, height: 280, right: -16, bottom: -44, borderRadius: radius.pill, backgroundColor: "#FBC75C" },
   sunLarge: { width: 410, height: 410, right: -52, bottom: -80 },
   topLabel: { position: "absolute", top: spacing.xl, left: spacing.xl, flexDirection: "row", alignItems: "center", gap: spacing.sm, zIndex: 1 },

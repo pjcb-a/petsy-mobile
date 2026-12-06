@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeInDown, FadeOutUp, interpolateColor, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { MotionPressable } from "@/components/ui/MotionPressable";
@@ -22,8 +24,11 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { LandingHeroArt } from "./LandingHeroArt";
+import { LandingFooter } from "./LandingFooter";
 import { LandingMapArt } from "./LandingMapArt";
+import { LandingProviderRecruitment } from "./LandingProviderRecruitment";
 import { LandingReviews } from "./LandingReviews";
+import { LandingViewportReveal } from "./LandingViewportReveal";
 import { PetNannyLandingSection } from "./PetNannyLandingSection";
 
 const sunny = "#FBC75C";
@@ -51,7 +56,7 @@ const steps = [
 ] as const;
 
 export function WelcomeScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const desktop = width >= 900;
   const narrow = width < 360;
   const compactDesktop = desktop && width < 1100;
@@ -75,118 +80,177 @@ export function WelcomeScreen() {
             : "/sign-in";
   const scroll = useRef<ScrollView>(null);
   const [exploreOffset, setExploreOffset] = useState(0);
+  const [providerOffset, setProviderOffset] = useState(0);
   const [howOffset, setHowOffset] = useState(0);
-  const scrollTo = (offset: number) =>
+  const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<"explore" | "how">("explore");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [primaryHovered, setPrimaryHovered] = useState(false);
+  const [secondaryHovered, setSecondaryHovered] = useState(false);
+  const [primaryFocused, setPrimaryFocused] = useState(false);
+  const [secondaryFocused, setSecondaryFocused] = useState(false);
+  const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>({});
+  const revealPositions = useRef<Record<string, number>>({});
+  const revealed = useRef(new Set<string>());
+  const scrollPosition = useRef(0);
+  const reduceMotion = useReducedMotion();
+  const headerProgress = useSharedValue(0);
+  const primaryProgress = useSharedValue(0);
+  const secondaryProgress = useSharedValue(0);
+  useEffect(() => { headerProgress.set(withTiming(scrolled ? 1 : 0, { duration: reduceMotion ? 0 : 180 })); }, [headerProgress, reduceMotion, scrolled]);
+  useEffect(() => { primaryProgress.set(withTiming(primaryHovered || primaryFocused ? 1 : 0, { duration: reduceMotion ? 0 : 170 })); }, [primaryFocused, primaryHovered, primaryProgress, reduceMotion]);
+  useEffect(() => { secondaryProgress.set(withTiming(secondaryHovered || secondaryFocused ? 1 : 0, { duration: reduceMotion ? 0 : 170 })); }, [secondaryFocused, secondaryHovered, secondaryProgress, reduceMotion]);
+  const headerStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(headerProgress.get(), [0, 1], [colors.background, colors.surface]),
+    shadowOpacity: headerProgress.get() * 0.1,
+    elevation: headerProgress.get() * 5,
+  }));
+  const primaryHoverStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(primaryProgress.get(), [0, 1], [colors.primary, colors.primaryHover]),
+  }));
+  const secondaryHoverStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(secondaryProgress.get(), [0, 1], [colors.background, colors.primarySoft]),
+  }));
+  const revealInView = (scrollY: number) => {
+    if (Platform.OS === "web") return;
+    const threshold = scrollY + Math.max(220, height - 140);
+    const newlyVisible = Object.entries(revealPositions.current)
+      .filter(([key, top]) => top <= threshold && !revealed.current.has(key))
+      .map(([key]) => key);
+    if (!newlyVisible.length) return;
+    newlyVisible.forEach((key) => revealed.current.add(key));
+    setVisibleSections((current) => Object.fromEntries([...Object.keys(current), ...newlyVisible].map((key) => [key, true])));
+  };
+  const registerReveal = (key: string, top: number) => {
+    revealPositions.current[key] = top;
+    revealInView(scrollPosition.current);
+  };
+  const scrollTo = (offset: number) => {
+    setMenuOpen(false);
     scroll.current?.scrollTo({
       y: Math.max(0, offset - spacing.xl),
       animated: true,
     });
+  };
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.scrollContent}>
-        <View style={[styles.shell, desktop && styles.shellDesktop]}>
-          <View style={styles.header}>
+      <Animated.View style={[styles.stickyHeader, headerStyle]}>
+        <View style={[styles.header, desktop && styles.headerDesktop]}>
             <PetsyLogo variant="primary" showWordmark />
             {desktop ? (
               <View style={styles.headerLinks}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => scrollTo(exploreOffset)}
-                  style={styles.navLink}
-                >
-                  <Text style={styles.navText}>Explore</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => scrollTo(howOffset)}
-                  style={styles.navLink}
-                >
-                  <Text style={styles.navText}>How it works</Text>
-                </Pressable>
+                <LandingNavLink label="Explore" active={activeSection === "explore"} onPress={() => scrollTo(exploreOffset)} />
+                <LandingNavLink label="How it works" active={activeSection === "how"} onPress={() => scrollTo(howOffset)} />
               </View>
             ) : null}
-            <MotionPressable
-              accessibilityRole="button"
-              onPress={() => router.push(accountRoute as Href)}
-              style={styles.signIn}
-            >
-              <Text style={styles.signInText}>
-                {role ? "My workspace" : user ? "Finish setup" : "Sign in"}
-              </Text>
-            </MotionPressable>
+            <View style={styles.headerActions}>
+              {desktop ? <MotionPressable accessibilityRole="button" accessibilityLabel={user ? "Provider opportunities" : "Become a Provider"} hoverScale={1.025} onPress={() => router.push("/providers" as Href)} style={styles.providerHeaderAction}>
+                <Text style={styles.providerHeaderText}>{user ? "Provider opportunities" : "Become a Provider"}</Text>
+                <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
+              </MotionPressable> : null}
+              <MotionPressable accessibilityRole="button" onPress={() => router.push(accountRoute as Href)} style={styles.signIn}>
+                <Text style={styles.signInText}>{role ? "My workspace" : user ? "Finish setup" : "Sign in"}</Text>
+              </MotionPressable>
+              {!desktop ? <MotionPressable accessibilityRole="button" accessibilityLabel={menuOpen ? "Close navigation menu" : "Open navigation menu"} accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen((open) => !open)} style={styles.menuToggle}>
+                <Ionicons name={menuOpen ? "close" : "menu"} size={23} color={colors.primary} />
+              </MotionPressable> : null}
+            </View>
           </View>
-
+          {!desktop && menuOpen ? <Animated.View entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)} exiting={FadeOutUp.duration(160).reduceMotion(ReduceMotion.System)} style={styles.mobileMenu}>
+            <LandingNavLink label="Explore" active={activeSection === "explore"} onPress={() => scrollTo(exploreOffset)} />
+            <LandingNavLink label="How it works" active={activeSection === "how"} onPress={() => scrollTo(howOffset)} />
+            <LandingNavLink label="Provider opportunities" active={false} onPress={() => scrollTo(providerOffset)} />
+            <LandingNavLink label={user ? "Business onboarding information" : "Apply as a Pet Business"} active={false} onPress={() => { setMenuOpen(false); router.push((user ? "/providers" : "/providers/business/register") as Href); }} />
+            <MotionPressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push("/providers" as Href); }} style={styles.mobileProviderAction}>
+              <Text style={styles.providerHeaderText}>{user ? "Provider opportunities" : "Become a Provider"}</Text>
+              <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
+            </MotionPressable>
+          </Animated.View> : null}
+      </Animated.View>
+      <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.scrollContent} scrollEventThrottle={16} onScroll={(event) => {
+        const y = event.nativeEvent.contentOffset.y;
+        scrollPosition.current = y;
+        revealInView(y);
+        setScrolled(y > 12);
+        setActiveSection(howOffset > 0 && y >= howOffset - 180 ? "how" : "explore");
+      }}>
+        <View style={[styles.shell, desktop && styles.shellDesktop]}>
           <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <MotionReveal
-              style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}
-            >
-              <View style={styles.eyebrow}>
+            <View style={[styles.heroCopy, desktop && styles.heroCopyDesktop]}>
+              <View pointerEvents="none" accessible={false} style={styles.heroPaw}><Ionicons name="paw-outline" size={56} color={colors.primarySoft} /></View>
+              <MotionReveal style={styles.eyebrow}>
                 <View style={styles.eyebrowDot} />
                 <Text style={styles.eyebrowText}>PET CARE, CLOSE TO HOME</Text>
-              </View>
-              <Text
-                accessibilityRole="header"
-                style={[
-                  styles.heroTitle,
-                  narrow && styles.heroTitleNarrow,
-                  desktop && styles.heroTitleDesktop,
-                  compactDesktop && styles.heroTitleCompactDesktop,
-                ]}
-              >
-                Pet care made{"\n"}
-                <Text style={styles.heroAccent}>closer to home.</Text>
-              </Text>
-              <Text style={styles.heroDescription}>
-                Petsy brings pet sitting and local pet businesses together. Explore trusted care, compare services, and plan around your pet.
-              </Text>
-              <View
-                style={[
-                  styles.heroActions,
-                  !desktop && styles.heroActionsMobile,
-                ]}
-              >
-                <MotionPressable
-                  accessibilityRole="button"
-                  onPress={() => router.push("/sitters")}
+              </MotionReveal>
+              <MotionReveal delay={80}>
+                <Text
+                  accessibilityRole="header"
                   style={[
-                    styles.primaryAction,
-                    !desktop && styles.primaryActionMobile,
+                    styles.heroTitle,
+                    narrow && styles.heroTitleNarrow,
+                    desktop && styles.heroTitleDesktop,
+                    compactDesktop && styles.heroTitleCompactDesktop,
                   ]}
                 >
-                  <Text style={styles.primaryActionText}>
-                    Discover pet sitting
-                  </Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={19}
-                    color={colors.textOnPrimary}
-                  />
-                </MotionPressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push("/stores")}
-                  style={styles.secondaryAction}
-                >
-                  <Text style={styles.secondaryActionText}>Explore pet businesses</Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={16}
-                    color={colors.primary}
-                  />
-                </Pressable>
-              </View>
-              {!user ? <Pressable accessibilityRole="link" onPress={() => router.push("/sign-up")} style={styles.ownerLink}>
+                  Pet care made{"\n"}
+                  <Text style={styles.heroAccent}>closer to home.</Text>
+                </Text>
+              </MotionReveal>
+              <MotionReveal delay={160}>
+                <Text style={styles.heroDescription}>
+                  Petsy brings pet sitting and local pet businesses together. Explore trusted care, compare services, and plan around your pet.
+                </Text>
+              </MotionReveal>
+              <MotionReveal delay={240}>
+                <View style={[styles.heroActions, !desktop && styles.heroActionsMobile]}>
+                  <Animated.View style={[styles.primaryActionShell, !desktop && styles.primaryActionMobile, primaryHoverStyle]}>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      onPress={() => router.push("/sitters")}
+                      onHoverIn={() => setPrimaryHovered(true)}
+                      onHoverOut={() => setPrimaryHovered(false)}
+                      onFocus={() => setPrimaryFocused(true)}
+                      onBlur={() => setPrimaryFocused(false)}
+                      style={[styles.primaryAction, primaryFocused && styles.actionFocused]}
+                    >
+                      <Text style={styles.primaryActionText}>Discover pet sitting</Text>
+                      <Ionicons name="arrow-forward" size={19} color={colors.textOnPrimary} />
+                    </MotionPressable>
+                  </Animated.View>
+                  <Animated.View style={[styles.secondaryActionShell, secondaryHoverStyle]}>
+                    <MotionPressable
+                      accessibilityRole="button"
+                      onPress={() => router.push("/stores")}
+                      onHoverIn={() => setSecondaryHovered(true)}
+                      onHoverOut={() => setSecondaryHovered(false)}
+                      onFocus={() => setSecondaryFocused(true)}
+                      onBlur={() => setSecondaryFocused(false)}
+                      style={[styles.secondaryAction, secondaryFocused && styles.actionFocused]}
+                    >
+                      <Text style={styles.secondaryActionText}>Explore pet businesses</Text>
+                      <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+                    </MotionPressable>
+                  </Animated.View>
+                </View>
+              </MotionReveal>
+              {!user ? <MotionReveal delay={320}><Pressable accessibilityRole="link" onPress={() => router.push("/sign-up")} style={styles.ownerLink}>
                 <Text style={styles.ownerLinkText}>New to Petsy? Register as a Pet Owner</Text>
-              </Pressable> : null}
-            </MotionReveal>
-            <LandingHeroArt large={desktop} />
+              </Pressable></MotionReveal> : null}
+              <MotionReveal delay={360}><MotionPressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)} style={styles.heroProviderLink}>
+                <Ionicons name="briefcase-outline" size={18} color={colors.primary} />
+                <Text style={styles.ownerLinkText}>{user ? "Provider opportunities" : "Become a Provider"}</Text>
+                <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+              </MotionPressable></MotionReveal>
+            </View>
+            <MotionReveal delay={280} style={[styles.heroArtReveal, desktop && styles.heroArtRevealDesktop]}><LandingHeroArt large={desktop} /></MotionReveal>
           </View>
 
           <View
-            onLayout={(event) => setExploreOffset(event.nativeEvent.layout.y)}
+            onLayout={(event) => { const y = event.nativeEvent.layout.y; setExploreOffset(y); registerReveal("explore", y); }}
             style={[styles.explore, desktop && styles.exploreDesktop]}
           >
+            <LandingViewportReveal nativeVisible={!!visibleSections.explore} variant="up">
             <View style={styles.sectionHeading}>
               <Text style={styles.sectionEyebrow}>EXPLORE PETSY</Text>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -196,12 +260,15 @@ export function WelcomeScreen() {
                 People and places for everyday pet life in Naga.
               </Text>
             </View>
+            </LandingViewportReveal>
             <View
               style={[styles.pathCards, desktop && styles.pathCardsDesktop]}
             >
+              <LandingViewportReveal nativeVisible={!!visibleSections.explore} variant="left" delay={90} style={desktop && styles.pathCardRevealDesktop}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Explore pet sitters"
+                hoverScale={1.012}
                 onPress={() => router.push("/sitters")}
                 style={styles.pathCard}
               >
@@ -225,9 +292,12 @@ export function WelcomeScreen() {
                   </View>
                 </View>
               </MotionPressable>
+              </LandingViewportReveal>
+              <LandingViewportReveal nativeVisible={!!visibleSections.explore} variant="right" delay={170} style={desktop && styles.pathCardRevealDesktop}>
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Explore pet businesses"
+                hoverScale={1.012}
                 onPress={() => router.push("/stores")}
                 style={styles.pathCard}
               >
@@ -265,15 +335,25 @@ export function WelcomeScreen() {
                   </View>
                 </View>
               </MotionPressable>
+              </LandingViewportReveal>
             </View>
           </View>
 
-          <PetNannyLandingSection provider={petNanny} desktop={desktop} />
+          <View onLayout={(event) => registerReveal("partner", event.nativeEvent.layout.y)}>
+            <LandingViewportReveal nativeVisible={!!visibleSections.partner} variant="scale">
+              <PetNannyLandingSection provider={petNanny} desktop={desktop} nativeVisible={!!visibleSections.partner} />
+            </LandingViewportReveal>
+          </View>
+
+          <View onLayout={(event) => { const y = event.nativeEvent.layout.y; setProviderOffset(y); registerReveal("provider", y); }}>
+            <LandingProviderRecruitment desktop={desktop} visible={!!visibleSections.provider} existingAccount={Boolean(user)} />
+          </View>
 
           <View
-            onLayout={(event) => setHowOffset(event.nativeEvent.layout.y)}
+            onLayout={(event) => { const y = event.nativeEvent.layout.y; setHowOffset(y); registerReveal("how", y); }}
             style={[styles.how, desktop && styles.howDesktop]}
           >
+            <LandingViewportReveal nativeVisible={!!visibleSections.how} variant="up">
             <View style={styles.howHeading}>
               <Text style={styles.sectionEyebrow}>HOW IT WORKS</Text>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -283,10 +363,11 @@ export function WelcomeScreen() {
                 Four simple steps, from discovery to provider confirmation.
               </Text>
             </View>
+            </LandingViewportReveal>
             <View style={[styles.steps, desktop && styles.stepsDesktop]}>
               {steps.map((step, index) => (
+                <LandingViewportReveal key={step.title} nativeVisible={!!visibleSections.how} delay={70 + index * 70} variant="up" style={desktop && styles.stepRevealDesktop}>
                 <View
-                  key={step.title}
                   style={[
                     styles.step,
                     desktop && styles.stepDesktop,
@@ -307,25 +388,19 @@ export function WelcomeScreen() {
                   <Text style={styles.stepTitle}>{step.title}</Text>
                   <Text style={styles.stepDetail}>{step.detail}</Text>
                 </View>
+                </LandingViewportReveal>
               ))}
             </View>
           </View>
 
-          <LandingReviews desktop={desktop} />
-
-          <View style={[styles.providerEntry, desktop && styles.providerEntryDesktop]}>
-            <View style={styles.providerEntryCopy}>
-              <Text style={styles.sectionEyebrow}>GROW WITH PETSY</Text>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Offer care or grow your pet business.</Text>
-              <Text style={styles.sectionDescription}>Pet Business Owners can apply through dedicated onboarding. Pet Sitter applications are currently closed to the public; learn about future opportunities.</Text>
-            </View>
-            <MotionPressable accessibilityRole="button" onPress={() => router.push("/providers" as Href)} style={styles.providerEntryAction}>
-              <Text style={styles.primaryActionText}>Explore provider opportunities</Text>
-              <Ionicons name="arrow-forward" size={18} color={colors.textOnPrimary} />
-            </MotionPressable>
+          <View onLayout={(event) => registerReveal("reviews", event.nativeEvent.layout.y)}>
+            <LandingViewportReveal nativeVisible={!!visibleSections.reviews} variant="up">
+              <LandingReviews desktop={desktop} />
+            </LandingViewportReveal>
           </View>
 
-          <View style={[styles.closing, desktop && styles.closingDesktop]}>
+          <View onLayout={(event) => registerReveal("closing", event.nativeEvent.layout.y)} style={[styles.closing, desktop && styles.closingDesktop]}>
+            <LandingViewportReveal nativeVisible={!!visibleSections.closing} variant="up" style={desktop && styles.revealCopyDesktop}>
             <View style={styles.closingCopy}>
               <Text style={styles.closingEyebrow}>READY WHEN YOU ARE</Text>
               <Text accessibilityRole="header" style={styles.closingTitle}>
@@ -336,6 +411,8 @@ export function WelcomeScreen() {
                 care.
               </Text>
             </View>
+            </LandingViewportReveal>
+            <LandingViewportReveal nativeVisible={!!visibleSections.closing} delay={100} variant="scale">
             <MotionPressable
               accessibilityRole="button"
               onPress={() => router.push("/browse")}
@@ -344,24 +421,46 @@ export function WelcomeScreen() {
               <Text style={styles.closingActionText}>Explore Petsy</Text>
               <Ionicons name="arrow-forward" size={18} color={colors.text} />
             </MotionPressable>
+            </LandingViewportReveal>
           </View>
-          <View style={styles.footer}>
-            <PetsyLogo variant="primary" size={30} showWordmark />
-            <View style={styles.footerLinks}>
-              <Pressable accessibilityRole="link" onPress={() => router.push("/sitters")}><Text style={styles.footerLink}>Pet sitting</Text></Pressable>
-              <Pressable accessibilityRole="link" onPress={() => router.push("/stores")}><Text style={styles.footerLink}>Pet businesses</Text></Pressable>
-              <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)}><Text style={styles.footerLink}>For providers</Text></Pressable>
-              <Pressable accessibilityRole="link" onPress={() => router.push(accountRoute as Href)}><Text style={styles.footerLink}>{role ? "My workspace" : "Sign in"}</Text></Pressable>
-            </View>
-          </View>
+        </View>
+        <View onLayout={(event) => registerReveal("footer", event.nativeEvent.layout.y)}>
+          <LandingFooter
+            nativeVisible={!!visibleSections.footer}
+            petNanny={petNanny}
+            existingAccount={Boolean(user)}
+            onBackToTop={() => scrollTo(0)}
+            onProviderOpportunities={() => scrollTo(providerOffset)}
+          />
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function LandingNavLink({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const progress = useSharedValue(active ? 1 : 0);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => { progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 })); }, [active, progress, reduceMotion]);
+  const underlineStyle = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ scaleX: progress.get() }] }));
+  return <MotionPressable
+    accessibilityRole="button"
+    accessibilityState={{ selected: active }}
+    onPress={onPress}
+    onHoverIn={() => progress.set(withTiming(1, { duration: reduceMotion ? 0 : 180 }))}
+    onHoverOut={() => progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 }))}
+    onFocus={() => progress.set(withTiming(1, { duration: reduceMotion ? 0 : 180 }))}
+    onBlur={() => progress.set(withTiming(active ? 1 : 0, { duration: reduceMotion ? 0 : 180 }))}
+    style={styles.navLink}
+  >
+    <Text style={[styles.navText, active && styles.navTextActive]}>{label}</Text>
+    <Animated.View style={[styles.navUnderline, underlineStyle]} />
+  </MotionPressable>;
+}
+
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   shell: {
     width: "100%",
@@ -371,26 +470,48 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   shellDesktop: { paddingHorizontal: spacing.xxxl },
+  stickyHeader: {
+    zIndex: 2,
+    shadowColor: colors.text,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
   header: {
-    minHeight: 76,
+    width: "100%",
+    maxWidth: 1200,
+    alignSelf: "center",
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: spacing.lg,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  headerLinks: { flexDirection: "row", alignItems: "center", gap: spacing.xxl },
+  headerDesktop: { minHeight: 80, paddingHorizontal: spacing.xxxl, gap: spacing.xl },
+  headerLinks: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   navLink: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   navText: {
     color: colors.textMuted,
     fontFamily: fontFamily.bold,
     fontSize: 13,
   },
+  navTextActive: { color: colors.primary },
+  navUnderline: { height: 2, borderRadius: radius.pill, backgroundColor: colors.primary, marginTop: 2 },
+  providerHeaderAction: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm,
+    paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.primary },
+  providerHeaderText: { color: colors.textOnPrimary, fontFamily: fontFamily.extrabold, fontSize: 13 },
+  menuToggle: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
+  mobileMenu: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.xs,
+    backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
+  mobileProviderAction: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
+    marginTop: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.primary },
   signIn: {
     minHeight: 44,
     alignItems: "center",
@@ -415,8 +536,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.massive,
     paddingBottom: spacing.section,
   },
-  heroCopy: { gap: spacing.lg },
+  heroCopy: { gap: spacing.lg, position: "relative" },
   heroCopyDesktop: { flex: 1 },
+  heroPaw: { position: "absolute", top: -spacing.xxl, right: spacing.sm, opacity: 0.7 },
+  heroArtReveal: { width: "100%", alignSelf: "center" },
+  heroArtRevealDesktop: { width: "46%" },
   eyebrow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   eyebrowDot: {
     width: 9,
@@ -463,6 +587,7 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     gap: spacing.sm,
   },
+  primaryActionShell: { borderRadius: radius.pill },
   primaryAction: {
     minHeight: 54,
     flexDirection: "row",
@@ -471,17 +596,17 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingHorizontal: spacing.xxl,
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
   },
   primaryActionMobile: { width: "100%" },
+  actionFocused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: "solid" },
   primaryActionText: {
     color: colors.textOnPrimary,
     fontFamily: fontFamily.extrabold,
     fontSize: 15,
   },
+  secondaryActionShell: { alignSelf: "flex-start", borderRadius: radius.pill },
   secondaryAction: {
     minHeight: 44,
-    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
@@ -493,6 +618,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   ownerLink: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  heroProviderLink: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   ownerLinkText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   explore: { paddingVertical: spacing.xxxl, gap: spacing.xxxl },
   exploreDesktop: { paddingVertical: spacing.section },
@@ -517,17 +643,9 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   pathCards: { gap: spacing.lg },
-  providerEntry: { gap: spacing.xxl, padding: spacing.xxl, marginTop: spacing.xxxl,
-    borderRadius: radius.modal, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  providerEntryDesktop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  providerEntryCopy: { flex: 1, gap: spacing.sm },
-  providerEntryAction: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
-    paddingHorizontal: spacing.xl, borderRadius: radius.pill, backgroundColor: colors.primary },
-  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
-    gap: spacing.lg, paddingVertical: spacing.xxxl },
-  footerLinks: { flexDirection: "row", flexWrap: "wrap", gap: spacing.lg },
-  footerLink: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   pathCardsDesktop: { flexDirection: "row" },
+  pathCardRevealDesktop: { flex: 1 },
+  revealCopyDesktop: { flex: 1 },
   pathCard: {
     flex: 1,
     overflow: "hidden",
@@ -608,20 +726,21 @@ const styles = StyleSheet.create({
     marginVertical: spacing.xxxl,
     padding: spacing.xxl,
     borderRadius: radius.modal,
-    backgroundColor: "#EAF4F1",
+    backgroundColor: colors.surfaceMuted,
   },
   howDesktop: { marginVertical: spacing.section, padding: spacing.massive },
   howHeading: { gap: spacing.sm },
   steps: { gap: spacing.lg },
   stepsDesktop: { flexDirection: "row", gap: 0 },
+  stepRevealDesktop: { flex: 1 },
   step: { flex: 1, gap: spacing.sm },
   stepDesktop: { paddingHorizontal: spacing.xxl },
   stepMobileDivider: {
     paddingTop: spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: "#C9E1DA",
+    borderTopColor: colors.borderStrong,
   },
-  stepDesktopDivider: { borderLeftWidth: 1, borderLeftColor: "#C9E1DA" },
+  stepDesktopDivider: { borderLeftWidth: 1, borderLeftColor: colors.borderStrong },
   stepTop: {
     flexDirection: "row",
     alignItems: "center",

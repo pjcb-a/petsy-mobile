@@ -25,6 +25,7 @@ export function LandingReviews({ desktop }: { desktop: boolean }) {
     <View style={[styles.cards, desktop && styles.cardsDesktop]}>
       {visible.map((review) => <MotionPressable
         key={review.id}
+        hoverScale={1.012}
         accessibilityRole="button"
         accessibilityLabel={`Read ${review.reviewerName}'s review of ${published.get(review.businessId)?.name}`}
         onPress={() => router.push({ pathname: "/stores/[id]", params: { id: review.businessId } })}
