@@ -202,6 +202,8 @@ function ReadySitterProfileForm({
   const [name, setName] = useState(source?.name || registeredName);
   const [address, setAddress] = useState(source?.address ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
+  const [websiteUrl, setWebsiteUrl] = useState(source?.websiteUrl ?? "");
+  const [facebookUrl, setFacebookUrl] = useState(source?.facebookUrl ?? "");
   const [imageUri, setImageUri] = useState(source?.imageUri ?? null);
   const [photoPath, setPhotoPath] = useState(source?.photoPath ?? null);
   const [pickingImage, setPickingImage] = useState(false);
@@ -425,6 +427,8 @@ function ReadySitterProfileForm({
         name: name.trim(),
         address: address.trim(),
         description: description.trim(),
+        websiteUrl: websiteUrl.trim() || undefined,
+        facebookUrl: facebookUrl.trim() || undefined,
         imageUri,
         photoPath,
         schedule,
@@ -524,6 +528,8 @@ function ReadySitterProfileForm({
           multiline
           error={errors.description}
         />
+        <Field label="Website (optional, https://)" value={websiteUrl} onChange={setWebsiteUrl} placeholder="https://example.com" />
+        <Field label="Facebook page (optional, https://)" value={facebookUrl} onChange={setFacebookUrl} placeholder="https://www.facebook.com/..." />
         <PetSelectField
           label="Years of experience"
           value={experienceYears}

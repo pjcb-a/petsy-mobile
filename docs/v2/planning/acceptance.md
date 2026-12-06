@@ -124,6 +124,15 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] 07R.4: Eligible public cards and profiles use the latest valid catalog; catalog-backed new estimates use that version and material in-progress changes require customer review. The backend rejects stale or bypassed catalog submissions, preserves recorded snapshots, and retains provider authorization and Admin onboarding review. Organization requests remain gated by O-01–O-04/O-08.
 - [ ] Verify the 07R.4 customer review UI, public pricing, current booking amounts, Admin oversight, and historical snapshots on devices against a migrated staging backend.
 
+## Phase 08 — direct pricing UI amendment
+
+- [x] 08A: `/about` presents pet sitting and business discovery, Pet Owner registration, an official-logo Pet Nanny introduction, four customer steps, provider onboarding, and a footer. Partner badges and live service prices depend on an eligible provider profile and effective catalog; otherwise the supplied service list is explicitly a preview without rates or booking actions. Public sitter applications and organization requests remain closed.
+- [ ] 08A: Verify the landing rate on Android, iOS, and web against a migrated backend after a provider pricing change.
+- [ ] 08B: Check effective fixed, starting, range, and quotation labels alongside classification, verification, partnership, weight guides, and service-limited extras; reuse prior profile work.
+- [ ] 08C: Check itemized current estimates, changed-price review, snapshot integrity, and the approved no-charge treatment of additional-pet policies.
+- [ ] 08D: Check direct own-service Pet Sitter editing, Admin read-only pricing oversight, retained onboarding/status controls, and no inferred Pet Business Owner pricing permission.
+- [ ] 08E: Check for obsolete pricing approval copy or actions and preserve shared branding, responsive navigation, and notification access.
+
 ## Later — hybrid expansion
 
 - [ ] Independent sitter onboarding is launched only after O-05 is decided and its own acceptance criteria are added.

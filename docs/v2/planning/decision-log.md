@@ -74,6 +74,11 @@ The [finalized account and provider state policy](../requirements/provider-statu
 
 - The staged public catalog and discovery summary use the latest valid provider version. Compatible independent-sitter bookings use that version's fixed whole-peso base rate, require a current estimate, and prompt customer review when a fresh estimate differs. Legacy services without an active catalog entry retain their existing path. This implementation does not approve an additional-pet charge, a Pet Nanny request policy, or booking-specific quotation transitions.
 
+## Phase 08 UI amendment (2026-12-06)
+
+- **Approved:** carry the direct Pet Sitter pricing policy through landing, discovery/profile, booking, and role workspace UI. Public copy shows effective advertised rates without implying Admin price approval. Pet Sitter pricing controls save directly after validation; Admin pricing access remains read only, while provider onboarding and status oversight remain unchanged. Do not extend this policy to Pet Business Owner pricing.
+- The user selected **08A landing page** as the current implementation subphase and supplied the [redesign brief](../design/redesign-brief.md). The user supplied Pet Nanny's official logo and external Facebook and website URLs for the landing presentation. Production provider identity, badges, prices, and profile actions still require authorized record data. Other Phase 08 subphases remain unimplemented.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.

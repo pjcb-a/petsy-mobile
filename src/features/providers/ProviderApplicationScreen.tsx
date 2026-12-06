@@ -17,6 +17,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 type Application = { id: string; application_status: string; submitted_at: string | null };
 type OrganizationProfile = { name: string; address: string; description: string;
+  websiteUrl?: string; facebookUrl?: string;
   coverage?: string; photoPath?: string | null; services?: { name: string; description: string }[] };
 type ApplicationResponse = { application: Application | null; providerClassification: string | null;
   organizationProfile: OrganizationProfile | null;
@@ -75,7 +76,10 @@ export function ProviderApplicationScreen() {
         uploaded = await uploadProviderProfileImage("sitter", accountId, organizationImage);
       const previous = record?.organizationProfile?.photoPath;
       await apiRequest("/v1/me/provider-organization", { method: "PUT", body: JSON.stringify({
-        ...organization, photoPath: uploaded ?? (organizationImageChanged ? null : organization.photoPath ?? null),
+        ...organization,
+        websiteUrl: organization.websiteUrl?.trim() || undefined,
+        facebookUrl: organization.facebookUrl?.trim() || undefined,
+        photoPath: uploaded ?? (organizationImageChanged ? null : organization.photoPath ?? null),
       }) });
       committed = true;
       if (organizationImageChanged && previous && previous !== uploaded)
@@ -143,6 +147,8 @@ export function ProviderApplicationScreen() {
         <Field title="Organization address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
         <Field title="About the organization" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />
         <Field title="Service coverage or location" value={organization.coverage ?? ""} onChangeText={(coverage) => setOrganization((current) => ({ ...current, coverage }))} />
+        <Field title="Website (optional, https://)" value={organization.websiteUrl ?? ""} onChangeText={(websiteUrl) => setOrganization((current) => ({ ...current, websiteUrl }))} />
+        <Field title="Facebook page (optional, https://)" value={organization.facebookUrl ?? ""} onChangeText={(facebookUrl) => setOrganization((current) => ({ ...current, facebookUrl }))} />
         <ProfileImageField label="Organization logo or image" uri={organizationImage} name={organization.name}
           kind="business" picking={pickingImage} disabled={busy} onPick={() => { void chooseOrganizationImage(); }}
           onRemove={() => { setOrganizationImage(null); setOrganizationImageChanged(true); }} />

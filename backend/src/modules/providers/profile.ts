@@ -12,6 +12,8 @@ export const organizationSitterSchema = z.object({
   description: z.string().trim().min(20).max(1000),
   coverage: z.string().trim().max(200).optional(),
   photoPath: z.string().trim().min(1).nullable().optional(),
+  websiteUrl: z.string().trim().url().startsWith("https://").optional(),
+  facebookUrl: z.string().trim().url().startsWith("https://").optional(),
   services: z.array(z.object({
     name: z.string().trim().min(2).max(80),
     description: z.string().trim().min(10).max(500),

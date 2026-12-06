@@ -93,6 +93,8 @@ export type SitterProfile = {
   name: string;
   address: string;
   description: string;
+  websiteUrl?: string;
+  facebookUrl?: string;
   imageUri?: string | null;
   photoPath?: string | null;
   schedule: Schedule;

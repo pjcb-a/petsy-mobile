@@ -11,6 +11,7 @@ import { CURRENT_SITTER_ID } from "./localSitter";
 import type { Sitter } from "./model";
 
 type OrganizationProfile = { name: string; address: string; description: string;
+  websiteUrl?: string; facebookUrl?: string;
   coverage?: string; photoPath?: string | null; imageUri?: string | null;
   services?: { name: string; description: string }[] };
 type SavedProvider = { id: string; profile: SitterProfile | OrganizationProfile;
@@ -41,6 +42,7 @@ function toListing(item: SavedProvider): Sitter | null {
     const services = Array.isArray(organization.services)
       ? organization.services.filter((service) => typeof service.name === "string" && typeof service.description === "string") : [];
     return { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate,
+      websiteUrl: organization.websiteUrl, facebookUrl: organization.facebookUrl,
       name: organization.name, imageUri: organization.imageUri,
       initials: organization.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
       area: organization.address, city: "", experience: organization.description,
@@ -51,6 +53,7 @@ function toListing(item: SavedProvider): Sitter | null {
   const listing = independent.listing!;
   return {
     id,
+    websiteUrl: independent.websiteUrl, facebookUrl: independent.facebookUrl,
     providerClassification, verificationStatus, partnershipStatus, advertisedRate,
     name: independent.name,
     imageUri: independent.imageUri,

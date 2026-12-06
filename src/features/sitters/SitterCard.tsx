@@ -21,6 +21,7 @@ import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { ProviderIndicators, providerClassificationLabel } from "./ProviderIndicators";
 import { advertisedPriceText } from "@/features/sitterWorkspace/catalogTypes";
+import { petNannyLogoFallback } from "./petNannyBranding";
 
 export const SitterCard = memo(function SitterCard({
   sitter,
@@ -56,7 +57,7 @@ export const SitterCard = memo(function SitterCard({
       {sitter.partnershipStatus === "active_partner"
         ? <Text style={styles.partnerEyebrow}>FEATURED PETSY PARTNER</Text> : null}
       <View style={styles.topRow}>
-        <ProfileImage uri={sitter.imageUri} name={sitter.name}
+        <ProfileImage uri={sitter.imageUri} fallbackSource={petNannyLogoFallback(sitter)} name={sitter.name}
           kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={54} />
         <View style={styles.identity}>
           <ProviderIndicators sitter={sitter} />

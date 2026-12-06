@@ -25,6 +25,7 @@ import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { ProviderIndicators } from "./ProviderIndicators";
+import { petNannyLogoFallback } from "./petNannyBranding";
 import { PublicProviderCatalog, usePublicProviderCatalog } from "./PublicProviderCatalog";
 import { sitterLocation, useSitters } from "./useSitters";
 
@@ -113,7 +114,7 @@ export function SitterProfileScreen({
       </Pressable>
 
       <View style={styles.identityCard}>
-        <ProfileImage uri={sitter.imageUri} name={sitter.name}
+        <ProfileImage uri={sitter.imageUri} fallbackSource={petNannyLogoFallback(sitter)} name={sitter.name}
           kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={80} />
         <ProviderIndicators sitter={sitter} />
         <Text style={styles.title}>{sitter.name}</Text>

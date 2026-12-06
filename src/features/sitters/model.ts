@@ -31,6 +31,8 @@ type ProviderIdentity = {
   partnershipStatus?: "non_partner" | "active_partner" | "former_partner";
   initials: string;
   imageUri?: string | null;
+  websiteUrl?: string;
+  facebookUrl?: string;
   area: string;
   city: string;
   experience: string;
