@@ -10,6 +10,8 @@ Pet Nanny is the primary sitting partner for the initial V2 release: one organiz
 
 The [release assessment and acceptance gates](docs/v2/planning/acceptance.md), [demonstration guide](docs/v2/planning/demo-guide.md), and [ordered Supabase migration runbook](docs/v2/planning/supabase-migration-runbook.md) distinguish the passing local checks from the remaining live verification.
 
+For a local Docker, Supabase, API, and Expo testing setup, follow the [local development guide](docs/v2/planning/local-development.md).
+
 ## Supabase configuration
 
 The Expo app uses the project URL, publishable key, and Petsy API address. Copy `.env.example` to the ignored `.env.local` file:

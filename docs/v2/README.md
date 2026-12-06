@@ -25,6 +25,7 @@
 | Phase order | [Roadmap](planning/roadmap.md) |
 | Verification gates | [Acceptance](planning/acceptance.md) |
 | Demonstration access and release gates | [Demonstration guide](planning/demo-guide.md) |
+| Local Docker, Supabase, API, and Expo testing | [Local development guide](planning/local-development.md) |
 | Ordered Supabase SQL Editor procedure | [Migration runbook](planning/supabase-migration-runbook.md) |
 | Compact handoff | [Progress](planning/progress.md) |
 | Next implementation brief | [First prompt](planning/first-prompt.md) |

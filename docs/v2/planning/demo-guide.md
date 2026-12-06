@@ -4,16 +4,18 @@ This guide describes a controlled staging demonstration and a separate local-onl
 
 ## Local Supabase test accounts
 
+For the full Docker, migrations, backend, and frontend setup, follow the [local development guide](local-development.md).
+
 The optional [`seed:local-demo`](../../../backend/src/scripts/seed-local-demo.ts) command prepares **local development only** identities. It reads `backend/.env.demo.local`, checks that the Supabase API and PostgreSQL targets use the default loopback ports `54321` and `54322`, and refuses existing demo emails. It does not read the regular hosted `.env` files. The accounts are created only after the command succeeds against a running local stack.
 
-| Email | Role | Local test state |
-| --- | --- | --- |
-| `admin@petsy.local.test` | Admin | Trusted local Admin; review and oversight. |
-| `owner@petsy.local.test` | Pet Owner | Profile with two hypothetical dogs, 8.5 kg and 28.4 kg. |
-| `sitter@petsy.local.test` | Pet Sitter | Approved, verified, active independent sitter with a hypothetical legacy walking rate. |
-| `pet-nanny@petsy.local.test` | Pet Sitter | One organization profile, locally approved/verified/partner/active for workspace testing; **unpublished and not bookable** pending the organization policy. Not a production Pet Nanny identity or claim. |
-| `business@petsy.local.test` | Pet Business Owner | Approved, verified, active hypothetical local store. |
-| `pending@petsy.local.test` | Pet Business Owner | Submitted applicant; operational workspace and public listing restricted. |
+| Email                        | Role               | Local test state                                                                                                                                                                                          |
+| ---------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin@petsy.local.test`     | Admin              | Trusted local Admin; review and oversight.                                                                                                                                                                |
+| `owner@petsy.local.test`     | Pet Owner          | Profile with two hypothetical dogs, 8.5 kg and 28.4 kg.                                                                                                                                                   |
+| `sitter@petsy.local.test`    | Pet Sitter         | Approved, verified, active independent sitter with a hypothetical legacy walking rate.                                                                                                                    |
+| `pet-nanny@petsy.local.test` | Pet Sitter         | One organization profile, locally approved/verified/partner/active for workspace testing; **unpublished and not bookable** pending the organization policy. Not a production Pet Nanny identity or claim. |
+| `business@petsy.local.test`  | Pet Business Owner | Approved, verified, active hypothetical local store.                                                                                                                                                      |
+| `pending@petsy.local.test`   | Pet Business Owner | Submitted applicant; operational workspace and public listing restricted.                                                                                                                                 |
 
 All six use the password you set in the **ignored** `backend/.env.demo.local` as `LOCAL_DEMO_PASSWORD`. Use a unique local test password of at least 12 characters; do not commit or reuse it. Emails use the reserved `.test` domain and are only for the local stack. The seed records local application reviews and provider status audit events, and checks role and eligibility results. It does not create bookings, customer reviews, production rates, or Pet Nanny employee records.
 
