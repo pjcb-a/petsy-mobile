@@ -26,6 +26,7 @@ import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
 import { useBookings, type Booking } from "@/features/bookings/BookingStore";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
+import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
 import { exceedsKnownCapacity, formatPeso } from "@/features/sitters/model";
@@ -88,9 +89,10 @@ function IncomingCard({
         ? bookingScheduleLines(booking).map((line, index) =>
           <Text key={`${booking.id}-${index}`} style={styles.detail}>{line}</Text>)
         : <Text style={styles.detail}>Preferred time: {formatBookingTime(booking)}</Text> : null}
-      {priceSummary ? <Text style={styles.detail}>
+      {priceSummary && !booking.pricingSnapshot ? <Text style={styles.detail}>
         Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
       </Text> : null}
+      <BookingPriceBreakdown booking={booking} />
       {booking.careNotes ? (
         <Text style={styles.detail}>Care notes: {booking.careNotes}</Text>
       ) : null}

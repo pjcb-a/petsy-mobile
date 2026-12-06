@@ -106,6 +106,10 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 ## Phase 07 — Pet Nanny release flow
 
+- [x] Shared compatible independent-sitter catalog path previews server-calculated fixed rates from owned pets, selected dates, supported durations, and eligible fixed add-ons; incomplete or quotation results show no definitive total.
+- [x] Submission rechecks the catalog, pet IDs and weights, dates, and quantities; a fresh estimate snapshot is preserved with the existing parent booking while schedule entries retain their legacy semantics.
+- [x] Owner and provider can review the submitted breakdown; organization request actions remain unavailable under the approved interim direction.
+- [ ] Verify the shared request and snapshot flow on staging after migrations 0015–0024 are applied with the matching backend/mobile release.
 - [ ] One Pet Nanny Pet Sitter account has one public organization profile and receives owner requests directly.
 - [ ] No Pet Nanny worker account, public worker profile, roster, or automatic assignment exists in Petsy.
 - [ ] Pricing, aggregate availability, capacity, cancellation, and partner response are approved, documented, and tested before release.

@@ -60,6 +60,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     scheduleEntries: typeof scheduleEntries; emailCount: number } | null = null;
   const roles = new Map([[sitterId, "sitter"], [owner1, "owner"], [owner2, "owner"]]);
   const queries: string[] = [];
+  const catalogServiceId = "00000000-0000-4000-8000-000000000011";
+  const savedEstimateId = "00000000-0000-4000-8000-000000000012";
+  const savedPetId = "00000000-0000-4000-8000-000000000013";
+  let savedEstimate: unknown = null;
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: unknown[] }> => {
     queries.push(sql);
     if (sql === "BEGIN") {
@@ -102,6 +106,20 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
         ],
       }] : [] };
     }
+    if (sql.includes("select catalog from public.petsy_provider_catalog_versions"))
+      return { rows: [{ catalog: { providerId: sitterId, version: 1,
+        currency: "PHP", source: "authorized", sizePolicies: [], addOns: [],
+        services: [{ id: catalogServiceId, name: "Drop-in visits", description: "Test visit",
+          imagePaths: [], petTypes: ["Dog"], durationOptions: [], durationPrices: [],
+          active: true, advertisedPrice: { method: "fixed", amountCentavos: 35000 },
+          advertisedBasis: ["visit"], chargeBasis: ["visit"], coverageRestriction: null,
+          sizeSurcharges: [], requireNondecreasingSizeFees: false }] } }] };
+    if (sql.includes("select snapshot from public.petsy_provider_price_estimates"))
+      return { rows: values[0] === savedEstimateId && values[1] === owner1 ?
+        [{ snapshot: savedEstimate }] : [] };
+    if (sql.includes("select id, position, profile from public.petsy_pets"))
+      return { rows: values[0] === owner1 ? [{ id: savedPetId, position: 0,
+        profile: { weightKg: null } }] : [] };
     if (sql.includes("select sitter.profile from public.petsy_sitter_profiles sitter"))
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id = $1"))
@@ -498,6 +516,34 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     profile.schedule.dateRanges[staySecond] = { start: "09:00", end: "16:00", overnight: false };
     assert.equal((await call("/v1/bookings", "owner2", "POST", { ...input,
       dates: [staySecond], timePreference: "11:00" })).status, 409);
+    const pricedDate = new Date(`${staySecond}T12:00:00Z`);
+    pricedDate.setUTCDate(pricedDate.getUTCDate() + 10);
+    const pricedDay = pricedDate.toISOString().slice(0, 10);
+    profile.schedule.dates.push(pricedDay);
+    profile.schedule.dateRanges[pricedDay] = { start: "08:00", end: "17:00", overnight: false };
+    profile.listing.services.push({ name: "Drop-in visits", description: "Test visit",
+      price: 350, unit: "visit", scheduling: { durationMinutes: 30,
+        maxConcurrentAppointments: 3 } });
+    savedEstimate = { providerId: sitterId, serviceId: catalogServiceId,
+      catalogVersion: 1, dates: [pricedDay], duration: null, visitsPerDate: 1,
+      pets: [{ id: savedPetId, weightKg: null }], totalCentavos: 35000,
+      lines: [{ label: "Drop-in visits", amountCentavos: 35000 }] };
+    const pricedInput = { ...input, dates: [pricedDay], serviceName: "Drop-in visits",
+      selectedPetIndices: [0], catalogServiceId, estimateId: savedEstimateId };
+    assert.equal((await call("/v1/bookings", "owner2", "POST", pricedInput)).status, 409);
+    (savedEstimate as { pets: { weightKg: number | null }[] }).pets[0].weightKg = 10;
+    assert.equal((await call("/v1/bookings", "owner1", "POST", pricedInput)).status, 409);
+    (savedEstimate as { pets: { weightKg: number | null }[] }).pets[0].weightKg = null;
+    (savedEstimate as { totalCentavos: number }).totalCentavos = 1;
+    assert.equal((await call("/v1/bookings", "owner1", "POST", pricedInput)).status, 409);
+    (savedEstimate as { totalCentavos: number }).totalCentavos = 35000;
+    const priced = await call("/v1/bookings", "owner1", "POST", {
+      ...pricedInput, pricingSnapshot: { totalCentavos: 1 }, servicePrice: 1 });
+    assert.equal(priced.status, 201);
+    const pricedBooking = (await priced.json() as { booking: { pricingSnapshot: { totalCentavos: number };
+      servicePrice: number } }).booking;
+    assert.equal(pricedBooking.pricingSnapshot.totalCentavos, 35000);
+    assert.equal(pricedBooking.servicePrice, 350);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.includes("ROLLBACK"));

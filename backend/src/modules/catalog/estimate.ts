@@ -24,7 +24,7 @@ export type EstimatePet = { id: string; petType: string; weightKg: number | null
 type Basis = NonNullable<ProviderCatalog["services"][number]["chargeBasis"]>;
 type Status = "estimate" | "quotation_required" | "incomplete_configuration" | "invalid_booking";
 type Line = { kind: "base" | "duration" | "size" | "add_on"; id: string;
-  petId: string | null; rateCentavos: number; basis: Basis;
+  label: string; petId: string | null; rateCentavos: number; basis: Basis;
   quantityNumerator: number; quantityDenominator: number; amountCentavos: number };
 type PetSnapshot = EstimatePet & { classification: string | null; sizeSurchargeCentavos: number | null };
 export type EstimateResult = {
@@ -63,12 +63,12 @@ function factor(basis: Basis, request: EstimateRequest, petCount: number,
     ? { numerator, denominator } : null;
 }
 
-function line(kind: Line["kind"], id: string, petId: string | null, rate: number,
+function line(kind: Line["kind"], id: string, label: string, petId: string | null, rate: number,
   basis: Basis, quantity: { numerator: number; denominator: number }): Line | null {
   const numerator = BigInt(rate) * BigInt(quantity.numerator);
   const denominator = BigInt(quantity.denominator);
   if (numerator % denominator !== 0n || numerator / denominator > BigInt(Number.MAX_SAFE_INTEGER)) return null;
-  return { kind, id, petId, rateCentavos: rate, basis: [...basis],
+  return { kind, id, label, petId, rateCentavos: rate, basis: [...basis],
     quantityNumerator: quantity.numerator, quantityDenominator: quantity.denominator,
     amountCentavos: Number(numerator / denominator) };
 }
@@ -122,7 +122,7 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
     return fail("invalid_booking", "Visit quantity does not apply to this service.");
   const baseFactor = factor(chargeBasis, request, pets.length);
   if (!baseFactor) return fail("invalid_booking", "Provide explicit billable duration or visit quantity.");
-  const base = line(selectedDurationPrice ? "duration" : "base", service.id, null,
+  const base = line(selectedDurationPrice ? "duration" : "base", service.id, service.name, null,
     price.amountCentavos, chargeBasis, baseFactor);
   if (!base) return fail("incomplete_configuration", "The configured rate produces a fractional centavo or exceeds safe limits.");
   snapshot.lines.push(base);
@@ -151,7 +151,8 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
       return fail("incomplete_configuration", "Size fee stacking across pets is unresolved.");
     const quantity = factor(fee.billingBasis, request, 1);
     if (!quantity) return fail("invalid_booking", "Size fee requires explicit billable quantity.");
-    const charge = line("size", service.id, pet.id, fee.amountCentavos, fee.billingBasis, quantity);
+    const charge = line("size", service.id, `${band.label} size fee`, pet.id,
+      fee.amountCentavos, fee.billingBasis, quantity);
     if (!charge) return fail("incomplete_configuration", "Size fee cannot be represented in whole centavos.");
     pet.sizeSurchargeCentavos = charge.amountCentavos;
     snapshot.lines.push(charge);
@@ -186,7 +187,7 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
     const quantity = factor(addOn.chargeBasis, request, selectedPets.length, selected.billableMinutes);
     if (!quantity || !Number.isSafeInteger(quantity.numerator * selected.quantity))
       return fail("invalid_booking", "Add-on quantity cannot be calculated safely.");
-    const charge = line("add_on", addOn.id, null, addOn.advertisedPrice.amountCentavos,
+    const charge = line("add_on", addOn.id, addOn.name, null, addOn.advertisedPrice.amountCentavos,
       addOn.chargeBasis, { numerator: quantity.numerator * selected.quantity,
         denominator: quantity.denominator });
     if (!charge) return fail("incomplete_configuration", "Add-on rate produces a fractional centavo or exceeds safe limits.");

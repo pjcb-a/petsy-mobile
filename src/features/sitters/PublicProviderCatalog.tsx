@@ -15,8 +15,8 @@ export type PublicCatalogService = Pick<CatalogService,
       advertisedPrice: CatalogService["advertisedPrice"]; advertisedBasis: CatalogService["advertisedBasis"] }[];
     sizeFeeMayApply: boolean; bookingAvailable: boolean;
   };
-type PublicAddOn = Pick<CatalogAddOn, "id" | "name" | "description" | "kind" |
-  "advertisedPrice" | "advertisedBasis" | "serviceIds" | "coverageRestriction">;
+export type PublicAddOn = Pick<CatalogAddOn, "id" | "name" | "description" | "kind" |
+  "advertisedPrice" | "advertisedBasis" | "serviceIds" | "coverageRestriction" | "quantityLimit">;
 export type PublicCatalog = { providerId: string; version: number;
   services: PublicCatalogService[]; addOns: PublicAddOn[]; sizePolicies: SizePolicy[] };
 

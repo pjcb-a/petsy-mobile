@@ -9,6 +9,7 @@ export const bookingRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
   serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
   catalogServiceId: z.uuid().optional(),
+  estimateId: z.uuid().optional(),
   selectedPetIndices: z.array(z.number().int().min(0).max(19)).min(1).max(20)
     .refine((indices) => new Set(indices).size === indices.length).optional(),
   dates: z.array(careDateSchema).min(1).max(60)
@@ -24,6 +25,8 @@ export const bookingRequestSchema = z.object({
   if (request.timePreferences && (Object.keys(request.timePreferences).length !== request.dates.length ||
     request.dates.some((date) => !request.timePreferences?.[date])))
     context.addIssue({ code: "custom", path: ["timePreferences"], message: "Choose a time for every care date." });
+  if (request.estimateId && !request.catalogServiceId)
+    context.addIssue({ code: "custom", path: ["estimateId"], message: "An estimate needs a catalog service." });
   if (request.overnightStay && (request.serviceName !== "Overnight care" || !request.checkOutTime ||
     request.timePreferences || [...request.dates].sort().some((date, index, dates) =>
       index > 0 && followingDate(dates[index - 1]) !== date)))
@@ -52,6 +55,7 @@ export const sitterRatingSchema = z.object({
 
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 export type BookingDetails = BookingRequest & {
+  pricingSnapshot?: unknown;
   sitterName: string;
   ownerName: string;
   ownerAddress: string;

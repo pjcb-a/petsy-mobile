@@ -8,8 +8,22 @@ import { providerCatalogSchema } from "./model.js";
 
 const savedPet = z.object({ petType: z.string(),
   weightKg: z.number().finite().positive().nullable().optional() });
+const estimateInputSchema = estimateRequestSchema.extend({ persist: z.boolean().optional() });
 
 export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
+  app.get("/v1/me/owner/estimate-pets", async (_request, response) => {
+    const rows = await pool.query<{ id: string; position: number; profile: unknown }>(
+      `select id, position, profile from public.petsy_pets
+       where owner_id = $1 order by position`, [response.locals.userId as string],
+    );
+    response.json({ pets: rows.rows.map((row) => {
+      const profile = savedPet.safeParse(row.profile);
+      return { id: row.id, position: row.position,
+        petType: profile.success ? profile.data.petType : null,
+        weightKg: profile.success ? profile.data.weightKg ?? null : null };
+    }) });
+  });
+
   app.get("/v1/me/owner/estimates/:id", async (request, response) => {
     const id = z.uuid().safeParse(request.params.id);
     if (!id.success) { response.status(404).json({ error: "Estimate unavailable." }); return; }
@@ -22,13 +36,13 @@ export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
   });
 
   app.post("/v1/me/owner/estimate", async (request, response) => {
-    const parsed = estimateRequestSchema.safeParse(request.body);
+    const parsed = estimateInputSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(422).json({ error: "Choose a provider, service, owned pets, dates, and explicit quantities." });
       return;
     }
     const ownerId = response.locals.userId as string;
-    const input = parsed.data;
+    const { persist, ...input } = parsed.data;
     const result = await inTransaction(pool, async (client) => {
       const provider = await client.query<{ eligible: boolean }>(
         `select exists (select 1 from public.petsy_accounts account
@@ -58,7 +72,8 @@ export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
       const catalog = providerCatalogSchema.safeParse(catalogRows.rows[0].catalog);
       if (!catalog.success) return { httpStatus: 503, error: "Provider pricing needs review." };
       const estimate = estimateCatalogPrice(catalog.data, input, pets, true);
-      if (estimate.status !== "estimate") return { httpStatus: 200, estimateId: null, ...estimate };
+      if (estimate.status !== "estimate" || persist === false)
+        return { httpStatus: 200, estimateId: null, ...estimate };
       const saved = await client.query<{ id: string }>(
         `insert into public.petsy_provider_price_estimates
          (owner_id, provider_id, service_id, catalog_version, snapshot)

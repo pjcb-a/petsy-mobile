@@ -52,6 +52,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
       id: addOn.id, name: addOn.name, description: addOn.description,
       advertisedPrice: addOn.advertisedPrice, advertisedBasis: addOn.advertisedBasis,
       kind: addOn.kind, coverageRestriction: addOn.coverageRestriction,
+      quantityLimit: addOn.quantityLimit,
       serviceIds: addOn.serviceIds.filter((id) => visibleIds.has(id)),
     }));
     response.json({ catalog: { providerId: providerId.data, version: parsed.data.version,

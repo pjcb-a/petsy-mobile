@@ -121,6 +121,7 @@ export function BookingFormScreen({
       </View>
 
       <BookingForm key={sitter.id} sitter={sitter} initialServiceName={catalogService?.name}
+        catalogService={catalogService} catalogAddOns={catalog?.addOns ?? []}
         catalogServiceId={catalogServiceId} />
     </Screen>
   );

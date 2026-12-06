@@ -59,6 +59,9 @@ import {
 import { BookingDateCalendar } from "./BookingDateCalendar";
 import { useServerSlots, useServerStayOptions, type ServerSlot } from "./useServerSlots";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { useCatalogEstimate, useEstimatePets, saveCatalogEstimate } from "./useCatalogEstimate";
+import type { EstimateInput } from "./useCatalogEstimate";
+import type { PublicAddOn, PublicCatalogService } from "@/features/sitters/PublicProviderCatalog";
 
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -210,8 +213,10 @@ function TimeSelector({ label, times, selected, open, onToggle, onSelect,
   </>;
 }
 
-export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { sitter: IndependentSitter;
-  initialServiceName?: string; catalogServiceId?: string }) {
+export function BookingForm({ sitter, initialServiceName, catalogServiceId, catalogService,
+  catalogAddOns = [] }: { sitter: IndependentSitter; initialServiceName?: string;
+  catalogServiceId?: string; catalogService?: PublicCatalogService;
+  catalogAddOns?: PublicAddOn[] }) {
   const { owner, isReady: profileReady } = useProfiles();
   const {
     bookings,
@@ -238,13 +243,18 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { 
   const registeredPets = owner?.pets ?? [];
   const [selectedPetIndices, setSelectedPetIndices] = useState<number[]>([]);
   const activePetIndices = selectedPetIndices.filter((index) => index >= 0 && index < registeredPets.length);
-  const selectedPets = registeredPets.filter((_, index) => activePetIndices.includes(index));
+  const selectedPets = activePetIndices.map((index) => registeredPets[index]);
   const petCount = selectedPets.length;
   const [serviceName, setServiceName] = useState(
     initialServiceName ?? sitter.services[0]?.name ?? "",
   );
   const selectedService = sitter.services.find((service) => service.name === serviceName);
   const durationMinutes = serviceDurationMinutes(selectedService);
+  const catalogEnabled = Boolean(isBackendConfigured && catalogServiceId && catalogService &&
+    serviceName === initialServiceName && serviceName !== "Overnight care");
+  const estimatePets = useEstimatePets(catalogEnabled);
+  const [addOnQuantities, setAddOnQuantities] = useState<Record<string, number>>({});
+  const applicableAddOns = catalogAddOns.filter((addOn) => addOn.serviceIds.includes(catalogServiceId ?? ""));
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [visibleMonth, setVisibleMonth] = useState(() => `${todayIso().slice(0, 7)}-01`);
@@ -259,12 +269,31 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { 
   const [openTimeField, setOpenTimeField] = useState<string | null>(null);
   const [careNotes, setCareNotes] = useState("");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
+  const petRows = activePetIndices.map((index) => estimatePets.pets.find((pet) => pet.position === index));
+  const durationOption = catalogService?.durationOptions.find((option) =>
+    (option.unit === "minute" ? option.value : option.unit === "hour" ? option.value * 60 : -1)
+      === durationMinutes);
+  const estimateInput: EstimateInput | null = catalogEnabled && catalogServiceId &&
+    selectedDates.length && petRows.length && petRows.every(Boolean) &&
+    (!catalogService?.durationOptions.length || durationOption) ? {
+      providerId: sitter.id.slice("sitter-".length), serviceId: catalogServiceId,
+      petIds: petRows.map((row) => row!.id), dates: selectedDates,
+      duration: durationOption ?? null,
+      visitsPerDate: (catalogService?.durationPrices.find((price) =>
+        price.duration.value === durationOption?.value && price.duration.unit === durationOption.unit)
+        ?.advertisedBasis ?? catalogService?.advertisedBasis)?.includes("visit") ? 1 : null,
+      addOns: applicableAddOns.filter((addOn) => (addOnQuantities[addOn.id] ?? 0) > 0)
+        .map((addOn) => ({ id: addOn.id, quantity: addOnQuantities[addOn.id],
+          petIds: petRows.map((row) => row!.id), billableMinutes: null })),
+    } : null;
+  const estimate = useCatalogEstimate(estimateInput);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
   const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
-    selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes, introPreferred });
+    selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes,
+    introPreferred, addOnQuantities });
   const selectionKeyRef = useRef(selectionKey);
   useEffect(() => { selectionKeyRef.current = selectionKey; }, [selectionKey]);
   const serverSlots = useServerSlots({ sitterId: sitter.id, serviceName,
@@ -585,6 +614,14 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { 
     }
     let bookingId: string;
     try {
+      if (catalogEnabled) {
+        if (!estimateInput || estimate.result?.status !== "estimate")
+          throw new Error("Review the current price estimate before requesting care.");
+        const savedEstimate = await saveCatalogEstimate(estimateInput);
+        if (savedEstimate.status !== "estimate" || !savedEstimate.estimateId)
+          throw new Error(savedEstimate.reason ?? "The price estimate needs review.");
+        input.estimateId = savedEstimate.estimateId;
+      }
       bookingId = (await createBooking(input)).id;
     } catch (error) {
       setSaveError(isBackendConfigured && error instanceof Error
@@ -1047,9 +1084,77 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { 
           {displayedService ? <Text style={styles.helper}>
             Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
           </Text> : null}
-          {displayedService && selectedDates.length ? <Text style={styles.helper}>
+          {!catalogEnabled && displayedService && selectedDates.length ? <Text style={styles.helper}>
             Estimated total for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}
           </Text> : null}
+          {catalogEnabled ? <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Provider price estimate</Text>
+            {applicableAddOns.map((addOn) => {
+              const selectable = addOn.kind !== "overtime" &&
+                addOn.advertisedPrice?.method === "fixed" &&
+                !addOn.advertisedBasis?.includes("hour") && !addOn.coverageRestriction;
+              const quantity = addOnQuantities[addOn.id] ?? 0;
+              const minimum = Math.max(1, addOn.quantityLimit?.min ?? 1);
+              const maximum = addOn.quantityLimit?.max ?? 1;
+              return <View key={addOn.id} style={styles.field}>
+                <Text style={styles.label}>{addOn.name}</Text>
+                <Text style={styles.helper}>{selectable
+                  ? `Optional · ${addOn.advertisedPrice?.method === "fixed" ?
+                    formatPeso(addOn.advertisedPrice.amountCentavos / 100) : "Rate unavailable"} advertised`
+                  : "Requires provider confirmation; unavailable for automatic estimate."}</Text>
+                {selectable ? <View style={styles.options}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${quantity ? "Remove" : "Add"} ${addOn.name}`}
+                    onPress={() => setAddOnQuantities((current) => ({ ...current,
+                      [addOn.id]: quantity ? 0 : minimum }))} style={styles.option}>
+                    <Text style={styles.optionText}>{quantity ? "Remove" : "Add"} {addOn.name}</Text>
+                  </Pressable>
+                  {quantity > 0 && maximum > minimum ? <View style={styles.option}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${addOn.name} quantity`}
+                      disabled={quantity <= minimum} onPress={() => setAddOnQuantities((current) => ({
+                        ...current, [addOn.id]: quantity - 1 }))}>
+                      <Text style={styles.optionText}>−</Text>
+                    </Pressable>
+                    <Text style={styles.optionText}>Quantity {quantity}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${addOn.name} quantity`}
+                      disabled={quantity >= maximum} onPress={() => setAddOnQuantities((current) => ({
+                        ...current, [addOn.id]: quantity + 1 }))}>
+                      <Text style={styles.optionText}>+</Text>
+                    </Pressable>
+                  </View> : null}
+                </View> : null}
+              </View>;
+            })}
+            {estimatePets.loading || estimate.loading ? <Text style={styles.helper}>Calculating current rates…</Text> : null}
+            {estimatePets.error || estimate.error ? <ErrorText message={estimatePets.error || estimate.error} /> : null}
+            {catalogService?.durationOptions.length && !durationOption ?
+              <Text style={styles.helper}>This service duration needs provider confirmation.</Text> : null}
+            {estimate.result?.snapshot.pets.map((pet) => {
+              const index = petRows.findIndex((row) => row?.id === pet.id);
+              return <Text key={pet.id} style={styles.helper}>
+                {selectedPets[index]?.name ?? "Pet"}: {pet.weightKg === null ? "weight unknown"
+                  : `${pet.weightKg} kg`}{pet.classification ? ` · ${pet.classification}` : ""}
+                {pet.sizeSurchargeCentavos !== null ?
+                  ` · size fee ${formatPeso(pet.sizeSurchargeCentavos / 100)}` : ""}
+              </Text>;
+            })}
+            {estimate.result?.snapshot.lines.map((line, index) => <Text key={`${line.kind}-${line.id}-${index}`}
+              style={styles.helper}>
+              {line.label} · {formatPeso(line.rateCentavos / 100)} × {line.quantityNumerator / line.quantityDenominator}
+              {` ${line.basis.join(" + ")}`} · {formatPeso(line.amountCentavos / 100)}
+            </Text>)}
+            {estimate.result?.status === "estimate" && estimate.result.snapshot.totalCentavos !== null ?
+              <Text style={styles.label}>Estimated total: {formatPeso(estimate.result.snapshot.totalCentavos / 100)}</Text>
+              : estimate.result ? <Text style={styles.helper}>
+                {estimate.result.reason ?? "A provider quotation is required."} No definitive total is available.
+              </Text> : null}
+            {catalogService?.sizeFeeMayApply ? activePetIndices.filter((index) =>
+              registeredPets[index]?.petType === "Dog" && !(registeredPets[index]?.weightKg ?? 0)).map((index) =>
+                <Pressable key={index} accessibilityRole="button" onPress={() => router.push({
+                  pathname: "/setup-profile", params: { section: "pet", pet: String(index),
+                    bookingSitterId: sitter.id, bookingServiceId: catalogServiceId } })}>
+                  <Text style={styles.settingsLinkText}>Add {registeredPets[index]?.name}&apos;s weight (kg)</Text>
+                </Pressable>) : null}
+          </View> : null}
           {serviceName === "Overnight care" && selectedDates.length ? <>
             <Text style={styles.helper}>Check-in: {readableDate(selectedDates[0])} · {timePreference
               ? formatClock(timePreference) : "Choose a time"}</Text>
@@ -1109,7 +1214,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { 
         <PrimaryButton
           label={isSaving ? "Recording request…" : "Request booking"}
           busy={isSaving}
-          disabled={!profileReady || !isReady || !scheduleValid || isSaving}
+          disabled={!profileReady || !isReady || !scheduleValid || isSaving ||
+            catalogEnabled && estimate.result?.status !== "estimate"}
           onPress={() => {
             void handleSave();
           }}

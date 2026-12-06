@@ -68,6 +68,7 @@ export type BookingInput = {
   ownerContact: string;
   serviceName: string;
   catalogServiceId?: string;
+  estimateId?: string;
   petCount: number;
   pets: BookingPet[];
   selectedPetIndices?: number[];
@@ -88,6 +89,7 @@ export type BookingInput = {
 };
 
 export type Booking = BookingInput & {
+  pricingSnapshot?: import("./useCatalogEstimate").EstimateResult["snapshot"];
   id: string;
   createdAt: string;
   status: BookingStatus;

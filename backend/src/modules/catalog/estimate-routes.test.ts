@@ -34,6 +34,9 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
       return { rows: [{ active_role: values?.[0] === sitterId ? "pet_sitter" : "pet_owner",
         migration_resolution_required: false }] };
     if (sql.includes("join public.petsy_sitter_profiles")) return { rows: [{ eligible }] };
+    if (sql.includes("select id, position, profile from public.petsy_pets"))
+      return { rows: values?.[0] === ownerId ? [{ id: petId, position: 0,
+        profile: { petType: "Dog", weightKg: 12.5 } }] : [] };
     if (sql.includes("select id, profile from public.petsy_pets"))
       return { rows: values?.[0] === petOwner ? [{ id: petId,
         profile: { petType: "Dog", weightKg: 12.5 } }] : [] };
@@ -66,6 +69,10 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
   const input = { providerId: sitterId, serviceId, petIds: [petId],
     dates: ["2099-01-01", "2099-01-02"], duration: null, visitsPerDate: 2, addOns: [] };
   try {
+    const petList = await send("/v1/me/owner/estimate-pets", "owner");
+    assert.deepEqual((await petList.json() as { pets: unknown[] }).pets,
+      [{ id: petId, position: 0, petType: "Dog", weightKg: 12.5 }]);
+    assert.equal((await send("/v1/me/owner/estimate-pets", "sitter")).status, 403);
     assert.equal((await send("/v1/me/owner/estimate", "sitter", input)).status, 403);
     assert.equal((await send("/v1/me/owner/estimate", "owner", { ...input,
       totalCentavos: 1 })).status, 422);
@@ -75,6 +82,9 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
     eligible = false;
     assert.equal((await send("/v1/me/owner/estimate", "owner", input)).status, 404);
     eligible = true;
+    const preview = await send("/v1/me/owner/estimate", "owner", { ...input, persist: false });
+    assert.equal((await preview.json() as { estimateId: string | null }).estimateId, null);
+    assert.equal(insertCount, 0);
     const created = await send("/v1/me/owner/estimate", "owner", input);
     assert.equal(created.status, 200);
     const result = await created.json() as { status: string; estimateId: string;

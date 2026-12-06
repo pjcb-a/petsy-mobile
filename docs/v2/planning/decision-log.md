@@ -55,6 +55,11 @@ The [finalized account and provider state policy](../requirements/provider-statu
 - The user approved backend rate estimates **only for explicit, unambiguous fixed rates and billable quantities**. The precise boundary and result states are in [service and pricing](../requirements/service-and-pricing.md). This supersedes the earlier blanket hold on all calculations, but does not approve Pet Nanny's unresolved rates, booking activation, accepted charges, or payment.
 - O-01 remains open for partner-specific units, surcharges, add-ons, date/duration rules, and quotation acceptance. O-02–O-04 and O-08 continue to gate organization booking requests.
 
+## Phase 07 limited integration direction (2026-12-06)
+
+- The user directed Phase 07 to **keep organization request actions unavailable** and implement only approved shared integration while O-01–O-04/O-08 remain unresolved. This does not approve Pet Nanny service rates, public availability, organization capacity, quotation/changed-price acceptance, cancellation, or response transitions.
+- Existing independent-sitter booking compatibility may use an owner-only authoritative fixed-rate estimate, selected add-ons with complete rules, and an immutable submitted snapshot. The existing status and schedule lifecycle remains in force only for that independent-sitter path. No new status or payment flow is approved.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.
