@@ -75,6 +75,7 @@ export function SitterCalendarScreen() {
           Editing {sitter?.name ?? "your profile"}. Your chosen dates and times
           {isBackendConfigured ? " sync to your shared schedule." : " appear in booking requests."}
         </Text>
+        <Text style={styles.subtitle}>Set recurring windows and date-specific changes below. Existing confirmed reservations remain recorded when availability changes.</Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/setup-profile")}

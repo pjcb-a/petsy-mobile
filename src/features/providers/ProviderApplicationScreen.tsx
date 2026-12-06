@@ -31,7 +31,7 @@ function normalizeOrganizationProfile(profile: OrganizationProfile): Organizatio
 export function ProviderApplicationScreen() {
   const { signOut } = useAuth();
   const { role, restricted, providerOperational, providerClassification, accountId, isReady, retryLoad: refreshRole } = useRole();
-  const { sitter, business } = useProfiles();
+  const { sitter, business, retryLoad: refreshProfiles } = useProfiles();
   const [record, setRecord] = useState<ApplicationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -84,7 +84,7 @@ export function ProviderApplicationScreen() {
       committed = true;
       if (organizationImageChanged && previous && previous !== uploaded)
         await removeProviderProfileImages([previous]).catch(() => undefined);
-      await refresh();
+      await Promise.all([refresh(), refreshProfiles()]);
     } catch (cause) {
       if (uploaded && !committed) await removeProviderProfileImages([uploaded]).catch(() => undefined);
       setError(cause instanceof Error ? cause.message : "Could not save organization details.");
@@ -116,6 +116,7 @@ export function ProviderApplicationScreen() {
   const status = record?.application?.application_status ?? "draft";
   const editable = status === "draft" || status === "changes_requested";
   const organizationSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "organization";
+  const organizationEditable = organizationSitter && (editable || status === "approved" && providerOperational);
   const organizationFieldsValid = organization.name.trim().length >= 2 && organization.address.trim().length >= 5 && organization.description.trim().length >= 20;
   const organizationSaved = Boolean(record?.organizationProfile && !organizationImageChanged &&
     JSON.stringify(organization) === JSON.stringify(normalizeOrganizationProfile(record.organizationProfile)));
@@ -140,9 +141,11 @@ export function ProviderApplicationScreen() {
       </View>
       <Pressable accessibilityRole="button" onPress={() => { void Promise.all([refresh(), refreshRole()]); }} style={styles.back}><Text style={styles.link}>Refresh application and activation status</Text></Pressable>
       {role === "sitter" && !providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
-      {organizationSitter && editable ? <View style={styles.card}>
-        <Text style={styles.cardTitle}>Organization profile</Text>
-        <Text style={styles.body}>Describe the organization itself. Individual sitter names, employee lists, prices, and workforce schedules are not requested here.</Text>
+      {organizationEditable ? <View style={styles.card}>
+        <Text style={styles.cardTitle}>{status === "approved" ? "Manage organization profile" : "Organization profile"}</Text>
+        <Text style={styles.body}>{status === "approved"
+          ? "Update your public provider details here. Your approved application and Admin-managed statuses remain unchanged. Manage current prices in Services & pricing."
+          : "Describe the organization itself. Individual sitter names, employee lists, prices, and workforce schedules are not requested here."}</Text>
         <Field title="Organization name" value={organization.name} onChangeText={(name) => setOrganization((current) => ({ ...current, name }))} />
         <Field title="Organization address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
         <Field title="About the organization" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />

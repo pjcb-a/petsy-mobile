@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -16,6 +16,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
 import { navigationConfig } from "@/components/navigation/navigationConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { apiRequest } from "@/lib/api";
+import { advertisedPriceText, pesosText, type ProviderCatalog } from "@/features/sitterWorkspace/catalogTypes";
 
 import { useAdmin, type Application, type Provider } from "./AdminStore";
 
@@ -66,6 +68,23 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
   const desktop = width >= 900;
   const applications = dashboard?.applications ?? [];
   const providers = dashboard?.providers ?? [];
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "listed" | "suspended">("all");
+  useEffect(() => { setQuery(""); setFilter("all"); }, [section]);
+  const search = query.trim().toLowerCase();
+  const matchingApplications = applications.filter((item) =>
+    (filter !== "pending" || ["submitted", "under_review"].includes(item.application_status)) &&
+    (filter !== "approved" || item.application_status === "approved") &&
+    (!search || [item.email, item.sitter_profile?.name, item.business_name,
+      item.provider_classification, item.application_status].some((value) => value?.toLowerCase().includes(search))));
+  const matchingProviders = providers.filter((item) =>
+    (filter !== "listed" || item.publicly_eligible) &&
+    (filter !== "suspended" || item.operational_status === "suspended") &&
+    (!search || [item.email, item.sitter_name, item.business_name, item.provider_classification,
+      item.verification_status, item.operational_status].some((value) => value?.toLowerCase().includes(search))));
+  const sitterBookings = providers.filter((item) => item.active_role === "pet_sitter");
+  const bookingCount = sitterBookings.reduce((total, item) => total + item.booking_count, 0);
+  const openBookingCount = sitterBookings.reduce((total, item) => total + item.open_booking_count, 0);
   return (
     <SafeAreaView edges={["bottom"]} style={styles.safe}>
       <View style={styles.shell}>
@@ -169,6 +188,8 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
                   label="Suspended providers"
                   value={dashboard.summary.suspended_providers}
                 />
+                <Metric label="Sitter bookings" value={bookingCount} />
+                <Metric label="Open sitter bookings" value={openBookingCount} />
               </View>
               <SectionHeading
                 title="Applications to review"
@@ -184,6 +205,8 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
                 .map((item) => (
                   <ApplicationCard key={item.id} item={item} />
                 ))}
+              {!applications.some((item) => ["submitted", "under_review"].includes(item.application_status)) ?
+                <Text style={styles.note}>No applications need review right now.</Text> : null}
               <SectionHeading
                 title="Recent administrative activity"
                 onPress={() => router.push("/admin/activity" as Href)}
@@ -197,18 +220,39 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
                   <Text style={styles.meta}>Target {item.target_id}</Text>
                 </Card>
               ))}
+              {!dashboard.activity.length ? <Text style={styles.note}>No administrative actions recorded.</Text> : null}
             </>
           ) : null}
           {dashboard && section === "applications" ? (
+            <>
+            <TextInput accessibilityLabel="Search applications" placeholder="Search applicant, role, or status"
+              value={query} onChangeText={setQuery} style={styles.input} />
+            <View style={styles.filterRow}>{(["all", "pending", "approved"] as const).map((option) =>
+              <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: filter === option }}
+                onPress={() => setFilter(option)} style={[styles.filterChip, filter === option && styles.filterChipSelected]}>
+                <Text style={filter === option ? styles.filterTextSelected : styles.filterText}>{label(option)}</Text>
+              </Pressable>)}</View>
             <List
-              items={applications}
+              items={matchingApplications}
               empty="No provider applications recorded."
               render={(item) => <ApplicationCard key={item.id} item={item} />}
             />
+            </>
           ) : null}
           {dashboard && (section === "sitters" || section === "businesses") ? (
+            <>
+            {section === "sitters" ? <Text style={styles.note}>
+              Pet Sitter organizations, including Pet Nanny, use restricted account provisioning. Review their application, verification, partnership, and activation separately.
+            </Text> : null}
+            <TextInput accessibilityLabel="Search providers" placeholder="Search provider, classification, or status"
+              value={query} onChangeText={setQuery} style={styles.input} />
+            <View style={styles.filterRow}>{(["all", "listed", "suspended"] as const).map((option) =>
+              <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: filter === option }}
+                onPress={() => setFilter(option)} style={[styles.filterChip, filter === option && styles.filterChipSelected]}>
+                <Text style={filter === option ? styles.filterTextSelected : styles.filterText}>{label(option)}</Text>
+              </Pressable>)}</View>
             <List
-              items={providers.filter(
+              items={matchingProviders.filter(
                 (item) =>
                   item.active_role ===
                   (section === "sitters" ? "pet_sitter" : "pet_business_owner"),
@@ -216,6 +260,7 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
               empty="No providers recorded."
               render={(item) => <ProviderCard key={item.id} item={item} />}
             />
+            </>
           ) : null}
           {dashboard && section === "accounts" ? (
             <>
@@ -381,6 +426,8 @@ function SectionHeading({
 function ApplicationCard({ item }: { item: Application }) {
   const { review } = useAdmin();
   const [reason, setReason] = useState("");
+  const [pendingDecision, setPendingDecision] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name =
@@ -404,6 +451,7 @@ function ApplicationCard({ item }: { item: Application }) {
     try {
       await review(item.id, status, reason);
       setReason("");
+      setPendingDecision(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Decision failed.");
     } finally {
@@ -431,12 +479,12 @@ function ApplicationCard({ item }: { item: Application }) {
           <Text style={styles.meta}>
             Address: {item.sitter_profile?.address ?? "Not recorded"}
           </Text>
-          <Text style={styles.meta}>
-            Services:{" "}
-            {item.sitter_profile?.listing?.services
-              ?.map((service) => service.name)
-              .join(", ") || "Not recorded"}
-          </Text>
+          <Text style={styles.meta}>Services: {item.sitter_profile?.listing?.services
+            ?.map((service) => service.name).join(", ") ||
+            (Array.isArray(item.submitted_information?.services) ? item.submitted_information.services
+              .filter((service): service is { name: string } => Boolean(service &&
+                typeof service === "object" && "name" in service && typeof service.name === "string"))
+              .map((service) => service.name).join(", ") : "") || "Not recorded"}</Text>
         </>
       ) : (
         <>
@@ -454,11 +502,11 @@ function ApplicationCard({ item }: { item: Application }) {
           </Text>
         </>
       )}
-      {Object.keys(item.submitted_information ?? {}).length ? (
-        <Text style={styles.meta}>
-          Submitted information: {JSON.stringify(item.submitted_information)}
-        </Text>
-      ) : null}
+      {Object.keys(item.submitted_information ?? {}).length ? <>
+        <Action label={detailsOpen ? "Hide submitted details" : "View submitted details"}
+          onPress={() => setDetailsOpen((open) => !open)} />
+        {detailsOpen ? <Text style={styles.meta}>{JSON.stringify(item.submitted_information, null, 2)}</Text> : null}
+      </> : null}
       {actions.some((action) => action.value !== "under_review") ? (
         <TextInput
           accessibilityLabel="Decision reason"
@@ -474,7 +522,14 @@ function ApplicationCard({ item }: { item: Application }) {
           {error}
         </Text>
       ) : null}
-      <View style={styles.actions}>
+      {pendingDecision ? <View style={styles.confirmBox}>
+        <Text style={styles.body}>Confirm {label(pendingDecision)} for {name}?
+          {reason.trim() ? ` Reason: ${reason.trim()}` : ""}</Text>
+        <View style={styles.actions}>
+          <Action label="Keep reviewing" disabled={busy} onPress={() => setPendingDecision(null)} />
+          <Action label="Confirm decision" disabled={busy} onPress={() => { void decide(pendingDecision); }} />
+        </View>
+      </View> : <View style={styles.actions}>
         {actions.map((action) => (
           <Action
             key={action.value}
@@ -485,11 +540,11 @@ function ApplicationCard({ item }: { item: Application }) {
                 reason.trim().length < 8)
             }
             onPress={() => {
-              void decide(action.value);
+              setPendingDecision(action.value);
             }}
           />
         ))}
-      </View>
+      </View>}
     </Card>
   );
 }
@@ -497,6 +552,7 @@ function ApplicationCard({ item }: { item: Application }) {
 function ProviderCard({ item }: { item: Provider }) {
   const { changeStatus } = useAdmin();
   const [reason, setReason] = useState("");
+  const [pendingAction, setPendingAction] = useState<{ kind: string; value: string | boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const transitions = [
@@ -535,6 +591,7 @@ function ProviderCard({ item }: { item: Provider }) {
     try {
       await changeStatus(item.id, kind, value, reason);
       setReason("");
+      setPendingAction(null);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Status update failed.",
@@ -575,6 +632,7 @@ function ProviderCard({ item }: { item: Provider }) {
           Bookings: {item.booking_count} total, {item.open_booking_count} open
         </Text>
       ) : null}
+      {item.active_role === "pet_sitter" ? <AdminCatalogPreview providerId={item.id} /> : null}
       <TextInput
         accessibilityLabel="Administrative action reason"
         placeholder="Reason for status change (at least 8 characters)"
@@ -588,6 +646,16 @@ function ProviderCard({ item }: { item: Provider }) {
           {error}
         </Text>
       ) : null}
+      {pendingAction ? <View style={styles.confirmBox}>
+        <Text style={styles.body}>Confirm {label(pendingAction.kind)} → {typeof pendingAction.value === "boolean"
+          ? pendingAction.value ? "designated" : "removed" : label(pendingAction.value)} for {item.sitter_name ?? item.business_name ?? item.email ?? item.id}?</Text>
+        <Text style={styles.meta}>Reason: {reason.trim() || "Required before confirming"}</Text>
+        <View style={styles.actions}>
+          <Action label="Keep current status" disabled={busy} onPress={() => setPendingAction(null)} />
+          <Action label="Confirm status change" disabled={busy || reason.trim().length < 8}
+            onPress={() => { void update(pendingAction.kind, pendingAction.value); }} />
+        </View>
+      </View> : null}
       {transitions.map((transition) => (
         <View key={transition.kind} style={styles.statusRow}>
           <Text style={styles.statusLabel}>{label(transition.kind)}</Text>
@@ -602,7 +670,7 @@ function ProviderCard({ item }: { item: Provider }) {
                 label={label(next)}
                 disabled={busy || reason.trim().length < 8}
                 onPress={() => {
-                  void update(transition.kind, next);
+                  setPendingAction({ kind: transition.kind, value: next });
                 }}
               />
             ))}
@@ -615,12 +683,58 @@ function ProviderCard({ item }: { item: Provider }) {
           label={item.launch_eligible ? "Remove" : "Designate"}
           disabled={busy || reason.trim().length < 8}
           onPress={() => {
-            void update("launch", !item.launch_eligible);
+            setPendingAction({ kind: "launch", value: !item.launch_eligible });
           }}
         />
       </View>
     </Card>
   );
+}
+
+function AdminCatalogPreview({ providerId }: { providerId: string }) {
+  const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function load() {
+    setLoading(true); setError(null);
+    try {
+      const result = await apiRequest<{ catalog: ProviderCatalog | null }>(
+        `/v1/admin/provider-catalog/${encodeURIComponent(providerId)}`);
+      setCatalog(result.catalog); setOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Provider pricing could not be loaded.");
+    } finally { setLoading(false); }
+  }
+  return <View style={styles.catalogPreview}>
+    <Action label={open ? "Refresh current pricing" : "View current services & pricing"}
+      disabled={loading} onPress={() => { void load(); }} />
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    {loading ? <ActivityIndicator color={colors.primary} /> : null}
+    {open && !catalog ? <Text style={styles.meta}>No provider catalog saved yet.</Text> : null}
+    {open && catalog ? <>
+      <Text style={styles.meta}>Current catalog version {catalog.version}. Pricing is managed by this provider.</Text>
+      {!catalog.services.length ? <Text style={styles.meta}>No services saved.</Text> : null}
+      {catalog.services.map((service) => <View key={service.id} style={styles.catalogItem}>
+        <Text style={styles.statusLabel}>{service.name} · {service.active ? "Active" : "Inactive"}</Text>
+        <Text style={styles.meta}>{advertisedPriceText(service.advertisedPrice)}
+          {service.advertisedBasis ? ` / ${service.advertisedBasis.join(" + ")}` :
+            service.advertisedPrice?.method === "quotation" ? "" : " · billing unit unresolved"}</Text>
+        <Text style={styles.meta}>Pet types: {service.petTypes?.join(", ") || "Not configured"} · {service.durationOptions.length} duration option(s)</Text>
+        {service.sizeSurcharges.filter((fee) => fee.state === "configured").map((fee) =>
+          <Text key={`${fee.policyId}:${fee.bandLabel}`} style={styles.meta}>
+            {fee.bandLabel} size fee: ₱{pesosText(fee.amountCentavos)} / {fee.billingBasis.join(" + ")}</Text>)}
+        <Text style={styles.meta}>Additional-pet fee: {service.additionalPetFee?.state === "configured"
+          ? `₱${pesosText(service.additionalPetFee.amountCentavos)} / ${service.additionalPetFee.billingBasis.join(" + ")} (not auto-charged)`
+          : service.additionalPetFee?.state === "not_applicable" ? "Not applicable" : "Unconfigured"}</Text>
+      </View>)}
+      {catalog.addOns.length ? <Text style={styles.statusLabel}>Add-ons</Text> : null}
+      {catalog.addOns.map((addOn) => <Text key={addOn.id} style={styles.meta}>
+        {addOn.name} · {addOn.active ? "Active" : "Inactive"} · {advertisedPriceText(addOn.advertisedPrice)}
+        {addOn.advertisedBasis ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}
+      </Text>)}
+    </> : null}
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -766,6 +880,13 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     textAlignVertical: "top",
   },
+  filterRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.md },
+  filterChip: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface },
+  filterChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  filterText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12 },
+  filterTextSelected: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   action: {
     minHeight: 42,
@@ -781,6 +902,11 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.4 },
   statusRow: { gap: spacing.xs, marginTop: spacing.sm },
+  confirmBox: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.card,
+    borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  catalogPreview: { gap: spacing.sm, marginTop: spacing.sm },
+  catalogItem: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: 1,
+    borderTopColor: colors.border },
   statusLabel: {
     color: colors.text,
     fontFamily: fontFamily.bold,

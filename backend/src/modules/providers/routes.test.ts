@@ -19,10 +19,11 @@ const config: BackendConfig = {
   port: 3001, corsOrigins: ["http://localhost:8082"],
 };
 
-test("provider applications stay role-bound, submit complete profiles, and lock organization edits during review", async () => {
+test("provider applications stay role-bound, lock reviews, and allow eligible approved organization profile edits", async () => {
   const applications = new Map<string, { id: string; application_status: string;
     submitted_information: Record<string, unknown>; submitted_at: Date | null; updated_at: Date }>();
   let organizationProfile: Record<string, unknown> = {};
+  let organizationOperational = false;
   let sequence = 0;
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: Record<string, unknown>[] }> => {
     const accountId = values[0] as string;
@@ -30,6 +31,7 @@ test("provider applications stay role-bound, submit complete profiles, and lock 
       active_role: accountId === ids.owner ? "pet_owner" : accountId === ids.business ? "pet_business_owner" : "pet_sitter",
       migration_resolution_required: false,
     }] };
+    if (sql.includes("petsy_provider_workspace_eligible")) return { rows: [{ eligible: organizationOperational }] };
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("provider_classification"))
       return { rows: accountId === ids.organization ? [{ provider_classification: "organization", profile: organizationProfile }] : [] };
     if (sql.includes("select profile as information from public.petsy_sitter_profiles"))
@@ -107,6 +109,11 @@ test("provider applications stay role-bound, submit complete profiles, and lock 
     const corrected = { ...details, description: "An organization providing pet sitting care across Naga City." };
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", corrected)).status, 200);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 200);
+    assert.equal(applications.get(ids.organization)?.submitted_information.description, corrected.description);
+    applications.get(ids.organization)!.application_status = "approved";
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 403);
+    organizationOperational = true;
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 200);
     assert.equal(applications.get(ids.organization)?.submitted_information.description, corrected.description);
     assert.equal((await call(ids.owner, "/provider-organization", "PUT", details)).status, 403);
   } finally {

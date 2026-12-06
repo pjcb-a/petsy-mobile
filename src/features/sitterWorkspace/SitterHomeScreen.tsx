@@ -5,6 +5,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useBookings } from "@/features/bookings/BookingStore";
+import { formatBookingDates } from "@/features/bookings/bookingDates";
+import { formatBookingPets } from "@/features/bookings/bookingPets";
+import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
+import { todayIso } from "@/features/availability/dates";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
@@ -39,9 +43,13 @@ export function SitterHomeScreen() {
   const { ratings } = useSitterDirectory();
   const { bookings, isReady, error, retryLoad } = useBookings();
   if (!sitter) return null;
-  const pending = bookings.filter(
-    (booking) => booking.sitterId === sitter.id && booking.status === "pending",
-  ).length;
+  const ownBookings = bookings.filter((booking) => booking.sitterId === sitter.id);
+  const pending = ownBookings.filter((booking) => booking.status === "pending");
+  const upcoming = ownBookings.filter((booking) => booking.status === "accepted" &&
+    booking.dates.some((date) => date >= todayIso())).sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
+  const history = ownBookings.filter((booking) => ["completed", "declined", "cancelled"].includes(booking.status) ||
+    booking.status === "accepted" && booking.dates.every((date) => date < todayIso()))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rating = isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id);
   const schedule =
     profile?.schedule?.mode === "weekly"
@@ -69,7 +77,7 @@ export function SitterHomeScreen() {
               kind={sitter.providerClassification === "organization" ? "business" : "sitter"} size={56} />
             <Text style={styles.name}>{sitter.name}</Text>
             <Pressable
-              accessibilityLabel={sitter.providerClassification === "organization" ? "View provider application" : "Edit public listing"}
+              accessibilityLabel="Edit provider profile"
               accessibilityRole="button"
               onPress={editListing}
               style={styles.editIcon}
@@ -94,6 +102,32 @@ export function SitterHomeScreen() {
           </View>
         </View>
 
+        {providerPublicEligible ? <View style={styles.preview}>
+          <Text style={styles.smallHeading}>Bookings at a glance</Text>
+          <View style={styles.tags}>
+            <Tag text={isReady ? `${pending.length} awaiting response` : "Loading requests"} />
+            <Tag text={isReady ? `${upcoming.length} upcoming` : "Loading schedule"} />
+            <Tag text={isReady ? `${history.length} past records` : "Loading history"} />
+          </View>
+          {isReady && pending.length ? <Text style={styles.body}>Respond to incoming requests in Booking requests.</Text> : null}
+          {isReady && upcoming.length ? <>
+            <Text style={styles.smallHeading}>Next confirmed care</Text>
+            {upcoming.slice(0, 2).map((booking) => <View key={booking.id} style={styles.service}>
+              <View style={styles.serviceCopy}>
+                <Text style={styles.serviceName}>{booking.ownerName} · {booking.serviceName}</Text>
+                <Text style={styles.serviceDetail}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
+                <Text style={styles.serviceDetail}>{formatBookingPets(booking.pets, booking.petDetails)}</Text>
+                {booking.pricingSnapshot?.totalCentavos != null ? <Text style={styles.serviceDetail}>
+                  Recorded price snapshot: {formatPeso(booking.pricingSnapshot.totalCentavos / 100)}</Text> : null}
+              </View>
+              <BookingStatusBadge status={booking.status} />
+            </View>)}
+          </> : null}
+          {isReady && history.length ? <Text style={styles.approach}>
+            Latest history: {history[0].ownerName} · {history[0].serviceName} · {history[0].status}
+          </Text> : null}
+        </View> : null}
+
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>What owners see</Text>
           <Pressable
@@ -101,7 +135,7 @@ export function SitterHomeScreen() {
             onPress={editListing}
             style={styles.editLink}
           >
-            <Text style={styles.editText}>{sitter.providerClassification === "organization" ? "View application" : "Edit listing"}</Text>
+            <Text style={styles.editText}>Edit profile</Text>
             <Ionicons name="arrow-forward" size={16} color={colors.primary} />
           </Pressable>
         </View>
@@ -125,14 +159,15 @@ export function SitterHomeScreen() {
               }
             />
           </View> : sitter.coverage ? <Text style={styles.approach}>Service coverage: {sitter.coverage}</Text> : null}
-          <Text style={styles.smallHeading}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
+          <Text style={styles.smallHeading}>Profile service summaries</Text>
+          <Text style={styles.approach}>Current provider-managed prices and add-ons are in Services & pricing.</Text>
           {sitter.services.map((service) => (
             <View key={service.name} style={styles.service}>
               <View style={styles.serviceCopy}>
                 <Text style={styles.serviceName}>{service.name}</Text>
                 <Text style={styles.serviceDetail}>{service.description}</Text>
               </View>
-              {"price" in service ? <Text style={styles.price}>
+              {!isBackendConfigured && "price" in service ? <Text style={styles.price}>
                 {formatPeso(service.price)}
                 <Text style={styles.unit}>/{service.unit}</Text>
               </Text> : null}
@@ -164,7 +199,7 @@ export function SitterHomeScreen() {
           title="Booking requests"
           detail={
             isReady
-              ? `${pending} ${pending === 1 ? "request" : "requests"} waiting for a response`
+              ? `${pending.length} ${pending.length === 1 ? "request" : "requests"} waiting for a response`
               : "Review requests from pet owners"
           }
           onPress={() => router.push("/sitters/inbox")}

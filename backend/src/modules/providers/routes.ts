@@ -70,8 +70,13 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
       const application = await client.query<{ application_status: ApplicationStatus }>(
         "select application_status from public.petsy_provider_applications where applicant_id = $1 order by created_at desc limit 1 for update", [accountId],
       );
-      if (!application.rows[0] || !["draft", "changes_requested"].includes(application.rows[0].application_status))
-        return 409;
+      const status = application.rows[0]?.application_status;
+      if (!status || !["draft", "changes_requested", "approved"].includes(status)) return 409;
+      if (status === "approved") {
+        const eligibility = await client.query<{ eligible: boolean }>(
+          "select public.petsy_provider_workspace_eligible($1) as eligible", [accountId]);
+        if (!eligibility.rows[0]?.eligible) return 403;
+      }
       const saved = await client.query(`update public.petsy_sitter_profiles
         set profile = $2::jsonb, updated_at = now()
         where account_id = $1 and provider_classification = 'organization' returning account_id`,
@@ -79,7 +84,8 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
       return saved.rows[0] ? 200 : 403;
     });
     response.status(result).json(result === 200 ? { organizationProfile: parsed.data } : {
-      error: result === 409 ? "This application cannot be edited now." : "An organization Pet Sitter profile is required.",
+      error: result === 409 ? "This application cannot be edited now." :
+        "An active organization Pet Sitter account is required to edit this profile.",
     });
   });
 
