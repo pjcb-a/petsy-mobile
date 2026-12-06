@@ -34,7 +34,7 @@ Open the **local** Studio URL and choose **SQL Editor → New query**. On a fres
 
 ## 4. Configure the API and frontend
 
-Edit the ignored `backend/.env` and root `.env.local` files. Copy their respective `.env.example` files only if the ignored file does not already exist. The root example contains a hosted Supabase URL and key; replace both with **local** values.
+Edit the ignored `backend/.env` and root `.env.local` files. Copy their respective `.env.example` files only if the ignored file does not already exist. Replace the root example's placeholders with **local** Supabase values.
 
 `backend/.env` needs:
 

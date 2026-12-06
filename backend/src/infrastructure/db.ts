@@ -1,14 +1,14 @@
 import pg, { type PoolClient } from "pg";
 
-const DIRECT_HOST = "db.wsokusthgpeslymriegx.supabase.co";
 const SESSION_POOLER_HOST = "aws-0-ap-southeast-2.pooler.supabase.com";
 
 export function connectionStringForPool(databaseUrl: string): string {
   const url = new URL(databaseUrl);
-  if (url.hostname !== DIRECT_HOST) return databaseUrl;
+  const directHost = /^db\.([a-z0-9-]+)\.supabase\.co$/.exec(url.hostname);
+  if (!directHost) return databaseUrl;
 
   url.hostname = SESSION_POOLER_HOST;
-  url.username = "postgres.wsokusthgpeslymriegx";
+  url.username = `postgres.${directHost[1]}`;
   url.port = "5432";
   if (!url.searchParams.has("sslmode"))
     url.searchParams.set("sslmode", "require");
