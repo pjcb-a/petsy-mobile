@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import type { AppRole } from "@/features/roles/RoleStore";
 
 export type NavigationMode = AppRole | "provider-pending" | "visitor";
-export type TabName = "home" | "dashboard" | "sitters" | "stores" | "bookings" | "inbox" | "calendar" | "requests" | "settings" | "applications" | "businesses" | "accounts";
+export type TabName = "home" | "dashboard" | "sitters" | "stores" | "bookings" | "inbox" | "calendar" | "services" | "requests" | "settings" | "applications" | "businesses" | "accounts";
 
 export type NavigationItem = {
   id: TabName;
@@ -20,7 +20,7 @@ export type NavigationItem = {
 
 const isExplore = (path: string) => path === "/" || path === "/browse";
 const isSitterDiscovery = (path: string) => path === "/sitters" ||
-  (/^\/sitters\/[^/]+$/.test(path) && !["/sitters/home", "/sitters/inbox", "/sitters/calendar"].includes(path));
+  (/^\/sitters\/[^/]+$/.test(path) && !["/sitters/home", "/sitters/inbox", "/sitters/calendar", "/sitters/services"].includes(path));
 const isStoreDiscovery = (path: string) => path === "/stores" || /^\/stores\/[^/]+$/.test(path);
 const isBookingDetails = (path: string) => /^\/bookings\/(?:status|receipt)\/[^/]+$/.test(path);
 const isSettings = (path: string) => path === "/settings";
@@ -52,6 +52,7 @@ export const navigationConfig = {
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
       { id: "inbox", label: "Requests", href: "/sitters/inbox", icon: "mail-outline", activeIcon: "mail", matches: (path) => path === "/sitters/inbox", access: "sitter", badge: "pending-requests" },
       { id: "calendar", label: "Calendar", href: "/sitters/calendar", icon: "calendar-outline", activeIcon: "calendar", matches: (path) => path === "/sitters/calendar", access: "sitter" },
+      { id: "services", label: "Services", href: "/sitters/services", icon: "list-outline", activeIcon: "list", matches: (path) => path === "/sitters/services", access: "sitter" },
       { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
     ],
   },

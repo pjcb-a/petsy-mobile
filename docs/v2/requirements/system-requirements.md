@@ -38,6 +38,7 @@ Security, privacy, mobile performance, and Android/iOS/web behavior must be vali
 | ID | Requirement |
 | --- | --- |
 | SYS-13 | Preserve the Pet Nanny advertised service catalog, price form, add-ons, Daet-only taxi limit, and dog weight chart as supplied; distinguish advertised figures from calculated estimates and accepted prices. See [service and pricing](service-and-pricing.md). |
+| SYS-14 | Let authorized operational Pet Sitters manage only their own versioned service catalog. Keep catalog activation distinct from public listing and new-booking eligibility until approved operating rules are implemented; preserve historical booking prices. |
 | SYS-14 | Record a positive finite decimal pet weight in kilograms or an explicit unknown value without blocking unrelated owner use. Apply the approved continuous dog bands only through an applicable provider-specific size policy; never infer weight from breed or apply dog rules to other species by default. |
 | SYS-15 | Keep provider-specific service and rate configuration separate from the shared marketplace model. Defer the proposed calculation, breakdown, and historical price snapshot design until its billing rules are approved. |
 | SYS-16 | Preserve existing pet profiles and booking history when adding weight. An existing pet without weight remains editable; a future request that explicitly depends on weight must obtain a valid weight before submission and offer a path to update it. |

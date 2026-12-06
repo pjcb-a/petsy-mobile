@@ -15,12 +15,18 @@ export function registerAccountRoutes(app: Express, pool: pg.Pool) {
     const role = !restricted && parsed.success ? parsed.data : null;
     const provider = role === "pet_sitter" || role === "pet_business_owner";
     const eligible = provider ? await pool.query<{ eligible: boolean }>(
-      "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
+      role === "pet_sitter"
+        ? "select public.petsy_provider_workspace_eligible($1) as eligible"
+        : "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
     ) : null;
+    const publicEligible = role === "pet_sitter" ? await pool.query<{ eligible: boolean }>(
+      "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
+    ) : eligible;
     const sitter = role === "pet_sitter" ? await pool.query<{ provider_classification: string | null }>(
       "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
     ) : null;
     response.json({ accountId, role, restricted, providerOperational: Boolean(eligible?.rows[0]?.eligible),
+      providerPublicEligible: Boolean(publicEligible?.rows[0]?.eligible),
       providerClassification: sitter?.rows[0]?.provider_classification ?? null });
   });
 

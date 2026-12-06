@@ -26,6 +26,7 @@ function requiredRole(method: string, path: string): AccountRole | null {
 
 function requiresProviderOperation(method: string, path: string, role: AccountRole) {
   if (role === "pet_sitter") return path.startsWith("/me/sitter/availability") ||
+    path.startsWith("/me/sitter/catalog") ||
     method === "GET" && (path === "/bookings" || path === "/bookings/revision") ||
     method === "PUT" && /^\/bookings\/[^/]+\/status$/.test(path);
   if (role === "pet_business_owner") return path.startsWith("/me/business/inquiries");
@@ -56,8 +57,10 @@ export function createAccountAccess(pool: pg.Pool): RequestHandler {
         return;
       }
       if (requiresProviderOperation(request.method, request.path, role)) {
+        const eligibilityFunction = role === "pet_sitter" && request.path.startsWith("/me/sitter/catalog")
+          ? "petsy_provider_workspace_eligible" : "petsy_provider_public_eligible";
         const status = await pool.query<{ eligible: boolean }>(
-          "select public.petsy_provider_public_eligible($1) as eligible", [userId],
+          `select public.${eligibilityFunction}($1) as eligible`, [userId],
         );
         if (!status.rows[0]?.eligible) {
           response.status(403).json({ error: "Provider activation is required" });

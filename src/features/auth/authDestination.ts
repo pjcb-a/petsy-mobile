@@ -13,6 +13,7 @@ const staticDestinations = new Set([
   "/sitters/home",
   "/sitters/inbox",
   "/sitters/calendar",
+  "/sitters/services",
   "/business/home",
   "/business/inquiries",
 ]);

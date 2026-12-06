@@ -8,7 +8,8 @@ import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
-import { capacityLabel, formatPeso } from "@/features/sitters/model";
+import { capacityLabel, formatPeso, hasOrganizationProviderProfile,
+  type OrganizationSitter } from "@/features/sitters/model";
 import { sitterLocation, useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
@@ -18,9 +19,23 @@ import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 
 export function SitterHomeScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { activeSitterId } = useRole();
+  const { activeSitterId, providerClassification, providerPublicEligible } = useRole();
   const { sitter: profile } = useProfiles();
-  const sitter = useSitters().find((item) => item.id === activeSitterId);
+  const publicSitter = useSitters().find((item) => item.id === activeSitterId);
+  const organization = providerClassification === "organization" && hasOrganizationProviderProfile(profile)
+    ? profile as unknown as { name: string; address: string; description: string;
+      imageUri?: string | null; coverage?: string; services?: { name: string; description: string }[] } : null;
+  const organizationServices = Array.isArray(organization?.services)
+    ? organization.services.filter((service) => typeof service?.name === "string" &&
+      typeof service?.description === "string") : [];
+  const privateOrganization: OrganizationSitter | null = organization ? {
+    id: activeSitterId, providerClassification: "organization", name: organization.name,
+    imageUri: organization.imageUri, initials: organization.name.slice(0, 2).toUpperCase(),
+    area: organization.address, city: "", experience: organization.description,
+    coverage: organization.coverage, services: organizationServices,
+    careTypes: organizationServices.map((service) => service.name),
+  } : null;
+  const sitter = publicSitter ?? privateOrganization;
   const { ratings } = useSitterDirectory();
   const { bookings, isReady, error, retryLoad } = useBookings();
   if (!sitter) return null;
@@ -66,7 +81,9 @@ export function SitterHomeScreen() {
           <View style={styles.identityCopy}>
             <Text style={styles.location}>{sitterLocation(sitter)}</Text>
             <Text style={styles.rating}>
-              {error
+              {!providerPublicEligible && sitter.providerClassification === "organization"
+                ? "Ratings become available after the public listing launches"
+                : error
                 ? "Ratings unavailable"
                 : !isReady
                   ? "Loading ratings…"
@@ -124,6 +141,9 @@ export function SitterHomeScreen() {
         </View>
 
         <Text style={styles.sectionTitle}>Manage care</Text>
+        <Action icon="list-outline" title="Services & pricing"
+          detail="Manage your provider catalog and service-specific fees"
+          onPress={() => router.push("/sitters/services")} />
         {error && (
           <View style={styles.errorBox}>
             <Text accessibilityRole="alert" style={styles.error}>
@@ -139,7 +159,7 @@ export function SitterHomeScreen() {
             </Pressable>
           </View>
         )}
-        <Action
+        {providerPublicEligible ? <Action
           icon="mail-outline"
           title="Booking requests"
           detail={
@@ -148,7 +168,7 @@ export function SitterHomeScreen() {
               : "Review requests from pet owners"
           }
           onPress={() => router.push("/sitters/inbox")}
-        />
+        /> : <Text style={styles.localNote}>New booking requests remain unavailable until public listing and booking eligibility are approved.</Text>}
         {sitter.providerClassification === "independent" ? <Action
           icon="calendar-outline"
           title="Availability"
@@ -181,7 +201,7 @@ function Action({
   detail,
   onPress,
 }: {
-  icon: "mail-outline" | "calendar-outline";
+  icon: "mail-outline" | "calendar-outline" | "list-outline";
   title: string;
   detail: string;
   onPress: () => void;

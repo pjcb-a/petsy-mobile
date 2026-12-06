@@ -12,6 +12,7 @@ import { registerHealthRoute } from "./infrastructure/health.js";
 import { registerAccountRoutes } from "./modules/accounts/routes.js";
 import { registerAdminRoutes } from "./modules/admin/routes.js";
 import { registerBookingRoutes } from "./modules/bookings/routes.js";
+import { registerProviderCatalogRoutes } from "./modules/catalog/routes.js";
 import { registerNotificationRoutes } from "./modules/notifications/routes.js";
 import { registerBusinessRoutes } from "./modules/businesses/routes.js";
 import { registerBusinessInquiryRoutes } from "./modules/businesses/inquiries.js";
@@ -54,6 +55,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
   registerBusinessRoutes(app, pool, notifications);
   registerBusinessInquiryRoutes(app, pool, notifications);
   registerSitterRoutes(app, pool);
+  registerProviderCatalogRoutes(app, pool);
   registerBookingRoutes(app, pool, notifications);
   registerNotificationRoutes(app, pool);
 

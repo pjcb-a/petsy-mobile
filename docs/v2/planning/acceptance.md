@@ -73,10 +73,20 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Owner API validation rejects invalid weight values, keeps resource ownership checks, and preserves existing booking details and unchanged pet row IDs during normal profile edits.
 - [ ] Exercise create/edit and legacy pet display on Android, iOS, and web with the coordinated backend release. Phase 07 must provide the missing-weight edit path for bookings whose approved price depends on weight.
 
-## Phase 06P.3 — service and pricing implementation
+## Phase 06P.3 — service and pricing data models
 
-- [ ] Obtain approval for O-01 before designing billing calculations, booking estimates, or historical price migration.
-- [ ] Validate provider-specific configuration, weight/species applicability, multi-pet/date calculations, add-ons, quote/estimate behavior, and preserved booking prices with tests and migration review.
+- [x] Validate provider-owned, versioned catalog data with integer centavos, fixed/starting/range/quotation advertisements, distinct duration/billing dimensions, service-specific add-ons, and non-overlapping weight bands.
+- [x] Preserve mock Pet Nanny catalog figures without activating services, inventing fees or service/add-on applicability, or rewriting existing booking snapshots.
+- [ ] Apply and integration-test migration 0021 with the coordinated deployment; validate future privileged catalog writes against the backend schema.
+- [ ] Obtain O-01 approval before charge formulas, multi-pet/date calculations, booking estimates, accepted-price persistence, or historical price migration.
+
+## Phase 06P.4 — provider service and pricing management
+
+- [x] Operational Pet Sitters can manage only their own versioned catalog through the existing workspace; pending, other-role, and unrelated accounts cannot use the API.
+- [x] Services support names, descriptions, private service images, pet types, durations, advertised price methods, billing bases, service status, dog size fees, and add-on applicability with server validation.
+- [x] Approved dog bands are fixed for provider editing; invalid price ranges, image ownership, unsupported service links, and incomplete active offerings are rejected.
+- [x] Provider workspace access is separate from public listing and booking eligibility; catalog changes do not alter existing bookings or publish final charges.
+- [ ] Apply migrations 0021–0022 with the coordinated API/mobile rollout and verify storage, provider saves, Admin reads, and cross-account denial on staging devices and PostgreSQL.
 
 ## Phase 07 — Pet Nanny release flow
 

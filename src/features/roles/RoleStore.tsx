@@ -29,6 +29,7 @@ type RoleStoreValue = {
   role: AppRole | null;
   restricted: boolean;
   providerOperational: boolean;
+  providerPublicEligible: boolean;
   providerClassification: "independent" | "organization" | null;
   accountId: string | null;
   activeSitterId: string;
@@ -44,6 +45,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
   const [role, setRole] = useState<AppRole | null>(null);
   const [restricted, setRestricted] = useState(false);
   const [providerOperational, setProviderOperational] = useState(false);
+  const [providerPublicEligible, setProviderPublicEligible] = useState(false);
   const [providerClassification, setProviderClassification] = useState<"independent" | "organization" | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [activeSitterId, setActiveSitterId] = useState(CURRENT_SITTER_ID);
@@ -65,11 +67,13 @@ export function RoleProvider({ children }: PropsWithChildren) {
           setAccountId(null);
           setRestricted(false);
           setProviderOperational(false);
+          setProviderPublicEligible(false);
           setProviderClassification(null);
         }
       } else {
         const account = await apiRequest<{
           accountId: string; role: unknown; restricted: boolean; providerOperational: boolean;
+          providerPublicEligible?: boolean;
           providerClassification?: unknown;
         }>("/v1/me");
         const workspace = workspaceForRole(account.role);
@@ -80,6 +84,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
           setAccountId(account.accountId);
           setRestricted(account.restricted);
           setProviderOperational(account.providerOperational);
+          setProviderPublicEligible(Boolean(account.providerPublicEligible));
           setProviderClassification(account.providerClassification === "independent" || account.providerClassification === "organization"
             ? account.providerClassification : null);
         }
@@ -91,6 +96,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
         setAccountId(null);
         setRestricted(false);
         setProviderOperational(false);
+        setProviderPublicEligible(false);
         setProviderClassification(null);
         setError("Your account could not be loaded. Please try again.");
       }
@@ -115,13 +121,14 @@ export function RoleProvider({ children }: PropsWithChildren) {
       accountId: !authReady || loadedUserId !== (user?.id ?? null) ? null : accountId,
       restricted,
       providerOperational,
+      providerPublicEligible,
       providerClassification,
       activeSitterId,
       isReady: isReady && authReady && loadedUserId === (user?.id ?? null),
       error,
       retryLoad,
     }),
-    [role, accountId, restricted, providerOperational, providerClassification, activeSitterId, isReady, authReady, loadedUserId, user, error, retryLoad],
+    [role, accountId, restricted, providerOperational, providerPublicEligible, providerClassification, activeSitterId, isReady, authReady, loadedUserId, user, error, retryLoad],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

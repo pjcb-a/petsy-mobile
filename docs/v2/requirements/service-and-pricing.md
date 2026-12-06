@@ -53,6 +53,20 @@ The user approved these continuous bands for provider-specific dog classificatio
 | Overtime | PHP 200 per hour | Extra care time. | Trigger, rounding, stacking with base service, and per-pet treatment are unspecified. |
 | Wi-Fi CCTV and automatic feeder setup | Inquiry-based; no price supplied | Setup is advertised for monitoring while the owner is away. | Quote and availability must be confirmed; do not display a numeric estimate. |
 
+## Phase 06P.3 catalog data foundation
+
+The staged backend catalog model stores provider ownership, version, five service fields, duration options, advertised price method and basis, separate unresolved charge basis, optional provider-specific size policies, service size fee states, and service-specific add-on links. Money is recorded as integer centavos. Catalog versions are immutable in the staged SQL migration; the existing booking `details` price snapshot is untouched. A future accepted-price snapshot shape requires a known centavo amount, but no estimate or accepted-price write path is implemented yet.
+
+The Pet Nanny fixture is **mock-only**. It records the five source-advertised services and five extras, with all services and extras inactive. Unknown service/add-on applicability, exact billing, size fees, quote terms, and partner capacity remain unconfigured. The fixture does not create a production provider, publish a listing, or authorize a booking. The staged catalog table accepts only authorized-source records and has no direct browser grants.
+
+## Phase 06P.4 management boundary
+
+The staged Pet Sitter Services area lets an authorized, operational provider save new immutable catalog versions for its own account. Service images reuse private sitter image storage. A provider can set advertised methods, distinct advertised/charge units, duration options and rates, service-specific dog fees, and selected add-on/service links. The server validates these fields and restricts provider-created dog bands to the approved continuous kilogram boundaries. An inactive entry may remain incomplete; an active priced entry requires supported pet types, description, a known advertised price, and a charge basis. Overtime uses an hourly basis when configured and is never selected automatically.
+
+The `active` flag is catalog configuration only. It does **not** publish the service in the public marketplace, enable Pet Nanny booking, calculate a quote, or alter an existing booking price. Workspace eligibility requires approved, verified, active provider authorization; public listing eligibility additionally retains launch, profile, and booking policy gates. Admin may read the latest catalog through an Admin-only API. O-01–O-04 and O-08 remain open.
+
+Existing independent sitter services in the legacy profile remain visible in the Services area and retain their existing profile editor and booking behavior. Organization application service descriptions are also shown as existing profile information. They are not silently copied into the versioned catalog or assigned a final price.
+
 ## Proposed reusable pricing capabilities — approval required
 
 Consider provider-owned service definitions with configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future estimate could show an itemized breakdown and retain the accepted price snapshot with each booking so later catalog edits do not rewrite history.
