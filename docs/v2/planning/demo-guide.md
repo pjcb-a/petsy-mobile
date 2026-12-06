@@ -1,6 +1,28 @@
 # V2 demonstration guide
 
-This guide describes a controlled staging demonstration. The current V2 code is staged; migrations `0015`–`0025` have not been applied to the connected Supabase project. No live V2 test credentials or Pet Nanny production record were created during Phase 09. Do not use the model-only test UUIDs as login accounts.
+This guide describes a controlled staging demonstration and a separate local-only account seed. The current V2 code is staged; migrations `0015`–`0025` have not been applied to the connected Supabase project. No production Pet Nanny record was created. Do not use the model-only test UUIDs as login accounts.
+
+## Local Supabase test accounts
+
+The optional [`seed:local-demo`](../../../backend/src/scripts/seed-local-demo.ts) command prepares **local development only** identities. It reads `backend/.env.demo.local`, checks that the Supabase API and PostgreSQL targets use the default loopback ports `54321` and `54322`, and refuses existing demo emails. It does not read the regular hosted `.env` files. The accounts are created only after the command succeeds against a running local stack.
+
+| Email | Role | Local test state |
+| --- | --- | --- |
+| `admin@petsy.local.test` | Admin | Trusted local Admin; review and oversight. |
+| `owner@petsy.local.test` | Pet Owner | Profile with two hypothetical dogs, 8.5 kg and 28.4 kg. |
+| `sitter@petsy.local.test` | Pet Sitter | Approved, verified, active independent sitter with a hypothetical legacy walking rate. |
+| `pet-nanny@petsy.local.test` | Pet Sitter | One organization profile, locally approved/verified/partner/active for workspace testing; **unpublished and not bookable** pending the organization policy. Not a production Pet Nanny identity or claim. |
+| `business@petsy.local.test` | Pet Business Owner | Approved, verified, active hypothetical local store. |
+| `pending@petsy.local.test` | Pet Business Owner | Submitted applicant; operational workspace and public listing restricted. |
+
+All six use the password you set in the **ignored** `backend/.env.demo.local` as `LOCAL_DEMO_PASSWORD`. Use a unique local test password of at least 12 characters; do not commit or reuse it. Emails use the reserved `.test` domain and are only for the local stack. The seed records local application reviews and provider status audit events, and checks role and eligibility results. It does not create bookings, customer reviews, production rates, or Pet Nanny employee records.
+
+1. Start Docker Desktop, then initialize and start the [local Supabase CLI stack](https://supabase.com/docs/guides/local-development/cli/getting-started): `npx supabase init` once, followed by `npx supabase start`. Run `npx supabase status` to obtain the local API URL, database URL/password, `anon` key, and `service_role` key. Keep the local services inaccessible from public networks.
+2. In local Studio at `http://127.0.0.1:54323`, apply `backend/migrations/0001` through `0025` in numeric order to the **local database**. Verify the schema before seeding. Do not apply this local demo seed to the connected hosted project.
+3. If it does not already exist, copy `backend/local-demo.env.example` to ignored `backend/.env.demo.local`. Enter the actual **local** service role key, database credentials from `supabase status`, and a local test password. From `backend/`, run `npm run seed:local-demo` once. The command prints the local emails and Pet Nanny account ID but never prints the password.
+4. To use the accounts in the local app, set ignored `backend/.env` to the local database URL and Supabase API URL, then set ignored root `.env.local` to the local Supabase API URL, local `anon`/publishable key, and the local API URL. Start the backend and Expo web app as described in the READMEs. Set `EXPO_PUBLIC_PET_NANNY_PROVIDER_ID` to the printed `sitter-<uuid>` only when testing that local identity; its public card remains hidden while launch eligibility is false.
+
+The seed refuses to overwrite existing Auth users. To rerun it, use a fresh local database or resolve the local test identities explicitly. Do not reset a hosted project. Local Auth sessions cannot be used against the hosted project.
 
 ## Prepare access
 
