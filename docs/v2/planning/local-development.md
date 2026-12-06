@@ -4,7 +4,7 @@ Use this guide for a fresh **local-only** Petsy V2 stack on Windows. Run command
 
 ## 1. Prerequisites and dependencies
 
-- Node.js 22.13 or newer for [Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/#each-expo-sdk-version-depends-on-a-react-native-version), npm, Docker Desktop with its Linux engine running, and the Supabase CLI through `npx supabase`.
+- Node.js 24.x for this repository (above the [Expo SDK 57 minimum](https://docs.expo.dev/versions/v57.0.0/#each-expo-sdk-version-depends-on-a-react-native-version)), npm, Docker Desktop with its Linux engine running, and the Supabase CLI through `npx supabase`.
 - Check `docker info` in your own terminal before starting Supabase. If it reports a pipe or permission error, resolve Docker Desktop access first.
 - Install both dependency sets:
 
