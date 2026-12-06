@@ -9,7 +9,8 @@ const service = (suffix: number, name: string, description: string,
   ProviderCatalog["services"][number] => ({
   id: id(suffix), name, description, imagePaths: [], petTypes: null, durationOptions, durationPrices: [],
   active: false, advertisedPrice, advertisedBasis, chargeBasis: null,
-  coverageRestriction: null, sizeSurcharges: [], requireNondecreasingSizeFees: false,
+  coverageRestriction: null, sizeSurcharges: [], additionalPetFee: { state: "unconfigured" },
+  requireNondecreasingSizeFees: false,
 });
 const addOn = (suffix: number, name: string, description: string,
   advertisedPrice: ProviderCatalog["addOns"][number]["advertisedPrice"],

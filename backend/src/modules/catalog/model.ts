@@ -60,6 +60,14 @@ const sizeSurcharge = z.discriminatedUnion("state", [
     method: z.literal("fixed_amount"), amountCentavos: centavos, billingBasis }),
 ]);
 
+const additionalPetFee = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("unconfigured") }),
+  z.object({ state: z.literal("not_applicable") }),
+  z.object({ state: z.literal("configured"), method: z.literal("fixed_amount"),
+    amountCentavos: centavos, billingBasis, petTypes: z.array(petType).min(1).max(3)
+      .refine((types) => new Set(types).size === types.length) }),
+]);
+
 const service = z.object({
   id, name: z.string().trim().min(2).max(100), description: z.string().trim(),
   imagePaths: z.array(imagePath).max(5),
@@ -74,6 +82,7 @@ const service = z.object({
   chargeBasis: billingBasis.nullable(),
   coverageRestriction: z.string().trim().min(1).nullable(),
   sizeSurcharges: z.array(sizeSurcharge),
+  additionalPetFee: additionalPetFee.optional(),
   requireNondecreasingSizeFees: z.boolean(),
 });
 
@@ -115,6 +124,9 @@ export const providerCatalogSchema = z.object({
       context.addIssue({ code: "custom", message: "Active overtime needs an hourly charge basis." });
   }
   for (const item of catalog.services) {
+    if (item.additionalPetFee?.state === "configured" &&
+        item.additionalPetFee.petTypes.some((type) => !item.petTypes?.includes(type)))
+      context.addIssue({ code: "custom", message: "Additional-pet fee species must be supported by the service." });
     if (new Set(item.imagePaths).size !== item.imagePaths.length)
       context.addIssue({ code: "custom", message: "Service images must be distinct." });
     const durations = new Set(item.durationOptions.map((option) => `${option.value}:${option.unit}`));

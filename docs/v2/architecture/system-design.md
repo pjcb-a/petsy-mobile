@@ -24,6 +24,8 @@ Phase 07R.1 confirms that the provider-owned validated catalog version is effect
 
 The [Phase 07R.2 source audit](pricing-architecture-audit.md) found that direct saves and latest-version reads already exist. The only persistence addition is an affected-service ID array on each new immutable version; ownership and time remain in the existing provider ID and database timestamp. No pricing proposal state or Admin pricing transition is introduced. Additional-pet/species charge modeling, public fee display, and an explicit customer review step for material in-progress changes remain later-phase implementation work.
 
+Phase 07R.3 adds a review-and-confirm step to the existing shared Pet Sitter Services editor. The existing owner-scoped API remains authoritative and inserts a validated version; no Admin pricing action is involved. A tri-state additional-pet policy is stored in service JSONB but is not charged until its calculation rule is approved. Exact multi-pet estimates are withheld when that policy is unknown or configured. Existing size-fee, add-on, duration, and fixed-rate estimator paths remain separate and retain their validation.
+
 ## Request boundary
 
 Pet Owner → Petsy request → Pet Nanny provider account. Pet Nanny handles the staff choice outside Petsy. Petsy may track the request and provider response once release policy is approved, but it must not assign or display an internal worker as a Petsy provider. Current individual-sitter availability and occupancy logic cannot be assumed to express organization-wide availability or capacity. See [booking](../workflows/booking.md) and [open decisions](../planning/decision-log.md).

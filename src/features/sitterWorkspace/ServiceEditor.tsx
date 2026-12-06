@@ -23,6 +23,8 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
   initial: CatalogService; accountId: string; dogPolicy: SizePolicy | null;
   onSave: (service: CatalogService) => Promise<void>; onCancel: () => void;
 }) {
+  const configuredDogFee = (fee: SizeFee): fee is Extract<SizeFee, { state: "configured" }> =>
+    fee.policyId === dogPolicy?.id && fee.state === "configured";
   const [service, setService] = useState(initial);
   const [priceDraft, setPriceDraft] = useState(() =>
     draftFromPrice(initial.advertisedPrice, initial.advertisedBasis, initial.chargeBasis));
@@ -32,13 +34,23 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
   const [durationValue, setDurationValue] = useState("");
   const [durationUnit, setDurationUnit] = useState<Duration["unit"]>("hour");
   const [feeState, setFeeState] = useState<Record<string, SizeFee["state"]>>(() =>
-    Object.fromEntries(initial.sizeSurcharges.map((fee) => [fee.bandLabel, fee.state])));
+    Object.fromEntries(initial.sizeSurcharges.filter((fee) => fee.policyId === dogPolicy?.id)
+      .map((fee) => [fee.bandLabel, fee.state])));
   const [feeAmounts, setFeeAmounts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(initial.sizeSurcharges.filter((fee) => fee.state === "configured")
+    Object.fromEntries(initial.sizeSurcharges.filter(configuredDogFee)
       .map((fee) => [fee.bandLabel, (fee.amountCentavos / 100).toFixed(2)])));
   const [feeBasis, setFeeBasis] = useState<Record<string, Basis[] | null>>(() =>
-    Object.fromEntries(initial.sizeSurcharges.filter((fee) => fee.state === "configured")
+    Object.fromEntries(initial.sizeSurcharges.filter(configuredDogFee)
       .map((fee) => [fee.bandLabel, fee.billingBasis])));
+  const [additionalPetState, setAdditionalPetState] = useState<"unconfigured" | "not_applicable" | "configured">(
+    initial.additionalPetFee?.state ?? "unconfigured");
+  const [additionalPetAmount, setAdditionalPetAmount] = useState(
+    initial.additionalPetFee?.state === "configured"
+      ? (initial.additionalPetFee.amountCentavos / 100).toFixed(2) : "");
+  const [additionalPetBasis, setAdditionalPetBasis] = useState<Basis[] | null>(
+    initial.additionalPetFee?.state === "configured" ? initial.additionalPetFee.billingBasis : null);
+  const [additionalPetTypes, setAdditionalPetTypes] = useState<("Dog" | "Cat" | "Other")[]>(
+    initial.additionalPetFee?.state === "configured" ? initial.additionalPetFee.petTypes : []);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -101,7 +113,7 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
         advertisedBasis: amount.method === "quotation" ? null : draft.advertisedBasis,
         chargeBasis: draft.chargeBasis });
     }
-    const sizeSurcharges: SizeFee[] = [];
+    const sizeSurcharges: SizeFee[] = service.sizeSurcharges.filter((fee) => fee.policyId !== dogPolicy?.id);
     if (dogPolicy) for (const band of dogPolicy.bands) {
       const state = feeState[band.label];
       if (!state) continue;
@@ -117,11 +129,21 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
       sizeSurcharges.push({ policyId: dogPolicy.id, bandLabel: band.label, state,
         method: "fixed_amount", amountCentavos: amount, billingBasis: basis });
     }
+    let additionalPetFee: NonNullable<CatalogService["additionalPetFee"]>;
+    if (additionalPetState === "configured") {
+      const amount = parsePesos(additionalPetAmount);
+      if (amount === null || !additionalPetBasis || !additionalPetTypes.length ||
+          additionalPetTypes.some((type) => !service.petTypes?.includes(type))) {
+        setError("Enter a valid additional-pet amount, basis, and supported pet type."); return;
+      }
+      additionalPetFee = { state: "configured", method: "fixed_amount",
+        amountCentavos: amount, billingBasis: additionalPetBasis, petTypes: additionalPetTypes };
+    } else additionalPetFee = { state: additionalPetState };
     setBusy(true);
     try {
       await onSave({ ...service, advertisedPrice: price,
         advertisedBasis: price?.method === "quotation" ? null : priceDraft.advertisedBasis,
-        chargeBasis: priceDraft.chargeBasis, durationPrices, sizeSurcharges });
+        chargeBasis: priceDraft.chargeBasis, durationPrices, sizeSurcharges, additionalPetFee });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Service could not be saved."); }
     finally { setBusy(false); }
   }
@@ -188,12 +210,38 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
         </> : null}
       </View>)}
     </View> : <Text style={styles.help}>No provider dog size policy is configured. No size fee is assumed.</Text>}
+    <View style={styles.subcard}>
+      <Text style={styles.heading}>Additional-pet pricing</Text>
+      <Text style={styles.help}>The base rate is separate. A configured extra fee is saved but is not included in automatic multi-pet estimates until its calculation rule is approved.</Text>
+      <ChoiceRow label="Additional-pet policy" value={additionalPetState}
+        onChange={setAdditionalPetState} options={[
+          { label: "Unconfigured", value: "unconfigured" },
+          { label: "Not applicable", value: "not_applicable" },
+          { label: "Configured", value: "configured" }]} />
+      {additionalPetState === "configured" ? <>
+        <TextField label="Additional-pet fee (PHP)" value={additionalPetAmount}
+          onChange={setAdditionalPetAmount} keyboardType="decimal-pad" />
+        <BasisChoices label="Additional-pet billing unit" value={additionalPetBasis}
+          onChange={setAdditionalPetBasis} />
+        <Text style={styles.label}>Applicable pet types</Text>
+        <View style={styles.row}>{(["Dog", "Cat", "Other"] as const)
+          .filter((type) => service.petTypes?.includes(type)).map((type) => {
+            const selected = additionalPetTypes.includes(type);
+            return <Pressable key={type} accessibilityRole="button" accessibilityState={{ selected }}
+              onPress={() => setAdditionalPetTypes((current) => selected
+                ? current.filter((item) => item !== type) : [...current, type])}
+              style={[styles.chip, selected && styles.chipActive]}>
+              <Text style={styles.chipText}>{type}</Text>
+            </Pressable>;
+          })}</View>
+      </> : null}
+    </View>
     <ChoiceRow label="Catalog service status" value={service.active ? "active" : "inactive"}
       onChange={(value) => set({ active: value === "active" })}
       options={[{ label: "Inactive", value: "inactive" }, { label: "Active", value: "active" }]} />
-    <Text style={styles.help}>Catalog activation does not publish a marketplace booking price. Existing bookings keep their recorded price.</Text>
+    <Text style={styles.help}>An active service appears on an eligible public provider profile after saving. Booking eligibility is separate. Existing bookings keep their recorded prices.</Text>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <PrimaryButton label="Save service" onPress={() => { void save(); }} busy={busy} />
+    <PrimaryButton label="Review service changes" onPress={() => { void save(); }} busy={busy} />
     <Pressable accessibilityRole="button" onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
   </View>;
 }

@@ -132,6 +132,23 @@ test("size fee states distinguish unknown, zero, and inapplicable; ordered fees 
   assert.equal(providerCatalogSchema.safeParse(catalog).success, false);
 });
 
+test("additional-pet policy requires an explicit valid amount, basis, and supported species", () => {
+  const catalog = copy();
+  const service = catalog.services[0];
+  service.petTypes = ["Dog"];
+  service.additionalPetFee = { state: "configured", method: "fixed_amount",
+    amountCentavos: 0, billingBasis: ["pet"], petTypes: ["Dog"] };
+  assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
+  service.additionalPetFee = { state: "configured", method: "fixed_amount",
+    amountCentavos: -1, billingBasis: ["pet"], petTypes: ["Dog"] };
+  assert.equal(providerCatalogSchema.safeParse(catalog).success, false);
+  service.additionalPetFee = { state: "configured", method: "fixed_amount",
+    amountCentavos: 100, billingBasis: ["pet"], petTypes: ["Cat"] };
+  assert.equal(providerCatalogSchema.safeParse(catalog).success, false);
+  service.additionalPetFee = { state: "not_applicable" };
+  assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
+});
+
 test("accepted booking snapshot needs a known centavo amount", () => {
   const catalog = copy();
   const snapshot = { providerId: catalog.providerId, catalogVersion: catalog.version,

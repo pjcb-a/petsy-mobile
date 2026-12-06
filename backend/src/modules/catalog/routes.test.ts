@@ -85,10 +85,13 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     assert.equal((await request("/v1/me/sitter/catalog/id", "owner", "POST")).status, 403);
     const fixture = structuredClone(petNannyCatalogFixture);
     assert.equal((await request("/v1/me/sitter/catalog", "admin", "PUT", body(fixture))).status, 403);
-    assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(fixture))).status, 200);
+    const legacyPayload = structuredClone(fixture);
+    delete legacyPayload.services[0].additionalPetFee;
+    assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(legacyPayload))).status, 200);
     assert.equal(catalogs.get(sitterId)?.providerId, sitterId);
     assert.equal(catalogs.get(sitterId)?.version, 1);
     assert.equal(catalogs.get(sitterId)?.source, "authorized");
+    assert.deepEqual(catalogs.get(sitterId)?.services[0].additionalPetFee, { state: "unconfigured" });
     assert.deepEqual(changedServices[0], fixture.services.map((service) => service.id).sort());
     assert.equal((await request(`/v1/admin/provider-catalog/${sitterId}`, "owner")).status, 403);
     const adminRead = await request(`/v1/admin/provider-catalog/${sitterId}`, "admin");
@@ -146,6 +149,17 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
       catalog: { version: number; services: { advertisedPrice: { amountCentavos: number } }[] } };
     assert.equal(effective.catalog.version, 4);
     assert.equal(effective.catalog.services[0].advertisedPrice.amountCentavos, 60000);
+    const extraPetPolicy = structuredClone(repriced);
+    extraPetPolicy.services[0].additionalPetFee = { state: "configured", method: "fixed_amount",
+      amountCentavos: 0, billingBasis: ["pet"], petTypes: ["Dog"] };
+    assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(extraPetPolicy, 4))).status, 200);
+    assert.equal(catalogs.get(sitterId)?.version, 5);
+    assert.deepEqual(changedServices[4], [extraPetPolicy.services[0].id]);
+    const invalidExtra = structuredClone(extraPetPolicy);
+    invalidExtra.services[0].additionalPetFee = { state: "configured", method: "fixed_amount",
+      amountCentavos: -1, billingBasis: ["pet"], petTypes: ["Dog"] };
+    assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(invalidExtra, 5))).status, 422);
+    assert.equal(catalogs.get(sitterId)?.version, 5);
     assert.equal((await request("/v1/me/sitter/catalog", "organization", "PUT", body(fixture))).status, 200);
     assert.equal(catalogs.get(organizationId)?.providerId, organizationId);
     assert.equal(catalogs.get(organizationId)?.version, 1);

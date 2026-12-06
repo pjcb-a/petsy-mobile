@@ -109,8 +109,13 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
       return;
     }
     const accountId = response.locals.userId as string;
+    const services = Array.isArray(input.data.catalog.services)
+      ? input.data.catalog.services.map((service) => service && typeof service === "object" &&
+          !Array.isArray(service) ? { additionalPetFee: { state: "unconfigured" },
+            ...(service as Record<string, unknown>) } : service)
+      : input.data.catalog.services;
     const catalog = providerCatalogSchema.safeParse({
-      ...input.data.catalog, providerId: accountId, version: input.data.expectedVersion + 1,
+      ...input.data.catalog, services, providerId: accountId, version: input.data.expectedVersion + 1,
       currency: "PHP", source: "authorized",
     });
     if (!catalog.success || catalog.data.services.some((service) =>

@@ -118,6 +118,8 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
     return fail("quotation_required", "The advertised rate is not an exact fixed charge.");
   if (!chargeBasis || JSON.stringify(chargeBasis) !== JSON.stringify(advertisedBasis))
     return fail("incomplete_configuration", "The service billing unit is unresolved or contradictory.");
+  if (pets.length > 1 && service.additionalPetFee?.state !== "not_applicable")
+    return fail("incomplete_configuration", "Additional-pet pricing needs an approved calculation rule or an explicit not-applicable policy.");
   if (!chargeBasis.includes("visit") && request.visitsPerDate !== null)
     return fail("invalid_booking", "Visit quantity does not apply to this service.");
   const baseFactor = factor(chargeBasis, request, pets.length);

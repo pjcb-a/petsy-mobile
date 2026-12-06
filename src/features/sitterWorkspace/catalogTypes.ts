@@ -10,6 +10,9 @@ export type Duration = { value: number; unit: "minute" | "hour" | "day" | "night
 export type SizeFee = { policyId: string; bandLabel: string; state: "unconfigured" | "not_applicable" } |
   { policyId: string; bandLabel: string; state: "configured"; method: "fixed_amount";
     amountCentavos: number; billingBasis: Basis[] };
+export type AdditionalPetFee = { state: "unconfigured" | "not_applicable" } |
+  { state: "configured"; method: "fixed_amount"; amountCentavos: number;
+    billingBasis: Basis[]; petTypes: ("Dog" | "Cat" | "Other")[] };
 export type SizePolicy = { id: string; petType: "Dog" | "Cat" | "Other"; active: boolean;
   bands: { label: string; minKg: number; minInclusive: boolean; maxKg: number | null; maxInclusive: boolean }[] };
 export type CatalogService = { id: string; name: string; description: string; imagePaths: string[];
@@ -18,7 +21,8 @@ export type CatalogService = { id: string; name: string; description: string; im
     chargeBasis: Basis[] | null }[];
   active: boolean; advertisedPrice: Price | null; advertisedBasis: Basis[] | null;
   chargeBasis: Basis[] | null; coverageRestriction: string | null;
-  sizeSurcharges: SizeFee[]; requireNondecreasingSizeFees: boolean };
+  sizeSurcharges: SizeFee[]; additionalPetFee?: AdditionalPetFee;
+  requireNondecreasingSizeFees: boolean };
 export type CatalogAddOn = { id: string; name: string; description: string;
   kind: "standard" | "overtime"; advertisedPrice: Price | null;
   advertisedBasis: Basis[] | null; chargeBasis: Basis[] | null;

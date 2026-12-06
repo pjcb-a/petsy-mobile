@@ -84,7 +84,7 @@ export function AddOnEditor({ initial, services, onSave, onCancel }: {
       onChange={(status) => set({ active: status === "active" })}
       options={[{ label: "Inactive", value: "inactive" }, { label: "Active", value: "active" }]} />
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <PrimaryButton label="Save add-on" onPress={() => { void save(); }} busy={busy} />
+    <PrimaryButton label="Review add-on changes" onPress={() => { void save(); }} busy={busy} />
     <Pressable accessibilityRole="button" onPress={onCancel}><Text style={styles.link}>Cancel</Text></Pressable>
   </View>;
 }

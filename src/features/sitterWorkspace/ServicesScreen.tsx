@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useRole } from "@/features/roles/RoleStore";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { formatPeso } from "@/features/sitters/model";
@@ -11,10 +12,11 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { AddOnEditor } from "./AddOnEditor";
 import { ServiceEditor } from "./ServiceEditor";
-import { DOG_BANDS, advertisedPriceText, type CatalogAddOn, type CatalogService,
+import { DOG_BANDS, advertisedPriceText, pesosText, type CatalogAddOn, type CatalogService,
   type ProviderCatalog } from "./catalogTypes";
 
 type Editing = { kind: "service"; item: CatalogService } | { kind: "addOn"; item: CatalogAddOn } | null;
+type Pending = { next: ProviderCatalog; editing: Editing; expectedVersion: number };
 
 export function ServicesScreen() {
   const { accountId, providerClassification } = useRole();
@@ -25,6 +27,7 @@ export function ServicesScreen() {
         Array.isArray(profile.services) ? profile.services as { name: string; description: string }[] : [];
   const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +35,7 @@ export function ServicesScreen() {
 
   const load = useCallback(async () => {
     if (!accountId) return;
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setPending(null); setEditing(null);
     try {
       const response = await apiRequest<{ catalog: ProviderCatalog | null }>("/v1/me/sitter/catalog");
       setCatalog(response.catalog ?? { providerId: accountId, version: 0, currency: "PHP",
@@ -53,13 +56,36 @@ export function ServicesScreen() {
 
   async function save(next: ProviderCatalog) {
     if (!catalog) return;
-    const result = await apiRequest<{ catalog: ProviderCatalog }>("/v1/me/sitter/catalog", {
-      method: "PUT", body: JSON.stringify({ expectedVersion: catalog.version,
-        catalog: { services: next.services, sizePolicies: next.sizePolicies, addOns: next.addOns } }),
-    });
-    setCatalog(result.catalog);
+    setPending({ next, editing, expectedVersion: catalog.version });
     setEditing(null);
-    setNotice("Catalog version saved. Existing bookings retain their recorded prices.");
+    setError(""); setNotice("");
+  }
+
+  async function confirmSave() {
+    if (!catalog || !pending || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = await apiRequest<{ catalog: ProviderCatalog }>("/v1/me/sitter/catalog", {
+        method: "PUT", body: JSON.stringify({ expectedVersion: pending.expectedVersion,
+          catalog: { services: pending.next.services, sizePolicies: pending.next.sizePolicies,
+            addOns: pending.next.addOns } }),
+      });
+      setCatalog(result.catalog);
+      setPending(null);
+      setNotice("Pricing saved and effective for eligible listings and new estimates. Existing bookings keep their recorded prices.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pricing could not be saved."); }
+    finally { setBusy(false); }
+  }
+
+  function revisePending() {
+    if (!pending) return;
+    const previous = pending.editing;
+    setEditing(previous?.kind === "service"
+      ? { kind: "service", item: pending.next.services.find((item) => item.id === previous.item.id)! }
+      : previous?.kind === "addOn"
+        ? { kind: "addOn", item: pending.next.addOns.find((item) => item.id === previous.item.id)! }
+        : null);
+    setPending(null); setError("");
   }
 
   async function beginService() {
@@ -69,7 +95,8 @@ export function ServicesScreen() {
       setEditing({ kind: "service", item: { id, name: "", description: "", imagePaths: [],
         petTypes: null, durationOptions: [], durationPrices: [], active: false,
         advertisedPrice: null, advertisedBasis: null, chargeBasis: null,
-        coverageRestriction: null, sizeSurcharges: [], requireNondecreasingSizeFees: false } });
+        coverageRestriction: null, sizeSurcharges: [], additionalPetFee: { state: "unconfigured" },
+        requireNondecreasingSizeFees: false } });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not start a service."); }
     finally { setBusy(false); }
   }
@@ -103,13 +130,55 @@ export function ServicesScreen() {
     <View style={styles.content}>
       <Text style={styles.eyebrow}>PET SITTER WORKSPACE</Text>
       <Text style={styles.title}>Services & pricing</Text>
-      <Text style={styles.help}>Manage your provider catalog. Prices here do not change confirmed bookings or enable automatic booking charges.</Text>
+      <Text style={styles.help}>Manage your provider catalog directly. Valid saved prices take effect for eligible listings and new estimates. Existing bookings keep their recorded prices.</Text>
       {error ? <View style={styles.errorCard}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
         <Pressable accessibilityRole="button" onPress={() => { void load(); }}><Text style={styles.link}>Retry</Text></Pressable>
       </View> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
       {catalog ? <>
         <Text style={styles.version}>Catalog version {catalog.version || "not saved"}</Text>
+        {pending ? <View style={styles.card}>
+          <Text style={styles.heading}>Review pricing changes</Text>
+          <Text style={styles.help}>Confirm this version to save it directly. Public visibility still requires provider and service eligibility.</Text>
+          {pending.editing?.kind === "service" ? (() => {
+            const item = pending.next.services.find((service) => service.id === pending.editing?.item.id)!;
+            return <>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <Text style={styles.help}>{item.description}</Text>
+              <Text style={styles.help}>Previous base: {advertisedPriceText(
+                catalog.services.find((service) => service.id === item.id)?.advertisedPrice ?? null)}</Text>
+              <Text style={styles.help}>New base: {advertisedPriceText(item.advertisedPrice)}
+                {item.chargeBasis ? ` / ${item.chargeBasis.join(" + ")}` : " · charge basis unresolved"}</Text>
+              <Text style={styles.help}>Pet types: {item.petTypes?.join(", ") || "unconfigured"} · {item.durationOptions.length} duration option(s) · {item.imagePaths.length} image(s)</Text>
+              {item.durationPrices.map((price) => <Text key={`${price.duration.value}:${price.duration.unit}`} style={styles.help}>
+                {price.duration.value} {price.duration.unit}: {advertisedPriceText(price.advertisedPrice)}
+              </Text>)}
+              {item.sizeSurcharges.filter((fee) => fee.state === "configured").map((fee) => <Text
+                key={`${fee.policyId}:${fee.bandLabel}`} style={styles.help}>
+                {fee.bandLabel} size fee: ₱{pesosText(fee.amountCentavos)} / {fee.billingBasis.join(" + ")}
+              </Text>)}
+              <Text style={styles.help}>Additional-pet fee: {item.additionalPetFee?.state === "configured"
+                ? `₱${pesosText(item.additionalPetFee.amountCentavos)} / ${item.additionalPetFee.billingBasis.join(" + ")} for ${item.additionalPetFee.petTypes.join(", ")} (stored; not auto-charged)`
+                : item.additionalPetFee?.state === "not_applicable" ? "Not applicable" : "Unconfigured"}</Text>
+              <Text style={styles.help}>Coverage: {item.coverageRestriction || "No restriction set"} · {item.active ? "Active" : "Inactive"}</Text>
+            </>;
+          })() : pending.editing?.kind === "addOn" ? (() => {
+            const item = pending.next.addOns.find((addOn) => addOn.id === pending.editing?.item.id)!;
+            return <>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <Text style={styles.help}>{item.description}</Text>
+              <Text style={styles.help}>Previous: {advertisedPriceText(
+                catalog.addOns.find((addOn) => addOn.id === item.id)?.advertisedPrice ?? null)}</Text>
+              <Text style={styles.help}>New: {advertisedPriceText(item.advertisedPrice)}
+                {item.chargeBasis ? ` / ${item.chargeBasis.join(" + ")}` : " · charge basis unresolved"}</Text>
+              <Text style={styles.help}>{item.serviceIds.length} applicable service(s) · {item.kind} · {item.active ? "Active" : "Inactive"}</Text>
+              <Text style={styles.help}>Coverage: {item.coverageRestriction || "No restriction set"}</Text>
+            </>;
+          })() : <Text style={styles.help}>Apply the approved provider dog weight bands. Service-specific fees remain separate.</Text>}
+          <PrimaryButton label="Confirm and save pricing" onPress={() => { void confirmSave(); }} busy={busy} />
+          <Pressable accessibilityRole="button" disabled={busy} onPress={revisePending}>
+            <Text style={styles.link}>Back to edit</Text></Pressable>
+        </View> : null}
         {existingServices.length ? <View style={styles.card}>
           <Text style={styles.heading}>Existing profile services</Text>
           <Text style={styles.help}>These belong to the current provider profile. Existing booking requests use the legacy sitter service configuration until V2 booking rules are approved.</Text>
@@ -122,19 +191,19 @@ export function ServicesScreen() {
           {providerClassification === "independent" ? <Pressable accessibilityRole="button"
             onPress={() => router.push("/setup-profile")}><Text style={styles.link}>Edit current booking services</Text></Pressable> : null}
         </View> : null}
-        {editing?.kind === "service" ? <ServiceEditor key={editing.item.id}
+        {!pending && editing?.kind === "service" ? <ServiceEditor key={editing.item.id}
           initial={editing.item} accountId={accountId ?? ""}
           dogPolicy={catalog.sizePolicies.find((policy) => policy.petType === "Dog" && policy.active) ?? null}
           onCancel={() => setEditing(null)}
           onSave={(item) => save({ ...catalog, services: catalog.services.some((existing) => existing.id === item.id)
             ? catalog.services.map((existing) => existing.id === item.id ? item : existing)
             : [...catalog.services, item] })} /> : null}
-        {editing?.kind === "addOn" ? <AddOnEditor key={editing.item.id}
+        {!pending && editing?.kind === "addOn" ? <AddOnEditor key={editing.item.id}
           initial={editing.item} services={catalog.services} onCancel={() => setEditing(null)}
           onSave={(item) => save({ ...catalog, addOns: catalog.addOns.some((existing) => existing.id === item.id)
             ? catalog.addOns.map((existing) => existing.id === item.id ? item : existing)
             : [...catalog.addOns, item] })} /> : null}
-        {!editing ? <>
+        {!editing && !pending ? <>
           <View style={styles.between}><Text style={styles.heading}>Service offerings</Text>
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void beginService(); }}>
               <Text style={styles.link}>Add service</Text></Pressable></View>
@@ -144,7 +213,8 @@ export function ServicesScreen() {
             <View style={styles.between}><Text style={styles.cardTitle}>{service.name}</Text>
               <Text style={service.active ? styles.active : styles.inactive}>{service.active ? "Active" : "Inactive"}</Text></View>
             <Text style={styles.help}>{advertisedPriceText(service.advertisedPrice)}
-              {service.advertisedBasis ? ` / ${service.advertisedBasis.join(" + ")}` : " · billing unresolved"}</Text>
+              {service.advertisedPrice?.method === "quotation" ? "" : service.advertisedBasis
+                ? ` / ${service.advertisedBasis.join(" + ")}` : " · billing unresolved"}</Text>
             <Text style={styles.help} numberOfLines={2}>{service.description || "Description incomplete"}</Text>
             <Text style={styles.link}>Edit service</Text>
           </Pressable>)}
@@ -165,7 +235,8 @@ export function ServicesScreen() {
             onPress={() => { setNotice(""); setEditing({ kind: "addOn", item: addOn }); }} style={styles.card}>
             <View style={styles.between}><Text style={styles.cardTitle}>{addOn.name}</Text>
               <Text style={addOn.active ? styles.active : styles.inactive}>{addOn.active ? "Active" : "Inactive"}</Text></View>
-            <Text style={styles.help}>{advertisedPriceText(addOn.advertisedPrice)}</Text>
+            <Text style={styles.help}>{advertisedPriceText(addOn.advertisedPrice)}
+              {addOn.advertisedBasis ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}</Text>
             <Text style={styles.help}>{addOn.serviceIds.length} applicable service(s)
               {addOn.coverageRestriction ? ` · ${addOn.coverageRestriction}` : ""}</Text>
             <Text style={styles.link}>Edit add-on</Text>

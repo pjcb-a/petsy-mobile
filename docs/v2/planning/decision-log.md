@@ -66,6 +66,10 @@ The [finalized account and provider state policy](../requirements/provider-statu
 - **Superseded:** any earlier proposal for mandatory Admin pricing approval or a pricing-specific status workflow. No dedicated pricing-approval workflow document exists in this V2 tree; provider application approval in [provider statuses](../requirements/provider-statuses.md) is unchanged.
 - Preserve catalog history, submitted and confirmed booking price snapshots, and customer review of material price changes during booking preparation. Booking-specific quotations remain separate. The authoritative pricing rules are in [service and pricing](../requirements/service-and-pricing.md); O-01–O-04/O-08 remain open for Pet Nanny-specific booking and charge policy.
 
+## Phase 07R.3 additional-pet direction (2026-12-06)
+
+- The user approved **storing additional-pet policy without charging it yet**. A provider may save a validated amount, billing unit, and applicable pet types, but no extra-pet count, species order, or stacking formula is approved. The [pricing specification](../requirements/service-and-pricing.md) defines the resulting incomplete-estimate behavior. This does not close O-01 or enable organization requests.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.

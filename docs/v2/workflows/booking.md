@@ -16,6 +16,8 @@ Phase 07 stages the shared estimate path only for active catalog services that e
 
 Under Phase 07R.1, the provider's latest validated, persisted pricing version is effective without Admin pricing approval. An eligible listing and new estimate must use it. If pricing changes materially while the owner prepares a request, the owner must review the changed price before submitting; previously submitted or confirmed snapshots do not change. Booking-specific quotes and changed-price acceptance remain separate unresolved workflows. See the [pricing specification](../requirements/service-and-pricing.md).
 
+Phase 07R.3 stores additional-pet fee intent without charging it. A fixed-rate multi-pet estimate with a configured or unknown extra fee returns an incomplete configuration and no total; explicit `not_applicable` continues the existing per-component estimator. Quotation services remain quotation-required. This does not authorize Pet Nanny organization requests or change historical bookings.
+
 1. A visitor browses Pet Nanny's one public organization Pet Sitter profile. Public visibility requires completed onboarding and authorization. Other public providers remain discoverable according to their rollout policy.
 2. The visitor selects a request action. If unauthenticated, Petsy prompts sign-in and preserves Pet Nanny as the selected provider. A Pet Owner account with required profile data continues to the request. A provider or Admin account does not switch to Pet Owner for this action.
 3. The Pet Owner sends a request **to Pet Nanny's provider account**. Petsy records the owner, provider, requested care details, and request state without a worker identity or assignment.

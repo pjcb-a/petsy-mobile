@@ -22,6 +22,7 @@ const hypotheticalCatalog = (): ProviderCatalog => ({
     imagePaths: [], petTypes: ["Dog"], durationOptions: [{ value: 1.5, unit: "hour" }],
     durationPrices: [], active: true, advertisedPrice: { method: "fixed", amountCentavos: 10000 },
     advertisedBasis: ["pet", "hour"], chargeBasis: ["pet", "hour"], coverageRestriction: null,
+    additionalPetFee: { state: "not_applicable" },
     sizeSurcharges: [0, 1000, 2000, 3000].map((amount, index) => ({
       policyId, bandLabel: APPROVED_DOG_SIZE_BANDS[index].label, state: "configured" as const,
       method: "fixed_amount" as const, amountCentavos: amount,
@@ -72,6 +73,30 @@ test("missing weight and unconfigured size fees never become zero", () => {
   assert.equal(estimateCatalogPrice(catalog, input, [pets[0]], true).status,
     "incomplete_configuration");
   assert.equal(estimateCatalogPrice(catalog, input, [pets[0]], true).snapshot.totalCentavos, null);
+});
+
+test("additional-pet policy is stored but never silently charged", () => {
+  const catalog = hypotheticalCatalog();
+  const service = catalog.services[0];
+  service.additionalPetFee = { state: "configured", method: "fixed_amount",
+    amountCentavos: 0, billingBasis: ["pet"], petTypes: ["Dog"] };
+  assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
+  const result = estimateCatalogPrice(catalog, request(), pets, true);
+  assert.equal(result.status, "incomplete_configuration");
+  assert.equal(result.snapshot.totalCentavos, null);
+  service.additionalPetFee = { state: "unconfigured" };
+  assert.equal(estimateCatalogPrice(catalog, request(), pets, true).status, "incomplete_configuration");
+  service.additionalPetFee = { state: "configured", method: "fixed_amount",
+    amountCentavos: 0, billingBasis: ["pet"], petTypes: ["Dog"] };
+  service.advertisedPrice = { method: "quotation" }; service.chargeBasis = null;
+  service.advertisedBasis = null;
+  assert.equal(estimateCatalogPrice(catalog, request(), pets, true).status, "quotation_required");
+  service.advertisedPrice = { method: "fixed", amountCentavos: 10000 };
+  service.chargeBasis = ["pet", "hour"]; service.advertisedBasis = ["pet", "hour"];
+  const onePet = request(); onePet.petIds = [pets[0].id];
+  assert.equal(estimateCatalogPrice(catalog, onePet, [pets[0]], true).status, "estimate");
+  service.additionalPetFee = { state: "not_applicable" };
+  assert.equal(estimateCatalogPrice(catalog, request(), pets, true).status, "estimate");
 });
 
 test("visit quantities and multiple dates multiply only the configured visit unit", () => {
