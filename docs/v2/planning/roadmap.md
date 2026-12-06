@@ -30,8 +30,12 @@ This is dependency order, not a claim that a phase is implemented. [Acceptance](
 | 08D.3 — Pet Owner workspace | Surface owned booking status and requested care details on Home and Bookings; retain Sitters, Stores, pet weight/profile editing, account settings, reviews, and independent notifications. |
 | 08D.4 — Pet Business Owner workspace | Present saved services, inquiries, reviews, listing eligibility, and direct profile management using existing business models. Keep provider approval and avoid Pet Sitter pricing or new transactions. |
 | 08E — UI consistency | Remove any obsolete pricing-proposal language or controls found during targeted review while preserving branding, responsive layouts, role navigation, and separate notifications. |
+| 09A — Functional regression | Run major existing workflow suites, fix reproducible regressions, and separate mocked test results from live device/backend checks. |
+| 09B — Authorization and integrity | Check role and ownership denials, provider pricing validity, and booking snapshot preservation; verify database enforcement on migrated staging before release. |
+| 09C — Demonstration preparation | Build locally, audit routes/assets/fixtures, document safe test account setup, and record deployment gates without claiming a production rollout. |
+| 09D — Release readiness | Reconcile specifications with staged code, run final checks, preserve historical audits, document the SQL Editor sequence, and state blocked release gates. |
 | Later — Hybrid expansion | Decide O-05 and admit additional independent/organization providers under the same core model when approved. |
 
 Cross-platform regression, access-control testing, data migration verification, and live service checks belong at each implementation milestone. Phase 00 changes no application behavior.
 
-Phase 08 is amended above; 08A and 08B have been authorized for implementation. No Phase 09 scope is defined. The [redesign brief](../design/redesign-brief.md) does not supply Pet Nanny's unresolved booking rules.
+Phase 08 is amended above. Phase 09 is staged validation and demonstration preparation; live release verification still depends on migrations and the unresolved Pet Nanny booking policy. The [redesign brief](../design/redesign-brief.md) does not supply those booking rules.

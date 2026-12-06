@@ -1,6 +1,6 @@
 # Provider service and pricing requirements
 
-**Phase 06P.1 — documentation only.** The advertised figures below were checked against the three Pet Nanny images attached by the user on 2026-12-06: the pet size chart, service catalog, and add-ons panel. Prices are in Philippine pesos (PHP). Advertised figures are not a complete booking calculation or an approved final quote. The attached images are reference material, not authorization to create a production provider record or adopt unstated billing rules.
+**Source record from Phase 06P.1.** The advertised figures below were checked against the three Pet Nanny images attached by the user on 2026-12-06: the pet size chart, service catalog, and add-ons panel. Prices are in Philippine pesos (PHP). Advertised figures are not a complete booking calculation or an approved final quote. The attached images are reference material, not authorization to create a production provider record or adopt unstated billing rules.
 
 ## Approved boundaries
 

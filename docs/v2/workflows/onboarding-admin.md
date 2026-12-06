@@ -1,6 +1,6 @@
 # Provider onboarding and Admin oversight
 
-**Target workflow.** The two provider roles have separate forms and review criteria. Exact evidence requirements, review service levels, and exceptional role-correction procedure await operational definition.
+**Target workflow.** The two provider roles have separate forms and review criteria. Admin review and business registration paths are staged in code, but not verified against migrated Supabase accounts. Exact evidence requirements, review service levels, and exceptional role-correction procedure await operational definition.
 
 The exact application, verification, partnership, and operational states, transitions, defaults, and activation conditions are in [provider statuses](../requirements/provider-statuses.md). Existing ambiguous accounts stay restricted until authorized resolution.
 

@@ -1,12 +1,14 @@
 # Petsy
 
-Petsy is an Expo Router mobile marketplace for pet care. Visitors can browse public sitter and business listings; owner requests and inquiries prompt sign-in at the action. The staged V2 code resolves one assigned role per account and gates workspaces through Supabase Auth and an Express/PostgreSQL API. Phase 04 adds an Admin workspace; Phase 05 stages separate business registration and provider application paths. Supabase Storage holds private pet and provider images. Profiles, listings, sitter bookings and ratings, business inquiries, and reviews remain persisted. Phases 06P.3–06P.5 stage provider catalog management and eligible public advertised service presentation; Phase 06P.6 stages a backend rate estimator for explicit fixed prices and quantities. Phases 07R.2–07R.4 stage direct provider pricing, affected-service history, latest-version public rates, and customer review of changed estimates. Additional-pet fees are stored but not charged. These changes require staged migrations 0015–0025 and have not been deployed to the connected project.
+Petsy is an Expo Router mobile marketplace backed by Supabase Auth, Storage, PostgreSQL, and an Express API. Visitors browse public sitter and business listings; protected requests and inquiries require sign-in. The V2 branch stages one assigned account role, Admin oversight, separate business onboarding, provider-owned service pricing, and a fixed-rate estimator for compatible independent-sitter bookings. Additional-pet fee policy is stored but not charged. V2 migrations `0015`–`0025` have not been applied to the connected project, so these staged features are not a live V2 release.
 
 ## Petsy V2 target
 
 V2 will give each authenticated account exactly one role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. Public browsing remains available without an account. Pet Sitters and Pet Business Owners will have separate onboarding and must complete it and receive authorization before using an operational dashboard or appearing publicly. Pet Sitter providers will be classified as independent or organization, with verification and partnership status recorded separately. The long-term marketplace is hybrid.
 
 Pet Nanny is the primary sitting partner for the initial V2 release: one organization-classified Pet Sitter account, one public provider profile, and owner requests directed to that account. Pet Nanny handles individual sitter assignment outside Petsy. Public business registration is staged; public sitter applications remain closed, and trusted Pet Nanny provisioning and partner booking policy still require rollout and operational decisions. See the [V2 documentation index](docs/v2/README.md), [business rules](docs/v2/requirements/business-rules.md), and [implementation roadmap](docs/v2/planning/roadmap.md).
+
+The [release assessment and acceptance gates](docs/v2/planning/acceptance.md), [demonstration guide](docs/v2/planning/demo-guide.md), and [ordered Supabase migration runbook](docs/v2/planning/supabase-migration-runbook.md) distinguish the passing local checks from the remaining live verification.
 
 ## Supabase configuration
 

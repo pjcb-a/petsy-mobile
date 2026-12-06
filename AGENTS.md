@@ -61,6 +61,7 @@ Read the current task and relevant documentation before source files. Use [docs/
 
 - Inspect before editing; implement only the requested phase. Use approved business requirements as the source of truth and do not implement unresolved decisions.
 - Verify that phase's [acceptance criteria](docs/v2/planning/acceptance.md), run focused validation, and review Git diffs for accidental modifications. Never claim a test passed unless it was executed.
+- Treat local builds and mocked tests as staging evidence; verify migrations, real authorization, and device flows before claiming V2 release readiness. Use the [migration runbook](docs/v2/planning/supabase-migration-runbook.md) for ordered database checks.
 
 ## Git safety
 

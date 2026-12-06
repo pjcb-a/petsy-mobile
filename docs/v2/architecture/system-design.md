@@ -1,6 +1,6 @@
 # V2 target system design
 
-**Target only.** The Expo Router app, Supabase Auth and Storage, Express API, and PostgreSQL remain the current technical baseline. This design describes required boundaries; it does not prescribe routes, columns, or a migration to execute in Phase 00.
+**Target and staged implementation.** Expo Router, Supabase Auth and Storage, Express API, and PostgreSQL are the technical baseline. This design describes V2 boundaries; the migrations are staged but have not been executed against the connected project.
 
 The [approved provider status specification](../requirements/provider-statuses.md) governs role provisioning, legacy restriction, state transitions, and public eligibility.
 
@@ -22,7 +22,7 @@ Phase 06P.4 separates authorized provider workspace access from public listing e
 
 Phase 07R.1 confirms that the provider-owned validated catalog version is effective on persistence, with no Admin pricing proposal or approval state. The same path serves independent and organization Pet Sitters. Public presentation and new estimates must read the effective valid version under the separate provider/service eligibility gates; in-progress bookings require customer review of material price changes, while submitted/confirmed snapshots stay fixed. Phase 07R.2 reviews gaps in additional-pet and species-specific rules and the current public omission of configured size-fee amounts before source changes. Admin pricing access remains read only; application review is unchanged. The authoritative policy is [service and pricing](../requirements/service-and-pricing.md).
 
-The [Phase 07R.2 source audit](pricing-architecture-audit.md) found that direct saves and latest-version reads already exist. The only persistence addition is an affected-service ID array on each new immutable version; ownership and time remain in the existing provider ID and database timestamp. No pricing proposal state or Admin pricing transition is introduced. Additional-pet/species charge modeling, public fee display, and an explicit customer review step for material in-progress changes remain later-phase implementation work.
+The [Phase 07R.2 source audit](pricing-architecture-audit.md) found direct saves and latest-version reads. Migration `0025` adds affected-service IDs to immutable versions; ownership and time remain in the existing provider ID and database timestamp. No pricing proposal state or Admin pricing transition exists. Phase 07R.3 stores additional-pet policy without charging it; Phase 07R.4 and 08C stage public configured fee presentation and customer review of material in-progress price changes. Booking-specific quotation acceptance remains unresolved.
 
 Phase 07R.3 adds a review-and-confirm step to the existing shared Pet Sitter Services editor. The existing owner-scoped API remains authoritative and inserts a validated version; no Admin pricing action is involved. A tri-state additional-pet policy is stored in service JSONB but is not charged until its calculation rule is approved. Exact multi-pet estimates are withheld when that policy is unknown or configured. Existing size-fee, add-on, duration, and fixed-rate estimator paths remain separate and retain their validation.
 

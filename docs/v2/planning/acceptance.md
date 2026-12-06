@@ -142,6 +142,18 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] 08E: Existing role navigation remains data-driven on public pages; owner business inquiries retain the owner tab bar. Admin filters reset on section change without a render effect. Shared primary buttons, tabs, chips, and pricing basis options expose keyboard focus; the sign-in modal respects safe areas; pricing snapshot rows wrap into readable label, amount, and quantity lines. No obsolete pricing approval or role-switch action was found in the targeted UI search.
 - [ ] 08E: Verify narrow and desktop layouts, modal keyboard behavior, focus visibility, and all role workspaces on Android, iOS, and web with a migrated backend and representative accounts.
 
+## Phase 09 — regression, integrity, and demonstration
+
+- [x] 09A: Existing mocked backend regression suite passes for roles, applications, provider/catalog pricing, pet weights, booking schedules and statuses, reviews, and notifications (53/53); frontend navigation/weight tests pass (4/4). No reproducible functional defect was found in these suites.
+- [ ] 09A: Exercise registration, login/logout, session restoration, full booking and pricing review, external links, and responsive role layouts with real accounts on Android, iOS, and web after V2 migration.
+- [x] 09B: Focused mocked API checks pass for role isolation, Admin review, provider-owned catalog versions, owner-scoped pet estimates, booking access, and recorded pricing integrity (5/5).
+- [ ] 09B: Verify PostgreSQL/RLS and Storage policies, migration preservation, production Auth behavior, suspension, and immutable pricing snapshots against a migrated staging project. Mocked tests alone do not prove production security.
+- [x] 09C: Backend build/typecheck, frontend typecheck and Expo lint, and Expo static web export complete locally. Export includes 43 routes and the supplied Pet Nanny logo asset. Model-only fixtures include distinct approved independent sitter and business states. The [demonstration guide](demo-guide.md) documents controlled account setup and known gates.
+- [ ] 09C: Apply migrations 0015–0025 in order with a matching API/mobile release; verify live `/health`, Auth email flows, Storage, role accounts, Pet Nanny profile/catalog, routes, links, and device layouts. No V2 account or production provider record has been provisioned.
+- [x] 09D: Reconcile staged versus target wording, preserve historical audit context, document the ordered SQL Editor procedure, and review the account-resolution route and debug search before cleanup. No unused route or debugging statement was confirmed for removal.
+- [x] 09D: Final local validation passed: backend suite 53/53, frontend focused tests 4/4, backend/frontend typechecks, Expo lint, backend build, and 43-route static web export. No end-to-end harness was found in the repository.
+- [ ] 09D release gate: Complete the [migration runbook](supabase-migration-runbook.md), live Auth/RLS/Storage and device checks, controlled demo identities, and O-01–O-04/O-08 Pet Nanny policy before claiming production readiness.
+
 ## Later — hybrid expansion
 
 - [ ] Independent sitter onboarding is launched only after O-05 is decided and its own acceptance criteria are added.

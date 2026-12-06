@@ -67,8 +67,11 @@ test("development fixtures have distinct single-role identities and provider sta
   for (const fixture of fixtures) assert.equal(accountRoleSchema.safeParse(fixture.role).success, true);
   assert.equal(v2AccountFixtures.petOwner.role, "pet_owner");
   assert.equal(v2AccountFixtures.businessOwner.role, "pet_business_owner");
+  assert.equal(v2AccountFixtures.businessOwner.applicationStatus, "approved");
+  assert.equal(v2AccountFixtures.businessOwner.operationalStatus, "active");
   assert.equal(v2AccountFixtures.admin.role, "admin");
   assert.equal(v2AccountFixtures.independentSitter.providerType, "independent");
+  assert.equal(v2AccountFixtures.independentSitter.applicationStatus, "approved");
   assert.equal(v2AccountFixtures.petNanny.providerType, "organization");
   assert.equal(v2AccountFixtures.pendingSitter.verificationStatus, "pending");
   assert.equal(v2AccountFixtures.suspendedSitter.operationalStatus, "suspended");
