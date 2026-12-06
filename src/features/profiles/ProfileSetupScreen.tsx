@@ -14,11 +14,12 @@ import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
 
 export function ProfileSetupScreen() {
-  const { section, pet: petParam, returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
+  const { section, pet: petParam, returnTo, bookingSitterId, bookingServiceId, inquiryBusinessId } = useLocalSearchParams<{
     section?: string;
     pet?: string;
     returnTo?: string;
     bookingSitterId?: string;
+    bookingServiceId?: string;
     inquiryBusinessId?: string;
   }>();
   const { role, restricted, accountId, providerOperational, providerClassification, isReady: roleReady } = useRole();
@@ -101,7 +102,7 @@ export function ProfileSetupScreen() {
       mode={mode}
       selectedPetIndex={petIndex}
       returnTo={returnTo === "/sitters" ? returnTo : undefined}
-      intent={validMarketplaceIntent({ bookingSitterId, inquiryBusinessId })}
+      intent={validMarketplaceIntent({ bookingSitterId, bookingServiceId, inquiryBusinessId })}
     />
   ) : role === "sitter" ? (
     <SitterProfileForm

@@ -111,6 +111,8 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       `select sitter.account_id, sitter.profile, sitter.provider_classification,
          status.verification_status, status.partnership_status
        from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+         and account.active_role = 'pet_sitter' and not account.migration_resolution_required
        join public.petsy_provider_statuses status on status.account_id = sitter.account_id
        where public.petsy_provider_public_eligible(sitter.account_id)
        order by (status.partnership_status = 'active_partner') desc,

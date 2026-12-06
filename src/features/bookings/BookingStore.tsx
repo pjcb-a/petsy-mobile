@@ -67,6 +67,7 @@ export type BookingInput = {
   ownerAddress?: string;
   ownerContact: string;
   serviceName: string;
+  catalogServiceId?: string;
   petCount: number;
   pets: BookingPet[];
   selectedPetIndices?: number[];

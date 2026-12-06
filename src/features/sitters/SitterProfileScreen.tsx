@@ -25,6 +25,7 @@ import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { ProviderIndicators } from "./ProviderIndicators";
+import { PublicProviderCatalog, usePublicProviderCatalog } from "./PublicProviderCatalog";
 import { sitterLocation, useSitters } from "./useSitters";
 
 export function SitterProfileScreen({
@@ -34,6 +35,8 @@ export function SitterProfileScreen({
 }) {
   const safeAreaEdges = useScreenSafeAreaEdges();
   const sitter = useSitters().find((item) => item.id === sitterId);
+  const { catalog: publicCatalog, ready: catalogReady,
+    error: catalogError } = usePublicProviderCatalog(sitter?.id ?? "");
   const { user } = useAuth();
   const { role } = useRole();
   const visitor = role === null;
@@ -47,12 +50,23 @@ export function SitterProfileScreen({
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
   const canRequest = sitter?.providerClassification === "independent" && (visitor || remoteListing);
   const [authOpen, setAuthOpen] = useState(false);
+  const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>();
   const [showScrollCue, setShowScrollCue] = useState(true);
   const cueOffset = useSharedValue(0);
   const reduceMotion = useReducedMotion();
   const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
   const returnToResults = () => router.dismissTo("/sitters");
+  const requestCatalogService = (serviceId: string) => {
+    if (role === "owner") {
+      router.push({ pathname: "/bookings/new/[id]", params: { id: sitter!.id, serviceId } });
+    } else if (!user) {
+      setSelectedCatalogServiceId(serviceId); setAuthOpen(true);
+    } else if (role === null) {
+      router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter!.id,
+        bookingServiceId: serviceId } });
+    }
+  };
 
   useEffect(() => {
     if (remoteListing) void retryAvailability();
@@ -170,7 +184,10 @@ export function SitterProfileScreen({
         </View>
       ) : null}
 
-      <View style={styles.section}>
+      {!catalogReady ? <View style={styles.section}><LoadingState label="Loading services…" compact /></View>
+        : publicCatalog ? <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService}
+          canRequest={visitor || role === "owner"} /> : catalogError ?
+          <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <View style={styles.section}>
         <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
         <View style={styles.serviceList}>
           {sitter.services.map((service) => (
@@ -191,7 +208,7 @@ export function SitterProfileScreen({
             </View>
           ))}
         </View>
-      </View>
+      </View>}
 
       {sitter.providerClassification === "organization" ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Request care from {sitter.name}</Text>
@@ -203,7 +220,11 @@ export function SitterProfileScreen({
         {isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
         <View style={styles.previewNote}><Text style={styles.body}>{user ? "Finish account setup to request care." : "Sign in when you are ready to request care."}</Text></View>
       </View><View style={styles.cta}>
-        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => user ? router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }) : setAuthOpen(true)} />
+        <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => {
+          setSelectedCatalogServiceId(undefined);
+          if (user) router.push({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } });
+          else setAuthOpen(true);
+        }} />
       </View></> : role !== "owner" ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>
         {isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
@@ -240,11 +261,12 @@ export function SitterProfileScreen({
       ) : null}
       <AuthPromptModal
         visible={authOpen}
-        intent={{ bookingSitterId: sitter.id }}
+        intent={{ bookingSitterId: sitter.id, bookingServiceId: selectedCatalogServiceId }}
         title="Continue to request care"
         detail="Sign in or create an account to request care from this sitter."
-        onClose={() => setAuthOpen(false)}
-        onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { bookingSitterId: sitter.id } }); }}
+        onClose={() => { setAuthOpen(false); setSelectedCatalogServiceId(undefined); }}
+        onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: {
+          bookingSitterId: sitter.id, ...(selectedCatalogServiceId ? { bookingServiceId: selectedCatalogServiceId } : {}) } }); }}
       />
     </SafeAreaView>
   );

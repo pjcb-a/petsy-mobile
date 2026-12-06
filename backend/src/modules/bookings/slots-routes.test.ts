@@ -39,7 +39,8 @@ test("slot endpoint batches dates, isolates sitters and hides reservation detail
     queries.push({ sql, values });
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: "pet_owner", migration_resolution_required: false }] };
-    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id"))
+    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where sitter.account_id") &&
+        sql.includes("account.active_role = 'pet_sitter'"))
       return { rows: values[0] === sitterId ? [{ profile }]
         : values[0] === otherSitterId ? [{ profile: otherProfile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))

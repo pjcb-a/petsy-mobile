@@ -17,13 +17,14 @@ export function SignInScreen({ initialMode = "signin", registrationKind }: {
   initialMode?: "signin" | "signup"; registrationKind?: "pet_business_owner";
 }) {
   const [creating, setCreating] = useState(initialMode === "signup");
-  const { returnTo, bookingSitterId, inquiryBusinessId } = useLocalSearchParams<{
+  const { returnTo, bookingSitterId, bookingServiceId, inquiryBusinessId } = useLocalSearchParams<{
     returnTo?: string;
     bookingSitterId?: string;
+    bookingServiceId?: string;
     inquiryBusinessId?: string;
   }>();
   const next = safeAuthReturnTo(returnTo);
-  const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
+  const intent = validMarketplaceIntent({ bookingSitterId, bookingServiceId, inquiryBusinessId });
   const roleRoute = { pathname: "/choose-role" as const, params: intent };
   const destination = registrationKind || hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
 

@@ -3,6 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
+import { legacyBookableCatalogService, providerCatalogSchema } from "../catalog/model.js";
 import {
   enqueueForAccount,
   type EmailNotifications,
@@ -267,8 +268,10 @@ export function registerBookingRoutes(
       parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
-      `select profile from public.petsy_sitter_profiles
-       where account_id = $1 and public.petsy_provider_public_eligible(account_id)`,
+      `select sitter.profile from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+         and account.active_role = 'pet_sitter' and not account.migration_resolution_required
+       where sitter.account_id = $1 and public.petsy_provider_public_eligible(sitter.account_id)`,
       [accountId],
     );
     const profile = sitter.rows[0]?.profile;
@@ -507,6 +510,8 @@ export function registerBookingRoutes(
           );
         const sitter = await client.query<SitterRow>(
           `select sitter.profile from public.petsy_sitter_profiles sitter
+           join public.petsy_accounts account on account.id = sitter.account_id
+             and account.active_role = 'pet_sitter' and not account.migration_resolution_required
            join public.petsy_provider_statuses state on state.account_id = sitter.account_id
            where sitter.account_id = $1
              and public.petsy_provider_public_eligible(sitter.account_id)
@@ -515,6 +520,17 @@ export function registerBookingRoutes(
         );
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
         const profile = sitter.rows[0].profile;
+        if (input.catalogServiceId) {
+          const catalogRows = await client.query<{ catalog: unknown }>(
+            `select catalog from public.petsy_provider_catalog_versions
+             where provider_id = $1 order by version desc limit 1`, [sitterId],
+          );
+          const catalog = providerCatalogSchema.safeParse(catalogRows.rows[0]?.catalog);
+          const selected = catalog.success && catalog.data.services.find((item) =>
+            item.id === input.catalogServiceId && item.name === input.serviceName);
+          if (!selected || !legacyBookableCatalogService(selected, profile))
+            throw new BookingError(409, "This service changed. Return to the provider profile and choose it again.");
+        }
         const dates = [...input.dates].sort();
         const primaryTime =
           input.timePreferences?.[dates[0]] ?? input.timePreference;

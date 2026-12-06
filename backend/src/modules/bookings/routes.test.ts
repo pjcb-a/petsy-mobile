@@ -235,6 +235,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [] })).status, 422);
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [1, 1] })).status, 422);
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [2] })).status, 422);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input,
+      catalogServiceId: "00000000-0000-4000-8000-000000000001" })).status, 409);
     const first = await call("/v1/bookings", "owner1", "POST", {
       ...input, selectedPetIndices: [1], petCount: 99, pets: [{ name: "Forged" }],
       servicePrice: 1, serviceDurationMinutes: 1440,

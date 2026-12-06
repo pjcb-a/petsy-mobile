@@ -8,6 +8,7 @@ import type pg from "pg";
 import { createApp } from "../../app.js";
 import type { BackendConfig } from "../../infrastructure/config.js";
 import { petNannyCatalogFixture } from "../../testing/pet-nanny-catalog-fixture.js";
+import { validSitter } from "../../testing/sitter-fixture.js";
 import type { ProviderCatalog } from "./model.js";
 
 const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
@@ -32,6 +33,11 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     }
     if (sql.includes("petsy_provider_workspace_eligible"))
       return { rows: [{ eligible: values?.[0] !== otherId }] };
+    if (sql.includes("join lateral") && sql.includes("petsy_provider_public_eligible")) {
+      const catalog = catalogs.get(values?.[0] as string);
+      return { rows: catalog && values?.[0] === sitterId ? [{ catalog, profile: validSitter,
+        provider_classification: "independent" }] : [] };
+    }
     if (sql.includes("join public.petsy_sitter_profiles"))
       return { rows: values?.[0] === sitterId ? [{ id: sitterId }] : [] };
     if (sql.includes("select version, catalog from public.petsy_provider_catalog_versions")) {
@@ -98,6 +104,22 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     assert.equal(catalogs.get(sitterId)?.version, 2);
     assert.equal(catalogs.get(sitterId)?.services.length, 6);
     assert.equal(catalogs.get(sitterId)?.addOns[0].serviceIds[0], fixture.services.at(-1)!.id);
+    const anonymousCatalog = await fetch(`${base}/v1/sitters/sitter-${sitterId}/catalog`);
+    assert.equal(anonymousCatalog.status, 200);
+    assert.deepEqual((await anonymousCatalog.json() as { catalog: { services: unknown[];
+      addOns: unknown[] } }).catalog.services, []);
+    const published = structuredClone(fixture);
+    published.services[0].active = true;
+    published.services[0].chargeBasis = ["pet"];
+    assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(published, 2))).status, 200);
+    const visible = await (await fetch(`${base}/v1/sitters/sitter-${sitterId}/catalog`)).json() as {
+      catalog: { services: { id: string; bookingAvailable: boolean }[]; addOns: unknown[] } };
+    assert.deepEqual(visible.catalog.services.map((service) => service.id), [published.services[0].id]);
+    assert.equal(visible.catalog.services[0].bookingAvailable, false);
+    assert.equal("chargeBasis" in visible.catalog.services[0], false);
+    assert.equal("sizeSurcharges" in visible.catalog.services[0], false);
+    assert.deepEqual(visible.catalog.addOns, []);
+    assert.equal((await fetch(`${base}/v1/sitters/sitter-${otherId}/catalog`)).status, 404);
     assert.equal(queries.some((sql) => sql.includes("petsy_bookings") && !sql.includes("to_regclass")), false);
   } finally { server.close(); }
 });

@@ -8,6 +8,7 @@ const todayInManila = () => new Date().toLocaleDateString("sv-SE", { timeZone: "
 export const bookingRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
   serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  catalogServiceId: z.uuid().optional(),
   selectedPetIndices: z.array(z.number().int().min(0).max(19)).min(1).max(20)
     .refine((indices) => new Set(indices).size === indices.length).optional(),
   dates: z.array(careDateSchema).min(1).max(60)

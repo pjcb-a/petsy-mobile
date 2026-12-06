@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SitterInput } from "../sitters/schema.js";
 
 const id = z.uuid();
 const centavos = z.number().int().nonnegative().safe();
@@ -155,6 +156,18 @@ export const providerCatalogSchema = z.object({
 
 export type ProviderCatalog = z.infer<typeof providerCatalogSchema>;
 
+// Only the existing independent-sitter booking prices can use the legacy
+// booking flow. A catalog advertisement must agree with that server-owned rate.
+export function legacyBookableCatalogService(service: ProviderCatalog["services"][number],
+  profile: SitterInput): boolean {
+  const legacy = profile.listing.services.find((item) => item.name === service.name);
+  return service.active && service.advertisedPrice?.method === "fixed" &&
+    service.advertisedPrice.amountCentavos === (legacy?.price ?? -1) * 100 &&
+    legacy !== undefined && (legacy.unit === "visit" || legacy.unit === "night") &&
+    service.chargeBasis?.length === 1 && service.chargeBasis[0] === legacy.unit &&
+    service.advertisedBasis?.length === 1 && service.advertisedBasis[0] === legacy.unit;
+}
+
 export function providerMaySetSizePolicies(next: ProviderCatalog["sizePolicies"],
   previous: ProviderCatalog["sizePolicies"]): boolean {
   return next.every((policy) => {
@@ -164,8 +177,8 @@ export function providerMaySetSizePolicies(next: ProviderCatalog["sizePolicies"]
   });
 }
 
-// This shape is for future estimate/accepted-amount persistence. No booking
-// calculation or price migration is performed by this model.
+// This shape is reserved for future accepted booking amounts. Phase 06P.6
+// stores separate rate-estimate snapshots without changing booking prices.
 export const bookingPriceSnapshotSchema = z.object({
   providerId: id, catalogVersion: z.number().int().positive(), serviceId: id,
   capturedAt: z.iso.datetime(), kind: z.enum(["estimate", "accepted"]),

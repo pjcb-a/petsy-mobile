@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
-import { providerCatalogSchema, providerMaySetSizePolicies, type ProviderCatalog } from "./model.js";
+import { legacyBookableCatalogService, providerCatalogSchema, providerMaySetSizePolicies, type ProviderCatalog } from "./model.js";
+import { sitterSchema } from "../sitters/schema.js";
 
 const saveRequest = z.object({
   expectedVersion: z.number().int().nonnegative(),
@@ -13,6 +14,50 @@ const saveRequest = z.object({
 type CatalogRow = { catalog: ProviderCatalog; version: number };
 
 export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
+  app.get("/v1/sitters/:id/catalog", async (request, response) => {
+    const providerId = z.uuid().safeParse(typeof request.params.id === "string" &&
+      request.params.id.startsWith("sitter-") ? request.params.id.slice(7) : "");
+    if (!providerId.success) { response.status(404).json({ error: "Provider unavailable." }); return; }
+    const result = await pool.query<{ catalog: ProviderCatalog; profile: unknown; provider_classification: string }>(
+      `select version.catalog, sitter.profile, sitter.provider_classification
+       from public.petsy_sitter_profiles sitter
+       join public.petsy_accounts account on account.id = sitter.account_id
+         and account.active_role = 'pet_sitter' and not account.migration_resolution_required
+       join lateral (select catalog from public.petsy_provider_catalog_versions
+         where provider_id = sitter.account_id order by version desc limit 1) version on true
+       where sitter.account_id = $1 and public.petsy_provider_public_eligible(sitter.account_id)`,
+      [providerId.data],
+    );
+    const row = result.rows[0];
+    if (!row) { response.status(404).json({ error: "Provider catalog unavailable." }); return; }
+    const parsed = providerCatalogSchema.safeParse(row.catalog);
+    if (!parsed.success || parsed.data.providerId !== providerId.data) {
+      response.status(503).json({ error: "Provider catalog needs review." }); return;
+    }
+    const legacy = row.provider_classification === "independent" ? sitterSchema.safeParse(row.profile) : null;
+    const services = parsed.data.services.filter((service) => service.active).map((service) => ({
+      id: service.id, name: service.name, description: service.description,
+      imagePaths: service.imagePaths, petTypes: service.petTypes,
+      durationOptions: service.durationOptions,
+      durationPrices: service.durationPrices.map((price) => ({ duration: price.duration,
+        advertisedPrice: price.advertisedPrice, advertisedBasis: price.advertisedBasis })),
+      advertisedPrice: service.advertisedPrice, advertisedBasis: service.advertisedBasis,
+      coverageRestriction: service.coverageRestriction,
+      sizeFeeMayApply: service.sizeSurcharges.some((fee) => fee.state === "configured"),
+      bookingAvailable: Boolean(legacy?.success && legacyBookableCatalogService(service, legacy.data)),
+    }));
+    const visibleIds = new Set(services.map((service) => service.id));
+    const addOns = parsed.data.addOns.filter((addOn) => addOn.active &&
+      addOn.serviceIds.some((id) => visibleIds.has(id))).map((addOn) => ({
+      id: addOn.id, name: addOn.name, description: addOn.description,
+      advertisedPrice: addOn.advertisedPrice, advertisedBasis: addOn.advertisedBasis,
+      kind: addOn.kind, coverageRestriction: addOn.coverageRestriction,
+      serviceIds: addOn.serviceIds.filter((id) => visibleIds.has(id)),
+    }));
+    response.json({ catalog: { providerId: providerId.data, version: parsed.data.version,
+      sizePolicies: parsed.data.sizePolicies.filter((policy) => policy.active), services, addOns } });
+  });
+
   app.post("/v1/me/sitter/catalog/id", (_request, response) => {
     response.json({ id: randomUUID() });
   });

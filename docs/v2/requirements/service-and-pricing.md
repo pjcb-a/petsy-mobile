@@ -67,11 +67,25 @@ The `active` flag is catalog configuration only. It does **not** publish the ser
 
 Existing independent sitter services in the legacy profile remain visible in the Services area and retain their existing profile editor and booking behavior. Organization application service descriptions are also shown as existing profile information. They are not silently copied into the versioned catalog or assigned a final price.
 
-## Proposed reusable pricing capabilities — approval required
+## Phase 06P.5 public presentation boundary
 
-Consider provider-owned service definitions with configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future estimate could show an itemized breakdown and retain the accepted price snapshot with each booking so later catalog edits do not rewrite history.
+The public provider profile reads the latest authorized catalog only when the provider passes the server's public eligibility gate. Only active services, active service-linked add-ons, and active provider size policies appear. Service images gain read access only while referenced by an active service in that latest publicly eligible catalog. The public response excludes internal charge bases and configured size-fee amounts because no separate public surcharge approval has been recorded. It labels fixed, starting, range, and quotation advertisements and states restrictions without calculating a final total. A configured size fee is described as possible, with the amount requiring confirmation. The approved dog kilogram bands are shown only when that provider has enabled the dog policy; breeds do not determine a band.
 
-This is a design proposal, **not authority to calculate or charge**. Exact surcharge amounts and their unit (pet, hour, visit, day, night, or booking), stacking, pet-count discounts or multipliers, date/duration calculations, quote acceptance, payment boundary, and historical price migration need approval. Preserve existing booking prices and records when implementing the eventual model; do not retrofit a new formula onto old bookings.
+For independent sitters, a catalog card can enter the existing booking flow only when its active fixed advertisement, advertised unit, and charge unit exactly match a current legacy sitter service and rate. The selected catalog service is checked again on submission. This compatibility path does not add a new pricing formula. Organization service cards remain request-unavailable until O-01–O-04 and O-08 are approved and implemented. The five Pet Nanny mock entries remain inactive; no production catalog or authorized Pet Nanny listing is created by presentation code.
+
+## Phase 06P.6 — approved narrow estimation boundary
+
+The owner-only backend estimate API may calculate a **rate estimate** from an authorized, publicly eligible provider's latest active catalog when every selected component has an exact fixed centavo rate, matching advertised and charge bases, explicit billable quantities, supported pet types and duration, and complete applicable size fees. Each selected date is one declared billable day or night; an explicit visit count applies per date, and an explicit duration applies per date for hourly rates. A fixed booking charge applies once. A per-pet component uses only the selected pets to which it applies. These are reusable estimator semantics for fully configured rates, not an approval of Pet Nanny's unresolved billing policy.
+
+The backend reads the authenticated owner's pet rows and measured weights; the client cannot supply rates, surcharges, totals, or another owner's pets. It classifies each pet against the selected provider's active policy, calculates in integer centavos, and rejects fractional centavos instead of silently rounding. Overtime must be explicitly selected with extra billable minutes. Missing weight, fee, quantity, or conflicting units never become a zero charge. Starting prices, ranges, and quotation rates return `quotation_required`; missing or contradictory configuration returns `incomplete_configuration`; unsupported input or provider/service returns `invalid_booking`. An indicative range remains a rate, never an exact total.
+
+Only calculable estimates are stored as append-only, owner-scoped snapshots with the provider, service, catalog version, date/quantity inputs, per-pet weights and size classifications, line charges, and total. They are **not accepted booking amounts**, reservations, availability or capacity promises, payment records, or authority to confirm a booking. Existing booking prices are untouched. Organization service-card requests remain unavailable until O-01–O-04/O-08 are resolved. The estimate table and API require coordinated migration 0024 and have not been live verified.
+
+## Proposed capabilities still requiring approval
+
+Provider-owned service definitions cover configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, service-specific add-ons, multiple pets, and multiple dates. A future booking phase must decide when and how an estimate becomes an accepted price snapshot so later catalog edits do not rewrite history.
+
+The narrow estimate permission above does **not** set Pet Nanny's exact surcharge amounts or units, discounts, service-specific date/duration rules, quote acceptance, payment boundary, or historical price migration. Preserve existing booking prices and records; do not retrofit a new formula onto old bookings.
 
 ## Decisions required before implementation
 
@@ -80,4 +94,4 @@ This is a design proposal, **not authority to calculate or charge**. Exact surch
 3. Set exact 12-hour and 24-hour overnight prices, and explain the PHP 500–900 stay-in range and multi-day pricing.
 4. Approve any dog size surcharge amounts, applicability, and billing unit; specify handling for cats and other pets.
 5. Define add-on eligibility, medication tier selection, taxi trip scope, premium option contents, overtime trigger, and quotation handling.
-6. Decide multiple-pet, multiple-date, duration, estimate, final quote, and payment rules. Aggregate availability, capacity, cancellation, and provider response remain separate open decisions in the [decision log](../planning/decision-log.md).
+6. Decide Pet Nanny-specific multiple-pet, multiple-date, duration, final quote, and payment rules. The generic fixed-rate estimator is approved only for fully explicit configuration. Aggregate availability, capacity, cancellation, and provider response remain separate open decisions in the [decision log](../planning/decision-log.md).

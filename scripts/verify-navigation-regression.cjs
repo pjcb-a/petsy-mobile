@@ -26,6 +26,16 @@ const { navigationForPath } = loadTypeScript("src/components/navigation/navigati
   "./navigationConfig": loadTypeScript("src/components/navigation/navigationConfig.ts"),
 });
 const { resolveRoleAccess } = loadTypeScript("src/features/roles/roleAccess.ts");
+const { validMarketplaceIntent, marketplaceDestination } = loadTypeScript("src/features/roles/marketplaceIntent.ts");
+
+test("service-card booking intent preserves a valid selected service through sign-in", () => {
+  const bookingSitterId = "sitter-b22576f1-0371-45a8-865e-829ee990174e";
+  const bookingServiceId = "00000000-0000-4000-8000-000000000301";
+  const intent = validMarketplaceIntent({ bookingSitterId, bookingServiceId });
+  assert.deepEqual(marketplaceDestination(intent), { pathname: "/bookings/new/[id]",
+    params: { id: bookingSitterId, serviceId: bookingServiceId } });
+  assert.deepEqual(validMarketplaceIntent({ bookingSitterId, bookingServiceId: "invalid" }), { bookingSitterId });
+});
 
 test("each role keeps its intended ordered destinations and distinct tab identifiers", () => {
   const expected = {

@@ -78,7 +78,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Validate provider-owned, versioned catalog data with integer centavos, fixed/starting/range/quotation advertisements, distinct duration/billing dimensions, service-specific add-ons, and non-overlapping weight bands.
 - [x] Preserve mock Pet Nanny catalog figures without activating services, inventing fees or service/add-on applicability, or rewriting existing booking snapshots.
 - [ ] Apply and integration-test migration 0021 with the coordinated deployment; validate future privileged catalog writes against the backend schema.
-- [ ] Obtain O-01 approval before charge formulas, multi-pet/date calculations, booking estimates, accepted-price persistence, or historical price migration.
+- [ ] Resolve O-01 before Pet Nanny-specific charge rules, accepted-price persistence, or historical price migration. The separately approved Phase 06P.6 generic estimator is limited to explicit unambiguous fixed rates and quantities.
 
 ## Phase 06P.4 — provider service and pricing management
 
@@ -87,6 +87,22 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Approved dog bands are fixed for provider editing; invalid price ranges, image ownership, unsupported service links, and incomplete active offerings are rejected.
 - [x] Provider workspace access is separate from public listing and booking eligibility; catalog changes do not alter existing bookings or publish final charges.
 - [ ] Apply migrations 0021–0022 with the coordinated API/mobile rollout and verify storage, provider saves, Admin reads, and cross-account denial on staging devices and PostgreSQL.
+
+## Phase 06P.5 — public provider catalog presentation
+
+- [x] Public catalog API reads the latest version only for providers passing server-side public eligibility; inactive services and unlinked or inactive extras are withheld.
+- [x] Shared provider profile labels advertised fixed, starting, range, and quotation prices; shows applicable pet types, duration options, restrictions, active add-ons, and provider-specific dog kilogram bands.
+- [x] Unapproved surcharge amounts and internal charge bases are withheld from public responses; private service images gain read access only for active eligible catalog services.
+- [x] Independent-sitter card entry preserves the selected service through authentication and rechecks its catalog ID and exact legacy rate on booking submission. Organization requests remain unavailable pending O-01–O-04/O-08.
+- [ ] Apply migrations 0015–0023 with matching API/mobile releases and verify real public image access, eligible/ineligible visibility, signup return intent, booking selection, and cross-account authorization on staging devices and PostgreSQL.
+
+## Phase 06P.6 — narrow pricing estimator
+
+- [x] Backend estimates use only active, authorized catalogs with explicit fixed rates, matching billing units, supported pets and durations, and explicit date/visit/hour quantities; quote, incomplete, and invalid cases have no total.
+- [x] Provider-specific dog bands classify each pet separately; missing weights and unconfigured fees are not treated as zero, while explicitly configured zero remains valid.
+- [x] Service, size, and selected add-on quantities are calculated independently in integer centavos; fractional centavos are rejected and overtime is never included without explicit selection.
+- [x] Authenticated owner API reads only owned pets, rejects client totals, and stores calculable snapshots under the owner without changing existing bookings or historical prices.
+- [ ] Apply migration 0024 with the matching backend and verify PostgreSQL append-only enforcement, owner isolation, provider eligibility, and real estimates on staging. No booking acceptance or payment integration is approved.
 
 ## Phase 07 — Pet Nanny release flow
 

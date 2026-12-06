@@ -11,7 +11,7 @@ import { marketplaceDestination, validMarketplaceIntent, hasMarketplaceIntent } 
 import { useRole } from "./RoleStore";
 
 export function AccountResolutionScreen() {
-  const params = useLocalSearchParams<{ bookingSitterId?: string; inquiryBusinessId?: string }>();
+  const params = useLocalSearchParams<{ bookingSitterId?: string; bookingServiceId?: string; inquiryBusinessId?: string }>();
   const intent = validMarketplaceIntent(params);
   const { user, isReady: authReady, signOut } = useAuth();
   const { role, restricted, providerOperational, isReady, error, retryLoad } = useRole();

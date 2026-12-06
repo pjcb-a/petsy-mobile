@@ -210,7 +210,8 @@ function TimeSelector({ label, times, selected, open, onToggle, onSelect,
   </>;
 }
 
-export function BookingForm({ sitter }: { sitter: IndependentSitter }) {
+export function BookingForm({ sitter, initialServiceName, catalogServiceId }: { sitter: IndependentSitter;
+  initialServiceName?: string; catalogServiceId?: string }) {
   const { owner, isReady: profileReady } = useProfiles();
   const {
     bookings,
@@ -240,7 +241,7 @@ export function BookingForm({ sitter }: { sitter: IndependentSitter }) {
   const selectedPets = registeredPets.filter((_, index) => activePetIndices.includes(index));
   const petCount = selectedPets.length;
   const [serviceName, setServiceName] = useState(
-    sitter.services[0]?.name ?? "",
+    initialServiceName ?? sitter.services[0]?.name ?? "",
   );
   const selectedService = sitter.services.find((service) => service.name === serviceName);
   const durationMinutes = serviceDurationMinutes(selectedService);
@@ -518,6 +519,7 @@ export function BookingForm({ sitter }: { sitter: IndependentSitter }) {
       ownerAddress,
       ownerContact: ownerEmail,
       serviceName,
+      ...(catalogServiceId && serviceName === initialServiceName ? { catalogServiceId } : {}),
       petCount,
       pets,
       selectedPetIndices: activePetIndices,
