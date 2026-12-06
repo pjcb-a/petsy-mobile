@@ -11,24 +11,24 @@ const opportunities = [
   {
     title: "Independent Pet Sitter",
     icon: "paw-outline",
-    description: "Present your own care services and rates through one sitter profile when public applications open.",
+    description: "Present your own care services and rates through one sitter profile.",
     benefit: "Your own service catalog and provider-level reviews.",
-    availability: "Public applications closed",
-    action: "Explore sitter opportunities",
+    availability: "Public applications open",
+    action: "Register as a Pet Sitter",
     background: colors.primarySoft,
     accent: colors.primary,
-    route: "/providers",
+    route: "/providers/sitter/register",
   },
   {
     title: "Pet Sitting Organization",
     icon: "people-outline",
     description: "Represent your organization through one provider profile. Your team handles individual sitter assignments outside Petsy.",
     benefit: "One place for services, pricing, and provider-level reviews.",
-    availability: "Authorized provisioning only",
-    action: "Learn about organization onboarding",
+    availability: "Public applications open",
+    action: "Register your organization",
     background: colors.warningSoft,
     accent: colors.warning,
-    route: "/providers",
+    route: "/providers/sitter/register",
   },
   {
     title: "Pet Business Owner",
@@ -58,8 +58,8 @@ export function LandingProviderRecruitment({ desktop, visible, existingAccount }
     </LandingViewportReveal>
     <View style={[styles.cards, desktop && styles.cardsDesktop]}>
       {opportunities.map((opportunity, index) => {
-        const route = existingAccount && opportunity.title === "Pet Business Owner" ? "/providers" : opportunity.route;
-        const action = existingAccount && opportunity.title === "Pet Business Owner" ? "View business onboarding" : opportunity.action;
+        const route = existingAccount ? "/providers" : opportunity.route;
+        const action = existingAccount ? "View provider onboarding" : opportunity.action;
         return <LandingViewportReveal key={opportunity.title} nativeVisible={visible} variant="up" delay={90 + index * 80} style={desktop && styles.cardRevealDesktop}>
           <View style={[styles.card, { borderTopColor: opportunity.accent }]}>
             <View style={[styles.icon, { backgroundColor: opportunity.background }]}>

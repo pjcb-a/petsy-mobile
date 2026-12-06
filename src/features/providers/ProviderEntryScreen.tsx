@@ -12,10 +12,7 @@ export function ProviderEntryScreen() {
   const { user, isReady: authReady } = useAuth();
   const { role, isReady: roleReady } = useRole();
   const desktop = useWindowDimensions().width >= 800;
-  const openSitterAccount = () => {
-    if (user) router.push("/choose-role");
-    else router.push({ pathname: "/sign-in", params: { returnTo: "/choose-role" } });
-  };
+  const openSitterAccount = () => router.push({ pathname: "/sign-in", params: { returnTo: "/choose-role" } });
   return <Screen><View style={styles.content}>
     <Pressable accessibilityRole="link" onPress={() => router.push("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.link}>Explore Petsy</Text></Pressable>
     <Text style={styles.eyebrow}>PROVIDE CARE WITH PETSY</Text>
@@ -38,10 +35,11 @@ export function ProviderEntryScreen() {
         <View style={styles.cardCopy}>
           <Ionicons name="paw-outline" size={29} color={colors.primary} />
           <Text style={styles.cardTitle}>Pet Sitter</Text>
-          <Text style={styles.availabilityInvite}>By invitation only</Text>
-          <Text style={styles.body}>Independent and organization providers share the Pet Sitter role. Public applications are closed; authorized providers can sign in to complete onboarding.</Text>
+          <Text style={styles.availabilityOpen}>Applications open</Text>
+          <Text style={styles.body}>Register as an independent sitter or pet sitting organization. Complete your profile and application for Admin review before offering services.</Text>
         </View>
-        <PrimaryButton label={user && role === "sitter" ? "Continue as a Pet Sitter" : "Sign in as a Pet Sitter"} variant="outline" disabled={Boolean(user) && role !== "sitter"} busy={!authReady || Boolean(user) && !roleReady} hoverScale={1.01} onPress={openSitterAccount} />
+        <PrimaryButton label={user && role === "sitter" ? "Continue as a Pet Sitter" : "Register as a Pet Sitter"} disabled={Boolean(user) && role !== "sitter"} busy={!authReady || Boolean(user) && !roleReady} hoverScale={1.01} onPress={() => router.push(user ? "/choose-role" : "/providers/sitter/register" as Href)} />
+        {!user ? <Pressable accessibilityRole="link" onPress={openSitterAccount} style={styles.secondaryAction}><Text style={styles.link}>Already have a Pet Sitter account? Sign in</Text></Pressable> : null}
       </View>
     </View>
   </View></Screen>;
@@ -61,8 +59,6 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 19 },
   availabilityOpen: { alignSelf: "flex-start", paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
     borderRadius: radius.pill, color: colors.success, backgroundColor: colors.successSoft, fontFamily: fontFamily.bold, fontSize: 12 },
-  availabilityInvite: { alignSelf: "flex-start", paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-    borderRadius: radius.pill, color: colors.warning, backgroundColor: colors.warningSoft, fontFamily: fontFamily.bold, fontSize: 12 },
   secondaryAction: { minHeight: 44, justifyContent: "center" },
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
   notice: { padding: spacing.md, borderRadius: radius.input, backgroundColor: colors.warningSoft },

@@ -43,7 +43,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 ## Phase 05 — onboarding
 
-- [x] Staged public customer and business registration assign their single roles at account creation; no public sitter signup or Admin signup is offered.
+- [x] Historically, customer and business registration assigned one role; public sitter signup was closed. PS.1 supersedes that launch restriction.
 - [x] A trusted Pet Sitter provisioning script creates an unpublished classified profile and draft application; provider identity, review, verification, partnership, and activation remain separate.
 - [x] Staged applicant routes support draft creation, organization or business profile setup, submission, correction edits, and status/feedback reads. API role gates deny owner access and lock profiles during review.
 - [x] Existing-email signup conflict is handled without adding a second role; pending providers are routed to the application rather than operational screens.
@@ -126,7 +126,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 ## Phase 08 — direct pricing UI amendment
 
-- [x] 08A: `/about` presents pet sitting and business discovery, Pet Owner registration, an official-logo Pet Nanny introduction, four customer steps, provider onboarding, and a footer. Partner badges and live service prices depend on an eligible provider profile and effective catalog; otherwise the supplied service list is explicitly a preview without rates or booking actions. Public sitter applications and organization requests remain closed.
+- [x] 08A: `/about` presents pet sitting and business discovery, Pet Owner registration, an official-logo Pet Nanny introduction, four customer steps, provider onboarding, and a footer. Partner badges and live service prices depend on an eligible provider profile and effective catalog; otherwise the supplied service list is explicitly a preview without rates or booking actions. The former public sitter restriction is superseded by PS.1; organization booking requests remain unavailable.
 - [ ] 08A: Verify the landing rate on Android, iOS, and web against a migrated backend after a provider pricing change.
 - [x] 08B: Shared discovery reads the eligible public directory, uses data-driven service search/filtering, features the configured eligible Pet Nanny partner, and shows authorized indicators, actual aggregate ratings, service names, and latest advertised rate.
 - [x] 08B: Shared profiles show optional validated external links, provider details, a single selectable service list with pricing conditions and linked extras, provider dog size guide, one booking action after the guide, and actual completed-booking reviews without customer identity. Unapproved organization requests remain unavailable.
@@ -149,11 +149,13 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] 09B: Focused mocked API checks pass for role isolation, Admin review, provider-owned catalog versions, owner-scoped pet estimates, booking access, and recorded pricing integrity (5/5).
 - [ ] 09B: Verify PostgreSQL/RLS and Storage policies, migration preservation, production Auth behavior, suspension, and immutable pricing snapshots against a migrated staging project. Mocked tests alone do not prove production security.
 - [x] 09C: Backend build/typecheck, frontend typecheck and Expo lint, and Expo static web export complete locally. Export includes 43 routes and the supplied Pet Nanny logo asset. Model-only fixtures include distinct approved independent sitter and business states. The [demonstration guide](demo-guide.md) documents controlled account setup and known gates.
-- [ ] 09C: Apply migrations 0015–0025 in order with a matching API/mobile release; verify live `/health`, Auth email flows, Storage, role accounts, Pet Nanny profile/catalog, routes, links, and device layouts. No V2 account or production provider record has been provisioned.
+- [ ] 09C: Apply migrations 0015–0026 in order with a matching API/mobile release; verify live `/health`, Auth email flows, Storage, role accounts, Pet Nanny profile/catalog, routes, links, and device layouts. No V2 account or production provider record has been provisioned.
 - [x] 09D: Reconcile staged versus target wording, preserve historical audit context, document the ordered SQL Editor procedure, and review the account-resolution route and debug search before cleanup. No unused route or debugging statement was confirmed for removal.
 - [x] 09D: Final local validation passed: backend suite 53/53, frontend focused tests 4/4, backend/frontend typechecks, Expo lint, backend build, and 43-route static web export. No end-to-end harness was found in the repository.
 - [ ] 09D release gate: Complete the [migration runbook](supabase-migration-runbook.md), live Auth/RLS/Storage and device checks, controlled demo identities, and O-01–O-04/O-08 Pet Nanny policy before claiming production readiness.
 
-## Later — hybrid expansion
+## PS.1–PS.2 — Public Pet Sitter registration
 
-- [ ] Independent sitter onboarding is launched only after O-05 is decided and its own acceptance criteria are added.
+- [x] PS.1: approve public independent and organization Pet Sitter signup while preserving single-role identities, Admin review, and activation gates.
+- [x] PS.2 staged code: the shared signup form requires classification, the Auth insertion migration assigns one `pet_sitter` role and creates an unpublished classified profile, and the existing application flow handles onboarding. No Pet Nanny-specific registration or public Admin signup is added.
+- [ ] PS.2 live gate: apply `0026` after `0025` with the matching frontend, then verify new and duplicate-email signup, email confirmation, both classifications, application/status redirects, Admin review, blocked operations, and mobile/web layout against migrated Supabase.

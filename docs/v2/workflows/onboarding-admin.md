@@ -9,7 +9,7 @@ The exact application, verification, partnership, and operational states, transi
 1. A visitor can browse public provider profiles without an account. Authentication is required for protected actions.
 2. A new authenticated account receives exactly one account role through the approved account creation/provisioning path. It cannot add another role or switch roles later through the app. Admin accounts are provisioned through a controlled path, not public sign-up.
 3. A Pet Owner can complete an owner profile and submit eligible requests. A Pet Sitter or Pet Business Owner enters only its own role's onboarding flow. If a person needs a different role, ordinary self-service switching is unavailable; exceptional handling must follow an approved policy.
-4. Initial V2 opens public Pet Business Owner registration. Public Pet Sitter applications remain closed; a trusted operator provisions Pet Nanny's Pet Sitter account. An email already tied to an account is blocked from new registration and directed to account support.
+4. Public Pet Business Owner and Pet Sitter registration are open through separate entry points. Pet Sitter applicants select independent or organization classification; Pet Nanny uses the regular organization path. Trusted Admin provisioning remains optional. An email already tied to an account is blocked from new registration and directed to account support.
 
 ## Provider path
 

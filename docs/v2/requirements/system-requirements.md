@@ -29,7 +29,7 @@ The exact role/status values, transitions, defaults, and activation conditions a
 | SYS-09 | Let a Pet Owner send a sitting request to Pet Nanny as the provider; persist the provider as the booking counterparty and expose the request to its authorized account. |
 | SYS-10 | Keep individual sitter selection and assignment outside Petsy. Customer and Admin views must not imply that Petsy selected a Pet Nanny employee. |
 | SYS-11 | Keep booking policy configurable or deferred where pricing, aggregate availability, capacity, and cancellation decisions are still open. Do not silently reuse an individual-sitter rule as an organization rule. |
-| SYS-12 | Preserve the ability to admit future independent and organization providers through the same core role and provider model, subject to later policy and authorization. |
+| SYS-12 | Permit public independent and organization Pet Sitter registration through one role and shared onboarding flow. Require explicit classification and keep Admin approval, verification, and activation separate from account creation. |
 
 Security, privacy, mobile performance, and Android/iOS/web behavior must be validated in each implementation phase. No payment, payroll, roster, or employee-management capability is implied by these requirements.
 

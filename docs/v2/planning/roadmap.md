@@ -9,7 +9,7 @@ This is dependency order, not a claim that a phase is implemented. [Acceptance](
 | 02 — Data model foundations | Inventory existing multi-workspace data; decide migration and initial role-provisioning policies (O-07, O-09); introduce safe account/provider/application model migrations without discarding records. Do not execute unresolved migrations. |
 | 03 — Authentication and access | Enforce the assigned role in app navigation and API, deny role-switch paths, retain visitor reads, and gate provider operations/publication. Stage trusted Admin provisioning and coordinated Storage policies; do not build Admin review or provider registration UI. |
 | 04 — Admin | **Highest-priority new feature after foundations.** Stage dedicated Admin access, provider review/authorization controls, and auditable decisions with negative access tests. Live rollout awaits migrations and integrated verification. |
-| 05 — Provider onboarding | Stage public business registration, closed public sitter registration, trusted Pet Nanny sitter provisioning, separate provider application/status paths, correction edits, and pending-provider restrictions. Keep publication behind all authorization and launch gates. |
+| 05 — Provider onboarding (historical) | Public business registration, restricted sitter provisioning, separate provider application/status paths, correction edits, and pending-provider restrictions were staged. PS.1–PS.2 supersede the sitter entry policy; publication remains behind authorization and launch gates. |
 | 06 — Provider classification and presentation | Stage organization-aware sitter data, shared classification/verification/partner indicators, featured discovery, provider profile and workspace compatibility. Complete organization listing and direct requests only after O-01–O-04 and O-08 are approved; retain the publication gate meanwhile. |
 | 06P.1 — Service and pricing requirements | Record the supplied Pet Nanny catalog and dog size chart; propose continuous weight bands and reusable pricing capabilities; leave exact billing, surcharges, and estimates open. Documentation only. |
 | 06P.2 — Pet profile weight integration | Add optional measured kilogram weight to existing owner pet profiles, validate it in app/API, record its update time, and provide a reusable provider-specific size classifier. Keep pricing and booking UI unchanged. |
@@ -34,7 +34,9 @@ This is dependency order, not a claim that a phase is implemented. [Acceptance](
 | 09B — Authorization and integrity | Check role and ownership denials, provider pricing validity, and booking snapshot preservation; verify database enforcement on migrated staging before release. |
 | 09C — Demonstration preparation | Build locally, audit routes/assets/fixtures, document safe test account setup, and record deployment gates without claiming a production rollout. |
 | 09D — Release readiness | Reconcile specifications with staged code, run final checks, preserve historical audits, document the SQL Editor sequence, and state blocked release gates. |
-| Later — Hybrid expansion | Decide O-05 and admit additional independent/organization providers under the same core model when approved. |
+| PS.1 — Registration policy | Approve public independent and organization Pet Sitter signup through one role and onboarding path; preserve Admin review and optional trusted provisioning. |
+| PS.2 — Shared sitter registration | Extend the Auth insertion role rule, classification setup, shared signup form, provider entry, and account-status redirects; verify duplicate-email and operational gates against migrated Supabase before release. |
+| Later — Hybrid expansion | Expand provider operations only after remaining pricing and organization booking policy decisions. |
 
 Cross-platform regression, access-control testing, data migration verification, and live service checks belong at each implementation milestone. Phase 00 changes no application behavior.
 

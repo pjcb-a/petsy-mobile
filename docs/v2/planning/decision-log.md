@@ -27,12 +27,12 @@ The following business decisions are approved for the V2 target. They do not mea
 - Preserve every existing multi-profile account and associated record; hold it for explicit owner/Admin resolution. No role is selected or profile split automatically. The final resolution procedure remains open under O-07.
 - Approved provider application state names: `draft`, `submitted`, `under_review`, `changes_requested`, `approved`, `rejected`; their transitions are now specified in [provider statuses](../requirements/provider-statuses.md).
 
-The [finalized account and provider state policy](../requirements/provider-statuses.md) supersedes the earlier open transition/default questions: canonical roles, application/verification/partnership/operational values and transitions, public eligibility, and non-destructive legacy restriction are approved. Dedicated provider registration follows launch policy; Admin and Pet Nanny use restricted provisioning. Application transitions and defaults are specified there.
+The [finalized account and provider state policy](../requirements/provider-statuses.md) governs canonical roles, application/verification/partnership/operational values and transitions, public eligibility, and non-destructive legacy restriction. The PS.1 decision below supersedes the earlier Pet Sitter launch restriction. Application transitions and defaults are specified there.
 
 ## Phase 05 launch decisions (2026-12-05)
 
 - Public customer registration creates one Pet Owner account. Public Pet Business Owner registration creates one business account and application without first creating an owner account.
-- Public Pet Sitter applications are closed for the initial release. Pet Nanny uses trusted Pet Sitter provisioning followed by the same recorded Admin application review, verification, partnership, and activation decisions. Independent and organization classifications remain supported in the model, without opening public sitter registration.
+- Superseded by PS.1: public Pet Sitter applications were initially closed and Pet Nanny required trusted provisioning. This is retained only as implementation history.
 - A signup email already associated with a Petsy account is blocked from creating another role or identity; the person is directed to account support. No automatic role conversion, account splitting, or duplicate identity is approved.
 
 ## Phase 06 presentation direction (2026-12-06)
@@ -90,10 +90,12 @@ These are **not approved requirements** and must not be inferred from the curren
 | O-02 | Aggregate availability and any public calendar promise | Partner discovery and request UI |
 | O-03 | Organization booking capacity and concurrency rules | Booking commit logic |
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
-| O-05 | Criteria and rollout timing for future independent sitter onboarding | Independent sitter launch |
 | O-06 | Exact provider evidence and review standards; appeal/re-review details beyond approved transitions | Admin/onboarding implementation detail |
 | O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Restoring those accounts' operational access |
 | O-08 | Pet Nanny response process and communications, without internal worker assignment | Partner booking release |
-| O-09 | Future public independent-sitter launch eligibility and any broader sitter provisioning process; initial Pet Nanny uses staged trusted provisioning and Admin review | Independent sitter launch or broader provider rollout |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.
+
+## PS.1 registration decision (2026-12-07)
+
+Public independent and organization Pet Sitter signup is approved through one `pet_sitter` account path with explicit provider classification. Pet Nanny uses the ordinary organization path. Admin provisioning is optional; Admin review, verification, operational activation, public eligibility, single-role identity, and duplicate-email restrictions remain. This supersedes the Phase 05 closed-sitter policy and resolves O-05/O-09 for registration; provider evidence standards remain open under O-06. Organization booking policy O-01–O-04/O-08 remains unresolved.
