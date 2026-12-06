@@ -532,17 +532,27 @@ export function registerBookingRoutes(
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
         const profile = sitter.rows[0].profile;
         let catalogVersion: number | null = null;
+        let catalogBaseRate: number | null = null;
+        const catalogRows = await client.query<{ catalog: unknown }>(
+          `select catalog from public.petsy_provider_catalog_versions
+           where provider_id = $1 order by version desc limit 1`, [sitterId],
+        );
+        const catalog = providerCatalogSchema.safeParse(catalogRows.rows[0]?.catalog);
+        if (catalogRows.rows[0] && !catalog.success)
+          throw new BookingError(503, "Provider pricing needs review.");
+        if (!input.catalogServiceId && catalog.success && catalog.data.services.some((item) =>
+            item.active && item.name === input.serviceName))
+          throw new BookingError(409, "Choose this service from the current provider catalog.");
         if (input.catalogServiceId) {
-          const catalogRows = await client.query<{ catalog: unknown }>(
-            `select catalog from public.petsy_provider_catalog_versions
-             where provider_id = $1 order by version desc limit 1`, [sitterId],
-          );
-          const catalog = providerCatalogSchema.safeParse(catalogRows.rows[0]?.catalog);
           const selected = catalog.success && catalog.data.services.find((item) =>
             item.id === input.catalogServiceId && item.name === input.serviceName);
-          if (!selected || !legacyBookableCatalogService(selected, profile))
+          if (!selected || !legacyBookableCatalogService(selected, profile) ||
+              selected.advertisedPrice?.method !== "fixed")
             throw new BookingError(409, "This service changed. Return to the provider profile and choose it again.");
+          if (!input.estimateId)
+            throw new BookingError(409, "Review the current provider estimate before requesting care.");
           catalogVersion = catalog.data.version;
+          catalogBaseRate = selected.advertisedPrice.amountCentavos / 100;
         }
         const dates = [...input.dates].sort();
         const primaryTime =
@@ -654,7 +664,7 @@ export function registerBookingRoutes(
           pets,
           ...(pricingSnapshot ? { pricingSnapshot } : {}),
           petDetails: pets.map((pet) => String(pet.name ?? "")).join(" · "),
-          servicePrice: service.price,
+          servicePrice: catalogBaseRate ?? service.price,
           serviceUnit: service.unit,
           serviceDurationMinutes: configuredServiceDuration(service),
           timeEnd: checked.timeEnd,

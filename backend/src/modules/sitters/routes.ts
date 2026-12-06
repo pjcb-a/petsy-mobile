@@ -4,12 +4,14 @@ import type pg from "pg";
 import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateClosedSchema } from "./availability-schema.js";
 import { inTransaction } from "../../infrastructure/db.js";
 import { providerProfileLocked, type OrganizationSitterInput } from "../providers/profile.js";
+import { providerCatalogSchema } from "../catalog/model.js";
 import { sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
 type PublicSitterRow = { account_id: string; profile: SitterInput | OrganizationSitterInput;
   provider_classification?: "independent" | "organization" | null;
-  verification_status?: string | null; partnership_status?: string | null };
+  verification_status?: string | null; partnership_status?: string | null;
+  catalog?: unknown };
 type AvailabilityRow = {
   account_id: string;
   date: string;
@@ -24,6 +26,12 @@ const toSitter = (row: PublicSitterRow) => ({
   providerClassification: row.provider_classification ?? null,
   verificationStatus: row.verification_status ?? "unverified",
   partnershipStatus: row.partnership_status ?? "non_partner",
+  advertisedRate: (() => {
+    const catalog = providerCatalogSchema.safeParse(row.catalog);
+    const service = catalog.success && catalog.data.providerId === row.account_id
+      ? catalog.data.services.find((item) => item.active && item.advertisedPrice) : null;
+    return service ? { price: service.advertisedPrice, basis: service.advertisedBasis } : null;
+  })(),
   profile: {
     ...row.profile,
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
@@ -109,11 +117,13 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
   app.get("/v1/sitters", async (_request, response) => {
     const result = await pool.query<PublicSitterRow>(
       `select sitter.account_id, sitter.profile, sitter.provider_classification,
-         status.verification_status, status.partnership_status
+         status.verification_status, status.partnership_status, latest.catalog
        from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
          and account.active_role = 'pet_sitter' and not account.migration_resolution_required
        join public.petsy_provider_statuses status on status.account_id = sitter.account_id
+       left join lateral (select catalog from public.petsy_provider_catalog_versions
+         where provider_id = sitter.account_id order by version desc limit 1) latest on true
        where public.petsy_provider_public_eligible(sitter.account_id)
        order by (status.partnership_status = 'active_partner') desc,
          sitter.updated_at desc, sitter.account_id`,

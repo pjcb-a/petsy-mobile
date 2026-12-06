@@ -68,6 +68,8 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
         advertisedPrice: price.advertisedPrice, advertisedBasis: price.advertisedBasis })),
       advertisedPrice: service.advertisedPrice, advertisedBasis: service.advertisedBasis,
       coverageRestriction: service.coverageRestriction,
+      sizeSurcharges: service.sizeSurcharges,
+      additionalPetFee: service.additionalPetFee ?? { state: "unconfigured" },
       sizeFeeMayApply: service.sizeSurcharges.some((fee) => fee.state === "configured"),
       bookingAvailable: Boolean(legacy?.success && legacyBookableCatalogService(service, legacy.data)),
     }));

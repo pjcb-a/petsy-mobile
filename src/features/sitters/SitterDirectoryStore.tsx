@@ -16,7 +16,8 @@ type OrganizationProfile = { name: string; address: string; description: string;
 type SavedProvider = { id: string; profile: SitterProfile | OrganizationProfile;
   providerClassification: Sitter["providerClassification"] | null;
   verificationStatus: Sitter["verificationStatus"];
-  partnershipStatus: Sitter["partnershipStatus"] };
+  partnershipStatus: Sitter["partnershipStatus"];
+  advertisedRate?: Sitter["advertisedRate"] };
 type SavedSitter = SavedProvider & { profile: SitterProfile; providerClassification: "independent" };
 type SavedRating = { sitterId: string; average: number; count: number };
 type DirectoryValue = {
@@ -31,7 +32,7 @@ type DirectoryValue = {
 const DirectoryContext = createContext<DirectoryValue | null>(null);
 
 function toListing(item: SavedProvider): Sitter | null {
-  const { id, providerClassification, verificationStatus, partnershipStatus } = item;
+  const { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate } = item;
   const profile = item.profile;
   if (providerClassification === "organization") {
     if (!profile || typeof profile.name !== "string" || typeof profile.description !== "string" ||
@@ -39,7 +40,7 @@ function toListing(item: SavedProvider): Sitter | null {
     const organization = profile as OrganizationProfile;
     const services = Array.isArray(organization.services)
       ? organization.services.filter((service) => typeof service.name === "string" && typeof service.description === "string") : [];
-    return { id, providerClassification, verificationStatus, partnershipStatus,
+    return { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate,
       name: organization.name, imageUri: organization.imageUri,
       initials: organization.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
       area: organization.address, city: "", experience: organization.description,
@@ -50,7 +51,7 @@ function toListing(item: SavedProvider): Sitter | null {
   const listing = independent.listing!;
   return {
     id,
-    providerClassification, verificationStatus, partnershipStatus,
+    providerClassification, verificationStatus, partnershipStatus, advertisedRate,
     name: independent.name,
     imageUri: independent.imageUri,
     initials: independent.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),

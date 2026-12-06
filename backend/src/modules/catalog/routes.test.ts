@@ -131,11 +131,15 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     published.services[0].chargeBasis = ["pet"];
     assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(published, 2))).status, 200);
     const visible = await (await fetch(`${base}/v1/sitters/sitter-${sitterId}/catalog`)).json() as {
-      catalog: { services: { id: string; bookingAvailable: boolean }[]; addOns: unknown[] } };
+      catalog: { services: { id: string; bookingAvailable: boolean;
+        sizeSurcharges: unknown[]; additionalPetFee: { state: string } }[]; addOns: unknown[] } };
     assert.deepEqual(visible.catalog.services.map((service) => service.id), [published.services[0].id]);
     assert.equal(visible.catalog.services[0].bookingAvailable, false);
     assert.equal("chargeBasis" in visible.catalog.services[0], false);
-    assert.equal("sizeSurcharges" in visible.catalog.services[0], false);
+    assert.deepEqual(visible.catalog.services[0].sizeSurcharges,
+      published.services[0].sizeSurcharges);
+    assert.deepEqual(visible.catalog.services[0].additionalPetFee,
+      published.services[0].additionalPetFee);
     assert.deepEqual(visible.catalog.addOns, []);
     const repriced = structuredClone(published);
     // Hypothetical test rate: this is not an approved Pet Nanny price.

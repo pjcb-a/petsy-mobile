@@ -10,7 +10,8 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 export type PublicCatalogService = Pick<CatalogService,
   "id" | "name" | "description" | "imagePaths" | "petTypes" | "durationOptions" |
-  "advertisedPrice" | "advertisedBasis" | "coverageRestriction"> & {
+  "advertisedPrice" | "advertisedBasis" | "coverageRestriction" | "sizeSurcharges" |
+  "additionalPetFee"> & {
     durationPrices: { duration: CatalogService["durationOptions"][number];
       advertisedPrice: CatalogService["advertisedPrice"]; advertisedBasis: CatalogService["advertisedBasis"] }[];
     sizeFeeMayApply: boolean; bookingAvailable: boolean;
@@ -80,8 +81,15 @@ function ServiceCard({ service, onRequest, canRequest }: { service: PublicCatalo
         {price.advertisedBasis ? ` / ${price.advertisedBasis.join(" + ")}` : " · unit to confirm"}</Text>
     </View>)}
     {service.coverageRestriction ? <Text style={styles.caution}>Coverage: {service.coverageRestriction}</Text> : null}
+    {service.sizeSurcharges.filter((fee) => fee.state === "configured").map((fee) =>
+      <Text key={`${fee.policyId}:${fee.bandLabel}`} style={styles.detail}>
+        {fee.bandLabel} size fee: ₱{(fee.amountCentavos / 100).toFixed(2)} / {fee.billingBasis.join(" + ")}
+      </Text>)}
     {service.sizeFeeMayApply ?
-      <Text style={styles.caution}>Dog size fees may apply; confirm the approved amount before booking.</Text> : null}
+      <Text style={styles.caution}>Size fees depend on each pet&apos;s measured weight and the applicable provider rule.</Text> : null}
+    {service.additionalPetFee?.state === "configured" ? <Text style={styles.caution}>
+      Additional-pet policy: ₱{(service.additionalPetFee.amountCentavos / 100).toFixed(2)} / {service.additionalPetFee.billingBasis.join(" + ")} for {service.additionalPetFee.petTypes.join(", ")}. This fee is not included in automatic estimates yet.
+    </Text> : null}
     {service.bookingAvailable && canRequest ? <Pressable accessibilityRole="button" onPress={() => onRequest(service.id)}
       style={styles.action}><Text style={styles.actionText}>Request this service</Text></Pressable>
       : <Text style={styles.caution}>{service.bookingAvailable

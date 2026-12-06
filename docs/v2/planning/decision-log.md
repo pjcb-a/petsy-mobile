@@ -70,6 +70,10 @@ The [finalized account and provider state policy](../requirements/provider-statu
 
 - The user approved **storing additional-pet policy without charging it yet**. A provider may save a validated amount, billing unit, and applicable pet types, but no extra-pet count, species order, or stacking formula is approved. The [pricing specification](../requirements/service-and-pricing.md) defines the resulting incomplete-estimate behavior. This does not close O-01 or enable organization requests.
 
+## Phase 07R.4 effective pricing implementation (2026-12-06)
+
+- The staged public catalog and discovery summary use the latest valid provider version. Compatible independent-sitter bookings use that version's fixed whole-peso base rate, require a current estimate, and prompt customer review when a fresh estimate differs. Legacy services without an active catalog entry retain their existing path. This implementation does not approve an additional-pet charge, a Pet Nanny request policy, or booking-specific quotation transitions.
+
 ## Unresolved operating decisions
 
 These are **not approved requirements** and must not be inferred from the current single-sitter implementation.

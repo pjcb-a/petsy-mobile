@@ -92,8 +92,8 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 - [x] Public catalog API reads the latest version only for providers passing server-side public eligibility; inactive services and unlinked or inactive extras are withheld.
 - [x] Shared provider profile labels advertised fixed, starting, range, and quotation prices; shows applicable pet types, duration options, restrictions, active add-ons, and provider-specific dog kilogram bands.
-- [x] The staged public API withholds configured surcharge amounts and internal charge bases; private service images gain read access only for active eligible catalog services. Phase 07R must reconcile public display of applicable validated fees without treating Admin approval as a prerequisite.
-- [x] Independent-sitter card entry preserves the selected service through authentication and rechecks its catalog ID and exact legacy rate on booking submission. Organization requests remain unavailable pending O-01–O-04/O-08.
+- [x] The staged public API withholds internal charge bases; Phase 07R.4 also exposes configured surcharge amounts and their billing bases. Private service images gain read access only for active eligible catalog services.
+- [x] Independent-sitter card entry preserves the selected service through authentication and rechecks its catalog ID, compatible legacy unit, current estimate, and effective catalog rate on submission. Organization requests remain unavailable pending O-01–O-04/O-08.
 - [ ] Apply migrations 0015–0023 with matching API/mobile releases and verify real public image access, eligible/ineligible visibility, signup return intent, booking selection, and cross-account authorization on staging devices and PostgreSQL.
 
 ## Phase 06P.6 — narrow pricing estimator
@@ -121,7 +121,8 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [ ] Apply migration 0025 with the matching backend after earlier V2 migrations and verify affected-service metadata, existing versions, direct provider writes, and denial on a staging database.
 - [x] 07R.3: Staged shared independent/organization Services editing with provider review and confirmation before direct save; server ownership and catalog validation, Admin read-only oversight, and immutable version history remain. Additional-pet policy distinguishes unknown, explicit non-applicability, and configured values without automatic charging.
 - [ ] Verify the 07R.3 review UI and direct saves on Android, iOS, and web against a migrated staging backend; check suspended and cross-account denial with real sessions.
-- [ ] 07R.4: Verify public eligible prices and new estimates use the current valid version, a material in-progress change gets customer review, submitted/confirmed snapshots remain unchanged, and authorization/booking regressions pass. Organization requests remain gated by O-01–O-04/O-08.
+- [x] 07R.4: Eligible public cards and profiles use the latest valid catalog; catalog-backed new estimates use that version and material in-progress changes require customer review. The backend rejects stale or bypassed catalog submissions, preserves recorded snapshots, and retains provider authorization and Admin onboarding review. Organization requests remain gated by O-01–O-04/O-08.
+- [ ] Verify the 07R.4 customer review UI, public pricing, current booking amounts, Admin oversight, and historical snapshots on devices against a migrated staging backend.
 
 ## Later — hybrid expansion
 

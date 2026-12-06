@@ -2,8 +2,7 @@
 
 **Status:** approved business direction; Phase 01 audit complete, Phases 02–06 and the limited Phase 07 shared booking integration are staged but not deployed. Phases 06P.1–06P.6 record Pet Nanny's advertised catalog and stage pet weights, provider catalog management, public presentation, and an explicit fixed-rate estimator. The shared Phase 07 path previews and freezes estimates for compatible independent-sitter requests; Pet Nanny organization requests remain unavailable. Pet Nanny's specific pricing and booking decisions remain open. Migrations 0015–0025 have not been applied. Public business registration is staged; public sitter registration remains closed under the approved launch policy.
 
-Phase 07R.1 approves direct, validated Pet Sitter pricing changes without Admin pricing approval. [Service and pricing](requirements/service-and-pricing.md) is the authoritative policy; Phase 07R.2 audited the existing direct-save path and staged affected-service version metadata. Phases 07R.3–07R.4 retain implementation gaps. Provider onboarding approval and Pet Nanny booking gates remain in force.
-Phase 07R.3 stages the shared provider review-and-confirm editor and stores additional-pet policy without charging it. Phase 07R.4 retains booking and public presentation gaps.
+Phase 07R.1 approves direct, validated Pet Sitter pricing changes without Admin pricing approval. [Service and pricing](requirements/service-and-pricing.md) is the authoritative policy; Phase 07R.2 audited the existing direct-save path and staged affected-service version metadata. Phase 07R.3 stages the shared review-and-confirm editor and stores additional-pet policy without charging it. Phase 07R.4 stages latest-version public pricing, in-progress customer review, and booking regression checks. Provider onboarding approval and Pet Nanny booking gates remain in force. All V2 migrations and live rollout verification remain outstanding.
 
 ## Read by task
 

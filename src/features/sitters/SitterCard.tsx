@@ -20,6 +20,7 @@ import { sitterLocation } from "./useSitters";
 import { useSitterDirectory } from "./SitterDirectoryStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { ProviderIndicators, providerClassificationLabel } from "./ProviderIndicators";
+import { advertisedPriceText } from "@/features/sitterWorkspace/catalogTypes";
 
 export const SitterCard = memo(function SitterCard({
   sitter,
@@ -109,7 +110,12 @@ export const SitterCard = memo(function SitterCard({
             ? sitter.coverage || sitter.careTypes.join(" · ") || "Pet care services"
             : `${sitter.petTypes.join(" · ")} · ${experienceLabel(sitter)} caring`}
         </Text>
-        {startingService ? <View style={styles.priceBlock}>
+        {isBackendConfigured ? sitter.advertisedRate?.price ? <View style={styles.priceBlock}>
+          <Text style={styles.from}>ADVERTISED RATE</Text>
+          <Text style={styles.price}>{advertisedPriceText(sitter.advertisedRate.price)}
+            {sitter.advertisedRate.basis ? <Text style={styles.unit}> /{sitter.advertisedRate.basis.join(" + ")}</Text> : null}
+          </Text>
+        </View> : null : startingService ? <View style={styles.priceBlock}>
           <Text style={styles.from}>FROM</Text>
           <Text style={styles.price}>
             {formatPeso(startingService.price)}

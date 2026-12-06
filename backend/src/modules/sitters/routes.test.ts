@@ -8,6 +8,7 @@ import type pg from "pg";
 import { createApp } from "../../app.js";
 import type { BackendConfig } from "../../infrastructure/config.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
+import { petNannyCatalogFixture } from "../../testing/pet-nanny-catalog-fixture.js";
 
 const sitterId = "b22576f1-0371-45a8-865e-829ee990174e";
 const config: BackendConfig = {
@@ -20,6 +21,7 @@ test("sitter route saves only for the verified sitter account and returns direct
   const writes: unknown[][] = [];
   let booked = false;
   let draftProfile = true;
+  let effectiveCentavos = 50000; // Hypothetical test rate, not a production provider price.
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: values?.[0] === sitterId ? "pet_sitter" : "pet_owner", migration_resolution_required: false }] };
@@ -32,7 +34,12 @@ test("sitter route saves only for the verified sitter account and returns direct
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_public_eligible"))
       return { rows: [{ account_id: sitterId, profile: validSitter,
         provider_classification: "independent", verification_status: "verified",
-        partnership_status: "non_partner" }] };
+        partnership_status: "non_partner",
+        catalog: { ...petNannyCatalogFixture, providerId: sitterId, source: "authorized",
+          services: petNannyCatalogFixture.services.map((service, index) => index === 0
+            ? { ...service, active: true, petTypes: ["Dog"], chargeBasis: ["pet"],
+              advertisedPrice: { method: "fixed", amountCentavos: effectiveCentavos } }
+            : service) } }] };
     if (sql.includes("from public.petsy_sitter_profiles where account_id"))
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId,
         profile: draftProfile && sql.includes("for update") ? {} : validSitter }] : [] };
@@ -49,8 +56,13 @@ test("sitter route saves only for the verified sitter account and returns direct
   try {
     const anonymous = await fetch(`${base}/v1/sitters`);
     assert.equal(anonymous.status, 200);
-    const publicProfile = await anonymous.json() as { sitters: { profile: { address: string } }[] };
+    const publicProfile = await anonymous.json() as { sitters: { profile: { address: string };
+      advertisedRate: { price: { amountCentavos: number } } }[] };
     assert.equal(publicProfile.sitters[0].profile.address, "Naga City");
+    assert.equal(publicProfile.sitters[0].advertisedRate.price.amountCentavos, 50000);
+    effectiveCentavos = 60000;
+    const repricedDirectory = await (await fetch(`${base}/v1/sitters`)).json() as typeof publicProfile;
+    assert.equal(repricedDirectory.sitters[0].advertisedRate.price.amountCentavos, 60000);
     const invalid = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Incomplete" }) });

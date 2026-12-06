@@ -7,7 +7,7 @@ import { petNannyCatalogFixture } from "../../testing/pet-nanny-catalog-fixture.
 import { validSitter } from "../../testing/sitter-fixture.js";
 import { sitterSchema } from "../sitters/schema.js";
 
-test("catalog booking entry requires an active exact legacy rate and matching unit", () => {
+test("catalog booking entry requires an active whole-peso fixed rate and matching legacy unit", () => {
   const profile = sitterSchema.parse(validSitter);
   const service = structuredClone(petNannyCatalogFixture.services[0]);
   service.name = "Dog walking";
@@ -20,6 +20,8 @@ test("catalog booking entry requires an active exact legacy rate and matching un
   profile.listing.services[0].unit = "visit";
   assert.equal(legacyBookableCatalogService(service, profile), true);
   service.advertisedPrice = { method: "fixed", amountCentavos: 30000 };
+  assert.equal(legacyBookableCatalogService(service, profile), true);
+  service.advertisedPrice = { method: "fixed", amountCentavos: 30050 };
   assert.equal(legacyBookableCatalogService(service, profile), false);
   service.active = false;
   assert.equal(legacyBookableCatalogService(service, profile), false);

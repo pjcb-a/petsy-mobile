@@ -1,3 +1,5 @@
+import type { Basis, Price } from "@/features/sitterWorkspace/catalogTypes";
+
 export type CareService = {
   name: string;
   description: string;
@@ -33,6 +35,7 @@ type ProviderIdentity = {
   city: string;
   experience: string;
   careTypes: string[];
+  advertisedRate?: { price: Price | null; basis: Basis[] | null } | null;
 };
 
 export type IndependentSitter = ProviderIdentity & {

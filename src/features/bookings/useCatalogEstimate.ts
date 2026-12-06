@@ -21,6 +21,18 @@ export type EstimateResult = { estimateId: string | null;
       rateCentavos: number; quantityNumerator: number; quantityDenominator: number;
       amountCentavos: number }[] } };
 
+export function pricingReviewKey(result: EstimateResult): string {
+  const { catalogVersion, totalCentavos, indicativeRate, dates, duration, pets, lines } = result.snapshot;
+  return JSON.stringify({ status: result.status, catalogVersion, totalCentavos,
+    indicativeRate, dates, duration, pets, lines });
+}
+
+export function previewCatalogEstimate(input: EstimateInput) {
+  return apiRequest<EstimateResult>("/v1/me/owner/estimate", {
+    method: "POST", body: JSON.stringify({ ...input, persist: false }),
+  });
+}
+
 export function useEstimatePets(enabled: boolean) {
   const [state, setState] = useState<{ pets: EstimatePetRow[]; loading: boolean; error: string }>(
     { pets: [], loading: enabled, error: "" });
@@ -44,9 +56,8 @@ export function useCatalogEstimate(input: EstimateInput | null) {
     if (!key) return;
     let live = true;
     const timer = setTimeout(() => {
-      void apiRequest<EstimateResult>("/v1/me/owner/estimate", {
-        method: "POST", body: JSON.stringify({ ...JSON.parse(key), persist: false }),
-      }).then((result) => { if (live) setState({ key, result, error: "" }); })
+      void previewCatalogEstimate(JSON.parse(key) as EstimateInput)
+        .then((result) => { if (live) setState({ key, result, error: "" }); })
         .catch((cause) => { if (live) setState({ key, result: null,
           error: cause instanceof Error ? cause.message : "Estimate unavailable." }); });
     }, 300);

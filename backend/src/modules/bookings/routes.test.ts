@@ -64,6 +64,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   const savedEstimateId = "00000000-0000-4000-8000-000000000012";
   const savedPetId = "00000000-0000-4000-8000-000000000013";
   let savedEstimate: unknown = null;
+  let catalogVersion = 1;
+  let catalogPrice = 35000;
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: unknown[] }> => {
     queries.push(sql);
     if (sql === "BEGIN") {
@@ -107,11 +109,11 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       }] : [] };
     }
     if (sql.includes("select catalog from public.petsy_provider_catalog_versions"))
-      return { rows: [{ catalog: { providerId: sitterId, version: 1,
+      return { rows: [{ catalog: { providerId: sitterId, version: catalogVersion,
         currency: "PHP", source: "authorized", sizePolicies: [], addOns: [],
         services: [{ id: catalogServiceId, name: "Drop-in visits", description: "Test visit",
           imagePaths: [], petTypes: ["Dog"], durationOptions: [], durationPrices: [],
-          active: true, advertisedPrice: { method: "fixed", amountCentavos: 35000 },
+          active: true, advertisedPrice: { method: "fixed", amountCentavos: catalogPrice },
           advertisedBasis: ["visit"], chargeBasis: ["visit"], coverageRestriction: null,
           sizeSurcharges: [], requireNondecreasingSizeFees: false }] } }] };
     if (sql.includes("select snapshot from public.petsy_provider_price_estimates"))
@@ -530,6 +532,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       lines: [{ label: "Drop-in visits", amountCentavos: 35000 }] };
     const pricedInput = { ...input, dates: [pricedDay], serviceName: "Drop-in visits",
       selectedPetIndices: [0], catalogServiceId, estimateId: savedEstimateId };
+    assert.equal((await call("/v1/bookings", "owner1", "POST", {
+      ...pricedInput, catalogServiceId: undefined, estimateId: undefined })).status, 409);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", {
+      ...pricedInput, estimateId: undefined })).status, 409);
     assert.equal((await call("/v1/bookings", "owner2", "POST", pricedInput)).status, 409);
     (savedEstimate as { pets: { weightKg: number | null }[] }).pets[0].weightKg = 10;
     assert.equal((await call("/v1/bookings", "owner1", "POST", pricedInput)).status, 409);
@@ -537,13 +543,20 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     (savedEstimate as { totalCentavos: number }).totalCentavos = 1;
     assert.equal((await call("/v1/bookings", "owner1", "POST", pricedInput)).status, 409);
     (savedEstimate as { totalCentavos: number }).totalCentavos = 35000;
+    catalogVersion = 2;
+    catalogPrice = 45000;
+    assert.equal((await call("/v1/bookings", "owner1", "POST", pricedInput)).status, 409);
+    (savedEstimate as { catalogVersion: number; totalCentavos: number;
+      lines: { amountCentavos: number }[] }).catalogVersion = 2;
+    (savedEstimate as { totalCentavos: number; lines: { amountCentavos: number }[] }).totalCentavos = 45000;
+    (savedEstimate as { lines: { amountCentavos: number }[] }).lines[0].amountCentavos = 45000;
     const priced = await call("/v1/bookings", "owner1", "POST", {
       ...pricedInput, pricingSnapshot: { totalCentavos: 1 }, servicePrice: 1 });
     assert.equal(priced.status, 201);
     const pricedBooking = (await priced.json() as { booking: { pricingSnapshot: { totalCentavos: number };
       servicePrice: number } }).booking;
-    assert.equal(pricedBooking.pricingSnapshot.totalCentavos, 35000);
-    assert.equal(pricedBooking.servicePrice, 350);
+    assert.equal(pricedBooking.pricingSnapshot.totalCentavos, 45000);
+    assert.equal(pricedBooking.servicePrice, 450);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.includes("ROLLBACK"));

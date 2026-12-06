@@ -27,7 +27,7 @@ export function BookingFormScreen({
   catalogServiceId?: string;
 }) {
   const sitter = useSitters().find((item) => item.id === sitterId);
-  const { catalog, ready: catalogReady } = usePublicProviderCatalog(catalogServiceId ? sitterId ?? "" : "");
+  const { catalog, ready: catalogReady } = usePublicProviderCatalog(sitterId ?? "");
   const catalogService = catalog?.services.find((service) => service.id === catalogServiceId && service.bookingAvailable);
   const { owner } = useProfiles();
   const {
@@ -67,7 +67,7 @@ export function BookingFormScreen({
       style={styles.backButton}><Text style={styles.link}>Back to provider profile</Text></Pressable>
   </Screen>;
 
-  if (catalogServiceId && !catalogReady) return <Screen><LoadingState label="Checking selected service…" /></Screen>;
+  if (isBackendConfigured && !catalogReady) return <Screen><LoadingState label="Checking current services…" /></Screen>;
   if (catalogServiceId && (!catalogService || !sitter.services.some((service) => service.name === catalogService.name)))
     return <Screen><Text accessibilityRole="alert" style={styles.subtitle}>
       This service is no longer available for booking. Return to the provider profile and choose again.
@@ -122,6 +122,7 @@ export function BookingFormScreen({
 
       <BookingForm key={sitter.id} sitter={sitter} initialServiceName={catalogService?.name}
         catalogService={catalogService} catalogAddOns={catalog?.addOns ?? []}
+        catalogManagedNames={catalog?.services.map((service) => service.name) ?? []}
         catalogServiceId={catalogServiceId} />
     </Screen>
   );

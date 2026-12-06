@@ -29,6 +29,7 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
   let petOwner = ownerId;
   let stored: unknown = null;
   let insertCount = 0;
+  let currentCatalog = structuredClone(catalog);
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: values?.[0] === sitterId ? "pet_sitter" : "pet_owner",
@@ -41,7 +42,7 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
       return { rows: values?.[0] === petOwner ? [{ id: petId,
         profile: { petType: "Dog", weightKg: 12.5 } }] : [] };
     if (sql.includes("select catalog from public.petsy_provider_catalog_versions"))
-      return { rows: [{ catalog }] };
+      return { rows: [{ catalog: currentCatalog }] };
     if (sql.includes("insert into public.petsy_provider_price_estimates")) {
       assert.equal(values?.[0], ownerId);
       insertCount++;
@@ -98,5 +99,17 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
     const read = await send(`/v1/me/owner/estimates/${estimateId}`, "owner");
     assert.equal(read.status, 200);
     assert.deepEqual((await read.json() as { snapshot: unknown }).snapshot, stored);
+    const originalSnapshot = structuredClone(stored);
+    currentCatalog = { ...currentCatalog, version: 2,
+      services: currentCatalog.services.map((service) => ({ ...service,
+        advertisedPrice: { method: "fixed", amountCentavos: 15000 } })) };
+    const changed = await (await send("/v1/me/owner/estimate", "owner",
+      { ...input, persist: false })).json() as { snapshot: { catalogVersion: number;
+        totalCentavos: number } };
+    assert.equal(changed.snapshot.catalogVersion, 2);
+    assert.equal(changed.snapshot.totalCentavos, 60000);
+    assert.equal(insertCount, 1);
+    assert.deepEqual((await (await send(`/v1/me/owner/estimates/${estimateId}`, "owner"))
+      .json() as { snapshot: unknown }).snapshot, originalSnapshot);
   } finally { server.close(); }
 });

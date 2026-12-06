@@ -174,7 +174,8 @@ export function legacyBookableCatalogService(service: ProviderCatalog["services"
   profile: SitterInput): boolean {
   const legacy = profile.listing.services.find((item) => item.name === service.name);
   return service.active && service.advertisedPrice?.method === "fixed" &&
-    service.advertisedPrice.amountCentavos === (legacy?.price ?? -1) * 100 &&
+    service.advertisedPrice.amountCentavos >= 100 &&
+    service.advertisedPrice.amountCentavos % 100 === 0 &&
     legacy !== undefined && (legacy.unit === "visit" || legacy.unit === "night") &&
     service.chargeBasis?.length === 1 && service.chargeBasis[0] === legacy.unit &&
     service.advertisedBasis?.length === 1 && service.advertisedBasis[0] === legacy.unit;
