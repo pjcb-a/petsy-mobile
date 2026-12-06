@@ -54,8 +54,8 @@ function PriceLabel({ service }: { service: Pick<CatalogService, "advertisedPric
   </>;
 }
 
-function ServiceCard({ service, onRequest, canRequest }: { service: PublicCatalogService;
-  onRequest: (id: string) => void; canRequest: boolean }) {
+function ServiceRow({ service, addOns, selected, onSelect }: { service: PublicCatalogService;
+  addOns: PublicAddOn[]; selected: boolean; onSelect: () => void }) {
   const [imageUrl, setImageUrl] = useState<string>();
   const imagePath = service.imagePaths[0];
   useEffect(() => {
@@ -65,11 +65,15 @@ function ServiceCard({ service, onRequest, canRequest }: { service: PublicCatalo
     }).catch(() => { if (live) setImageUrl(undefined); });
     return () => { live = false; };
   }, [imagePath]);
-  return <View style={styles.card}>
+  const availableAddOns = addOns.filter((addOn) => addOn.serviceIds.includes(service.id));
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected }}
+    accessibilityLabel={`${service.name}, ${advertisedPriceText(service.advertisedPrice)}. ${selected ? "Selected" : "Select service"}`}
+    onPress={onSelect} style={[styles.serviceRow, selected && styles.selectedRow]}>
     <View style={styles.headingRow}>
       {imagePath ? <ProfileImage uri={imageUrl} name={service.name} kind="sitter" size={62} />
         : <Ionicons name="paw-outline" size={28} color={colors.primary} />}
       <Text style={styles.cardTitle}>{service.name}</Text>
+      <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={colors.primary} />
     </View>
     <Text style={styles.detail}>{service.description}</Text>
     <Text style={styles.detail}>For: {service.petTypes?.join(", ") || "Confirm with provider"}</Text>
@@ -90,23 +94,35 @@ function ServiceCard({ service, onRequest, canRequest }: { service: PublicCatalo
     {service.additionalPetFee?.state === "configured" ? <Text style={styles.caution}>
       Additional-pet policy: ₱{(service.additionalPetFee.amountCentavos / 100).toFixed(2)} / {service.additionalPetFee.billingBasis.join(" + ")} for {service.additionalPetFee.petTypes.join(", ")}. This fee is not included in automatic estimates yet.
     </Text> : null}
-    {service.bookingAvailable && canRequest ? <Pressable accessibilityRole="button" onPress={() => onRequest(service.id)}
-      style={styles.action}><Text style={styles.actionText}>Request this service</Text></Pressable>
-      : <Text style={styles.caution}>{service.bookingAvailable
-        ? "A Pet Owner account is required to request this service."
-        : "Booking requests for this service are not available yet."}</Text>}
-  </View>;
+    {availableAddOns.length ? <View style={styles.extra}>
+      <Text style={styles.extraTitle}>Available extras</Text>
+      {availableAddOns.map((addOn) => <Text key={addOn.id} style={styles.detail}>
+        {addOn.name}: {advertisedPriceText(addOn.advertisedPrice)}
+        {addOn.advertisedBasis?.length ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}
+        {addOn.coverageRestriction ? ` · ${addOn.coverageRestriction} only` : ""}
+        {addOn.kind === "overtime" ? " · only when extra time is requested" : ""}
+        {addOn.description ? ` · ${addOn.description}` : ""}
+      </Text>)}
+    </View> : null}
+    {!service.bookingAvailable ? <Text style={styles.caution}>Booking requests for this service are not available yet.</Text> : null}
+  </Pressable>;
 }
 
 export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
   catalog: PublicCatalog; onRequest: (serviceId: string) => void; canRequest: boolean;
 }) {
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const selectedService = catalog.services.find((service) => service.id === selectedServiceId);
   const dogPolicy = catalog.sizePolicies.find((policy) => policy.petType === "Dog" && policy.active);
   return <View style={styles.section}>
-    <Text style={styles.sectionTitle}>Provider services & advertised rates</Text>
+    <View style={styles.catalogHeading}><Text style={styles.sectionTitle}>Available services</Text>
+      <Text style={styles.detail}>{catalog.services.length} {catalog.services.length === 1 ? "service" : "services"}</Text>
+    </View>
     {!catalog.services.length ? <Text style={styles.detail}>No active catalog services are published.</Text> : null}
-    {catalog.services.map((service) => <ServiceCard key={service.id} service={service}
-      onRequest={onRequest} canRequest={canRequest} />)}
+    {catalog.services.length ? <View style={styles.serviceList}>{catalog.services.map((service) =>
+      <ServiceRow key={service.id} service={service} addOns={catalog.addOns}
+        selected={selectedServiceId === service.id} onSelect={() => setSelectedServiceId(service.id)} />)}
+    </View> : null}
     {catalog.services.length ? <Text style={styles.detail}>Final estimates can depend on pet size, duration, selected services, and extras. Advertised figures are not a confirmed total.</Text> : null}
     {dogPolicy ? <View style={styles.card} accessibilityLabel="Pet Size Guide for dogs, based on measured kilograms">
       <Text style={styles.cardTitle}>Pet Size Guide · dogs</Text>
@@ -115,26 +131,32 @@ export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
         {band.label}: greater than {band.minKg} kg{band.maxKg === null ? "" : ` through ${band.maxKg} kg`}
       </Text>)}
     </View> : null}
-    {catalog.addOns.length ? <View style={styles.card}>
-      <Text style={styles.cardTitle}>Add-ons & extras</Text>
-      {catalog.addOns.map((addOn) => <View key={addOn.id} style={styles.extra}>
-        <Text style={styles.extraTitle}>{addOn.name}</Text>
-        <Text style={styles.detail}>{addOn.description}</Text>
-        <PriceLabel service={addOn} />
-        <Text style={styles.detail}>Available with: {catalog.services.filter((service) =>
-          addOn.serviceIds.includes(service.id)).map((service) => service.name).join(", ")}</Text>
-        {addOn.coverageRestriction ? <Text style={styles.caution}>Only in: {addOn.coverageRestriction}</Text> : null}
-        {addOn.kind === "overtime" ? <Text style={styles.detail}>Extra time only; never added automatically.</Text> : null}
-      </View>)}
+    {catalog.services.length ? <View style={styles.bookingBlock}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Book selected service"
+        disabled={!selectedService?.bookingAvailable || !canRequest}
+        onPress={() => { if (selectedService) onRequest(selectedService.id); }}
+        style={[styles.action, (!selectedService?.bookingAvailable || !canRequest) && styles.actionDisabled]}>
+        <Text style={styles.actionText}>Book service</Text>
+      </Pressable>
+      <Text style={styles.detail}>{!selectedService ? "Select a service above to continue."
+        : !selectedService.bookingAvailable ? "Requests for this service are not available yet."
+          : !canRequest ? "A Pet Owner account is required to request care."
+            : "You will review pets, schedules, and current pricing before submitting a request."}</Text>
     </View> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginTop: spacing.xxxl },
+  catalogHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center",
+    justifyContent: "space-between", gap: spacing.sm },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 20 },
   card: { gap: spacing.sm, padding: spacing.lg, borderWidth: 1, borderColor: colors.border,
     borderRadius: radius.card, backgroundColor: colors.surface },
+  serviceList: { overflow: "hidden", borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.card, backgroundColor: colors.surface },
+  serviceRow: { gap: spacing.sm, padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  selectedRow: { backgroundColor: colors.primarySoft },
   headingRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   cardTitle: { flex: 1, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
   detail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
@@ -142,6 +164,8 @@ const styles = StyleSheet.create({
   caution: { color: colors.warning, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 19 },
   action: { minHeight: 44, justifyContent: "center", alignItems: "center", backgroundColor: colors.primary,
     borderRadius: radius.pill, marginTop: spacing.xs },
+  actionDisabled: { opacity: 0.45 },
+  bookingBlock: { gap: spacing.sm },
   actionText: { color: colors.surface, fontFamily: fontFamily.bold, fontSize: 14 },
   extra: { gap: spacing.xs, borderTopWidth: 1, borderColor: colors.border, paddingTop: spacing.md },
   extraTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 15 },

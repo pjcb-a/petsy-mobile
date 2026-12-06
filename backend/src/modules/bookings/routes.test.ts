@@ -229,6 +229,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       const scores = bookings.filter((row) => row.rating_score !== null).map((row) => row.rating_score!);
       return { rows: scores.length ? [{ sitter_id: sitterId, average: String(scores.reduce((sum, score) => sum + score, 0) / scores.length), count: String(scores.length) }] : [] };
     }
+    if (sql.includes("coalesce(rated_at, created_at) as reviewed_at"))
+      return { rows: bookings.filter((row) => row.sitter_id === values[0] && row.status === "completed" && row.rating_score !== null)
+        .map((row) => ({ id: row.id, rating_score: row.rating_score, rating_comment: row.rating_comment,
+          reviewed_at: row.rated_at ?? row.created_at })) };
     return { rows: [] };
   };
   const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool;
@@ -336,6 +340,13 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(await (await call("/v1/bookings/revision", "owner1")).json(), { revision: String(nextRevision), count: 1 });
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/rating`, "owner1", "POST", { score: 4, comment: "Again" })).status, 409);
     assert.deepEqual(await (await call("/v1/sitter-ratings", "owner2")).json(), { ratings: [{ sitterId: `sitter-${sitterId}`, average: 5, count: 1 }] });
+    const publicReviews = await fetch(`${base}/v1/sitters/sitter-${sitterId}/reviews`);
+    assert.equal(publicReviews.status, 200);
+    const reviewRows = await publicReviews.json() as { reviews: { id: string; score: number; comment: string }[] };
+    assert.deepEqual(reviewRows.reviews.map(({ id, score, comment }) => ({ id, score, comment })),
+      [{ id: firstBooking.id, score: 5, comment: "Great" }]);
+    assert.ok(queries.some((sql) => sql.includes("coalesce(rated_at, created_at) as reviewed_at") &&
+      sql.includes("status = 'completed'") && sql.includes("petsy_provider_public_eligible")));
     const declined = await call("/v1/bookings", "owner2", "POST", laterInput);
     assert.equal(declined.status, 201);
     const declinedId = (await declined.json() as { booking: { id: string } }).booking.id;

@@ -57,9 +57,12 @@ test("sitter route saves only for the verified sitter account and returns direct
     const anonymous = await fetch(`${base}/v1/sitters`);
     assert.equal(anonymous.status, 200);
     const publicProfile = await anonymous.json() as { sitters: { profile: { address: string };
+      catalogServices: { name: string; petTypes: string[] }[];
       advertisedRate: { price: { amountCentavos: number } } }[] };
     assert.equal(publicProfile.sitters[0].profile.address, "Naga City");
     assert.equal(publicProfile.sitters[0].advertisedRate.price.amountCentavos, 50000);
+    assert.deepEqual(publicProfile.sitters[0].catalogServices,
+      [{ name: petNannyCatalogFixture.services[0].name, petTypes: ["Dog"] }]);
     effectiveCentavos = 60000;
     const repricedDirectory = await (await fetch(`${base}/v1/sitters`)).json() as typeof publicProfile;
     assert.equal(repricedDirectory.sitters[0].advertisedRate.price.amountCentavos, 60000);

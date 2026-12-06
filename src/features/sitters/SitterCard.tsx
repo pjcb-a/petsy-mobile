@@ -83,6 +83,9 @@ export const SitterCard = memo(function SitterCard({
         {sitter.experience}
       </Text>
 
+      {sitter.careTypes.length ? <View style={styles.tags}>{sitter.careTypes.slice(0, 3).map((care) =>
+        <View key={care} style={styles.tag}><Text style={styles.tagText}>{care}</Text></View>)}
+      </View> : null}
       {sitter.providerClassification === "independent" ? <View style={styles.tags}>
         <View style={styles.tag}>
           <Text style={styles.tagText}>
@@ -102,8 +105,7 @@ export const SitterCard = memo(function SitterCard({
             <Text style={styles.tagText}>Meet first</Text>
           </View>
         )}
-      </View> : <View style={styles.tags}>{sitter.careTypes.slice(0, 3).map((care) =>
-        <View key={care} style={styles.tag}><Text style={styles.tagText}>{care}</Text></View>)}</View>}
+      </View> : null}
 
       <View style={styles.footer}>
         <Text numberOfLines={1} style={styles.services}>

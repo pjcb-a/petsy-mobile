@@ -13,7 +13,6 @@ import { useBusinesses } from "@/features/businesses/useBusinesses";
 import { useAccountState } from "@/features/roles/useAccountState";
 import { SitterCard } from "@/features/sitters/SitterCard";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
-import { useSitters } from "@/features/sitters/useSitters";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -21,9 +20,8 @@ export function VisitorHomeScreen() {
   const { user, role, status, navigationMode, error: accountError } = useAccountState();
   const hasUtilityHeader = useUtilityHeaderVisible();
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const sitters = useSitters();
+  const { publicSitters: sitters, isReady: sittersReady, error: sittersError, retryLoad: retrySitters } = useSitterDirectory();
   const businesses = useBusinesses();
-  const { isReady: sittersReady, error: sittersError, retryLoad: retrySitters } = useSitterDirectory();
   const { isReady: businessesReady, error: businessesError, retryLoad: retryBusinesses } = useBusinessDirectory();
   const workspaceRoute = navigationMode === "provider-pending" ? "/settings"
     : role === "owner" ? "/home" : role === "sitter" ? "/sitters/home"

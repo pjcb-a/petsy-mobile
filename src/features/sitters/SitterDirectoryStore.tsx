@@ -15,6 +15,7 @@ type OrganizationProfile = { name: string; address: string; description: string;
   coverage?: string; photoPath?: string | null; imageUri?: string | null;
   services?: { name: string; description: string }[] };
 type SavedProvider = { id: string; profile: SitterProfile | OrganizationProfile;
+  catalogServices?: { name: string; petTypes: string[] }[];
   providerClassification: Sitter["providerClassification"] | null;
   verificationStatus: Sitter["verificationStatus"];
   partnershipStatus: Sitter["partnershipStatus"];
@@ -23,6 +24,7 @@ type SavedSitter = SavedProvider & { profile: SitterProfile; providerClassificat
 type SavedRating = { sitterId: string; average: number; count: number };
 type DirectoryValue = {
   sitters: Sitter[];
+  publicSitters: Sitter[];
   profiles: SavedSitter[];
   ratings: Record<string, { average: number; count: number }>;
   isReady: boolean;
@@ -34,6 +36,9 @@ const DirectoryContext = createContext<DirectoryValue | null>(null);
 
 function toListing(item: SavedProvider): Sitter | null {
   const { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate } = item;
+  const catalogServices = Array.isArray(item.catalogServices) ? item.catalogServices : [];
+  const catalogNames = catalogServices.map((service) => service.name);
+  const catalogPetTypes = [...new Set(catalogServices.flatMap((service) => service.petTypes))];
   const profile = item.profile;
   if (providerClassification === "organization") {
     if (!profile || typeof profile.name !== "string" || typeof profile.description !== "string" ||
@@ -46,7 +51,8 @@ function toListing(item: SavedProvider): Sitter | null {
       name: organization.name, imageUri: organization.imageUri,
       initials: organization.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
       area: organization.address, city: "", experience: organization.description,
-      coverage: organization.coverage, careTypes: services.map((service) => service.name), services };
+      coverage: organization.coverage, careTypes: catalogNames.length ? catalogNames : services.map((service) => service.name),
+      petTypes: catalogPetTypes, services };
   }
   if (providerClassification !== "independent" || !hasCompleteSitterProfile(profile as SitterProfile)) return null;
   const independent = profile as SitterProfile;
@@ -61,8 +67,8 @@ function toListing(item: SavedProvider): Sitter | null {
     area: independent.address,
     city: "",
     experience: independent.description,
-    careTypes: listing.services.map((service) => service.name),
-    petTypes: listing.petTypes,
+    careTypes: catalogNames.length ? catalogNames : listing.services.map((service) => service.name),
+    petTypes: catalogPetTypes.length ? catalogPetTypes : listing.petTypes,
     experienceYears: listing.experienceYears,
     experienceYearsPlus: listing.experienceYearsPlus,
     careApproach: listing.careApproach,
@@ -133,9 +139,13 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
     if (own && !remote.some((item) => item.id === ownServerId)) listings.unshift(own);
     return listings;
   }, [remote, sitter, accountId, providerOperational, providerClassification]);
+  const publicSitters = useMemo(() => isBackendConfigured
+    ? remote.map(toListing).filter((item): item is Sitter => item !== null)
+    : sitters, [remote, sitters]);
   const profiles = useMemo(() => remote.filter((item): item is SavedSitter =>
     item.providerClassification === "independent" && hasCompleteSitterProfile(item.profile as SitterProfile)), [remote]);
-  const value = useMemo(() => ({ sitters, profiles, ratings, isReady, error, retryLoad }), [sitters, profiles, ratings, isReady, error, retryLoad]);
+  const value = useMemo(() => ({ sitters, publicSitters, profiles, ratings, isReady, error, retryLoad }),
+    [sitters, publicSitters, profiles, ratings, isReady, error, retryLoad]);
   return <DirectoryContext.Provider value={value}>{children}</DirectoryContext.Provider>;
 }
 

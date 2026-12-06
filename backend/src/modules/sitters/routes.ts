@@ -26,6 +26,13 @@ const toSitter = (row: PublicSitterRow) => ({
   providerClassification: row.provider_classification ?? null,
   verificationStatus: row.verification_status ?? "unverified",
   partnershipStatus: row.partnership_status ?? "non_partner",
+  catalogServices: (() => {
+    const catalog = providerCatalogSchema.safeParse(row.catalog);
+    return catalog.success && catalog.data.providerId === row.account_id
+      ? catalog.data.services.filter((service) => service.active).map((service) => ({
+        name: service.name, petTypes: service.petTypes,
+      })) : [];
+  })(),
   advertisedRate: (() => {
     const catalog = providerCatalogSchema.safeParse(row.catalog);
     const service = catalog.success && catalog.data.providerId === row.account_id

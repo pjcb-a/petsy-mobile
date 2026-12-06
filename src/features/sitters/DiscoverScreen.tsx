@@ -1,13 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import type { ListRenderItemInfo } from "react-native";
 import {
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,32 +20,26 @@ import { useAccountState } from "@/features/roles/useAccountState";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
 import { FilterChip } from "./FilterChip";
-import { FilterSheet } from "./FilterSheet";
 import { SitterCard } from "./SitterCard";
-import type { Sitter } from "./model";
+import { petNannyProviderId } from "./petNannyBranding";
 import { useSitterDirectory } from "./SitterDirectoryStore";
-import { useSitters } from "./useSitters";
-
-function renderSitter({ item }: ListRenderItemInfo<Sitter>) {
-  return <SitterCard sitter={item} />;
-}
 
 function ListSeparator() {
   return <View style={styles.separator} />;
 }
 
 export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
   const safeAreaEdges = useScreenSafeAreaEdges();
   const { user, role, status, error: accountError } = useAccountState();
   const visitor = status === "visitor";
   const [query, setQuery] = useState("");
-  const [petType, setPetType] = useState<string | null>(null);
   const [careType, setCareType] = useState<string | null>(initialCare ?? null);
-  const [multiPetOnly, setMultiPetOnly] = useState(false);
-  const [extendedStayOnly, setExtendedStayOnly] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const allSitters = useSitters();
-  const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useSitterDirectory();
+  const { publicSitters: allSitters, isReady: directoryReady, error: directoryError,
+    retryLoad: retryDirectory } = useSitterDirectory();
+  const careOptions = useMemo(() => [...new Set(allSitters.flatMap((sitter) => sitter.careTypes))].sort()
+    .slice(0, 6), [allSitters]);
 
   const sitters = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -56,6 +49,7 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         sitter.area,
         sitter.city,
         sitter.experience,
+        sitter.providerClassification,
         ...(sitter.providerClassification === "independent" ? sitter.petTypes : []),
         ...sitter.careTypes,
       ]
@@ -63,13 +57,14 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
         .toLowerCase();
       return (
         (!term || searchable.includes(term)) &&
-        (!petType || sitter.providerClassification === "independent" && sitter.petTypes.includes(petType)) &&
-        (!careType || sitter.careTypes.includes(careType)) &&
-        (!multiPetOnly || sitter.providerClassification === "independent" && sitter.maxPets >= 3) &&
-        (!extendedStayOnly || sitter.providerClassification === "independent" && sitter.longStayNights >= 7)
+        (!careType || sitter.careTypes.includes(careType))
       );
     });
-  }, [allSitters, query, petType, careType, multiPetOnly, extendedStayOnly]);
+  }, [allSitters, query, careType]);
+  const featured = !query.trim() && !careType && petNannyProviderId
+    ? sitters.find((sitter) => sitter.id === petNannyProviderId && sitter.providerClassification === "organization"
+      && sitter.partnershipStatus === "active_partner") : undefined;
+  const results = featured ? sitters.filter((sitter) => sitter.id !== featured.id) : sitters;
 
   if (status === "initializing" || status === "resolving-role")
     return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}><LoadingState label="Restoring your account…" /></SafeAreaView>;
@@ -77,30 +72,30 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <FlatList
+        key={wide ? "wide" : "narrow"}
         style={styles.list}
         contentContainerStyle={styles.content}
-        data={sitters}
+        data={results}
+        numColumns={wide ? 2 : 1}
+        columnWrapperStyle={wide ? styles.columns : undefined}
         onRefresh={isBackendConfigured ? () => { void retryDirectory(); } : undefined}
         refreshing={isBackendConfigured && !directoryReady}
         ItemSeparatorComponent={ListSeparator}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(sitter) => sitter.id}
-        ListEmptyComponent={!directoryReady ? <LoadingState label="Finding sitters…" /> : directoryError && allSitters.length === 0 ? null :
+        ListEmptyComponent={featured ? null : !directoryReady ? <LoadingState label="Finding sitters…" /> : directoryError && allSitters.length === 0 ? null :
           <EmptyState
             icon={allSitters.length === 0 ? "paw-outline" : "search-outline"}
             title={allSitters.length === 0 ? "No sitters yet" : "No matches yet"}
             description={allSitters.length === 0
               ? isBackendConfigured ? "No sitter has published a listing yet." : "Sitter profiles created on this device will appear here."
-              : "Try another area, pet type, or care need."}
+              : "Try another name, area, or service."}
             actionLabel={allSitters.length === 0 ? visitor ? user ? "Finish account setup" : "Create an account" : undefined : "Clear search and filters"}
             onAction={allSitters.length === 0
               ? visitor ? () => router.push(user ? "/choose-role" : "/sign-up") : undefined
               : () => {
                 setQuery("");
-                setPetType(null);
                 setCareType(null);
-                setMultiPetOnly(false);
-                setExtendedStayOnly(false);
               }}
           />
         }
@@ -130,53 +125,22 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
                     size={20}
                   />
                   <TextInput
-                    accessibilityLabel="Search providers by name, area, or care need"
+                    accessibilityLabel="Search providers by name, area, or service"
                     autoCapitalize="none"
                     onChangeText={setQuery}
-                    placeholder="Name, area, or care need"
+                    placeholder="Name, area, or service"
                     placeholderTextColor={colors.textMuted}
                     style={styles.searchInput}
                     value={query}
                   />
-                  <Pressable
-                    accessibilityLabel="Open filters"
-                    accessibilityRole="button"
-                    onPress={() => setFiltersOpen(true)}
-                    style={styles.filterButton}
-                  >
-                    <Ionicons
-                      color={colors.primary}
-                      name="options-outline"
-                      size={22}
-                    />
-                  </Pressable>
                 </View>
 
                 <View style={styles.chips}>
-                  <FilterChip
-                    label="Dogs"
-                    selected={petType === "Dogs"}
-                    onPress={() => setPetType(petType === "Dogs" ? null : "Dogs")}
-                  />
-                  <FilterChip
-                    label="Cats"
-                    selected={petType === "Cats"}
-                    onPress={() => setPetType(petType === "Cats" ? null : "Cats")}
-                  />
-                  <FilterChip
-                    label="Overnight"
-                    selected={careType === "Overnight care"}
-                    onPress={() =>
-                      setCareType(
-                        careType === "Overnight care" ? null : "Overnight care",
-                      )
-                    }
-                  />
-                  <FilterChip
-                    label="3+ pets"
-                    selected={multiPetOnly}
-                    onPress={() => setMultiPetOnly(!multiPetOnly)}
-                  />
+                  <FilterChip label="All services" selected={!careType} onPress={() => setCareType(null)} />
+                  {careOptions.map((care) => <FilterChip key={care} label={care}
+                    selected={careType === care} onPress={() => setCareType(careType === care ? null : care)} />)}
+                  {careType && !careOptions.includes(careType) ? <FilterChip label={careType} selected
+                    onPress={() => setCareType(null)} /> : null}
                 </View>
 
                 <View style={styles.resultsRow}>
@@ -189,21 +153,15 @@ export function DiscoverScreen({ initialCare }: { initialCare?: string }) {
                 </View>
               </>
             ) : null}
+            {featured ? <View style={styles.featured}>
+              <Text style={styles.featuredEyebrow}>PRIMARY PET SITTING PARTNER</Text>
+              <Text style={styles.featuredTitle}>Meet {featured.name}</Text>
+              <Text style={styles.subtitle}>Explore its provider profile, current services, and advertised rates on Petsy. Individual sitter assignment is handled by the organization.</Text>
+              <SitterCard sitter={featured} />
+            </View> : null}
           </View>
         }
-        renderItem={renderSitter}
-      />
-      <FilterSheet
-        visible={filtersOpen}
-        petType={petType}
-        careType={careType}
-        multiPetOnly={multiPetOnly}
-        extendedStayOnly={extendedStayOnly}
-        onPetTypeChange={setPetType}
-        onCareTypeChange={setCareType}
-        onMultiPetOnlyChange={setMultiPetOnly}
-        onExtendedStayOnlyChange={setExtendedStayOnly}
-        onClose={() => setFiltersOpen(false)}
+        renderItem={({ item }) => <View style={styles.resultCard}><SitterCard sitter={item} /></View>}
       />
     </SafeAreaView>
   );
@@ -215,7 +173,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     width: "100%",
-    maxWidth: layout.contentMaxWidth,
+    maxWidth: 1200,
     alignSelf: "center",
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
@@ -255,6 +213,12 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.md,
     marginTop: spacing.xxl,
   },
+  columns: { gap: spacing.md },
+  resultCard: { flex: 1, minWidth: 0 },
+  featured: { gap: spacing.sm, marginTop: spacing.xxl, marginBottom: spacing.xxl,
+    padding: spacing.xl, borderRadius: radius.modal, backgroundColor: colors.primarySoft },
+  featuredEyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 11, letterSpacing: 1 },
+  featuredTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 23 },
   searchInput: {
     flex: 1,
     minWidth: 0,

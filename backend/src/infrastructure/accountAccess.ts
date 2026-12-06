@@ -9,7 +9,7 @@ const publicReads = new Set([
 ]);
 
 export function isPublicRead(method: string, path: string) {
-  return method === "GET" && (publicReads.has(path) || /^\/sitters\/sitter-[0-9a-f-]{36}\/catalog$/.test(path));
+  return method === "GET" && (publicReads.has(path) || /^\/sitters\/sitter-[0-9a-f-]{36}\/(catalog|reviews)$/.test(path));
 }
 
 function requiredRole(method: string, path: string): AccountRole | null {

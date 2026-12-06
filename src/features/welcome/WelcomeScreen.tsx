@@ -17,7 +17,6 @@ import { MotionReveal } from "@/components/ui/MotionReveal";
 import { useAuth } from "@/features/auth/AuthStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
-import { useSitters } from "@/features/sitters/useSitters";
 import { petNannyProviderId } from "@/features/sitters/petNannyBranding";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
@@ -58,8 +57,7 @@ export function WelcomeScreen() {
   const compactDesktop = desktop && width < 1100;
   const { role, providerOperational } = useRole();
   const { user } = useAuth();
-  const sitters = useSitters();
-  const { isReady: sittersReady, error: sittersError } = useSitterDirectory();
+  const { publicSitters: sitters, isReady: sittersReady, error: sittersError } = useSitterDirectory();
   const petNanny = isBackendConfigured && sittersReady && !sittersError && petNannyProviderId
     ? sitters.find((sitter) => sitter.id === petNannyProviderId && sitter.providerClassification === "organization"
       && sitter.partnershipStatus === "active_partner") ?? null : null;

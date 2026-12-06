@@ -77,7 +77,8 @@ The [finalized account and provider state policy](../requirements/provider-statu
 ## Phase 08 UI amendment (2026-12-06)
 
 - **Approved:** carry the direct Pet Sitter pricing policy through landing, discovery/profile, booking, and role workspace UI. Public copy shows effective advertised rates without implying Admin price approval. Pet Sitter pricing controls save directly after validation; Admin pricing access remains read only, while provider onboarding and status oversight remain unchanged. Do not extend this policy to Pet Business Owner pricing.
-- The user selected **08A landing page** as the current implementation subphase and supplied the [redesign brief](../design/redesign-brief.md). The user supplied Pet Nanny's official logo and external Facebook and website URLs for the landing presentation. Production provider identity, badges, prices, and profile actions still require authorized record data. Other Phase 08 subphases remain unimplemented.
+- The user authorized **08A landing page** and supplied the [redesign brief](../design/redesign-brief.md), Pet Nanny's official logo, and external Facebook and website URLs. Production provider identity, badges, prices, and profile actions still require authorized record data.
+- **Approved Phase 08B:** refine sitter discovery and shared public provider profiles using eligible listings, real provider ratings and reviews, effective prices, and optional website/social links. The user supplied layout screenshots and specified one selectable services list with a single Book service action below the pet size guide. Organization requests remain gated; 08C–08E remain unimplemented.
 
 ## Unresolved operating decisions
 

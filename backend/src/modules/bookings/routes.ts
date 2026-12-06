@@ -479,6 +479,26 @@ export function registerBookingRoutes(
     });
   });
 
+  app.get("/v1/sitters/:id/reviews", async (request, response) => {
+    const providerId = typeof request.params.id === "string" && request.params.id.startsWith("sitter-")
+      ? request.params.id.slice("sitter-".length) : "";
+    if (!z.uuid().safeParse(providerId).success) {
+      response.status(404).json({ error: "Provider unavailable" });
+      return;
+    }
+    const result = await pool.query<{ id: string; rating_score: number; rating_comment: string | null;
+      reviewed_at: Date | string }>(
+      `select id, rating_score, rating_comment, coalesce(rated_at, created_at) as reviewed_at
+       from public.petsy_bookings where sitter_id = $1 and status = 'completed'
+         and rating_score is not null and public.petsy_provider_public_eligible(sitter_id)
+       order by reviewed_at desc, id desc limit 20`, [providerId],
+    );
+    response.json({ reviews: result.rows.map((row) => ({
+      id: row.id, score: row.rating_score, comment: row.rating_comment ?? "",
+      createdAt: new Date(row.reviewed_at).toISOString(),
+    })) });
+  });
+
   app.post("/v1/bookings", async (request, response) => {
     const parsed = bookingRequestSchema.safeParse(request.body);
     if (!parsed.success) {

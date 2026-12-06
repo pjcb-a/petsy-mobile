@@ -56,6 +56,7 @@ export type IndependentSitter = ProviderIdentity & {
 export type OrganizationSitter = ProviderIdentity & {
   providerClassification: "organization";
   coverage?: string;
+  petTypes?: string[];
   services: { name: string; description: string }[];
 };
 

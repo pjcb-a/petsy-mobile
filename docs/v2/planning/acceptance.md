@@ -128,7 +128,9 @@ These criteria are verification targets. A staged migration is not a deployed fe
 
 - [x] 08A: `/about` presents pet sitting and business discovery, Pet Owner registration, an official-logo Pet Nanny introduction, four customer steps, provider onboarding, and a footer. Partner badges and live service prices depend on an eligible provider profile and effective catalog; otherwise the supplied service list is explicitly a preview without rates or booking actions. Public sitter applications and organization requests remain closed.
 - [ ] 08A: Verify the landing rate on Android, iOS, and web against a migrated backend after a provider pricing change.
-- [ ] 08B: Check effective fixed, starting, range, and quotation labels alongside classification, verification, partnership, weight guides, and service-limited extras; reuse prior profile work.
+- [x] 08B: Shared discovery reads the eligible public directory, uses data-driven service search/filtering, features the configured eligible Pet Nanny partner, and shows authorized indicators, actual aggregate ratings, service names, and latest advertised rate.
+- [x] 08B: Shared profiles show optional validated external links, provider details, a single selectable service list with pricing conditions and linked extras, provider dog size guide, one booking action after the guide, and actual completed-booking reviews without customer identity. Unapproved organization requests remain unavailable.
+- [ ] 08B: Verify responsive Android, iOS, and web layouts, external link behavior, and live provider prices/reviews against a migrated staging backend.
 - [ ] 08C: Check itemized current estimates, changed-price review, snapshot integrity, and the approved no-charge treatment of additional-pet policies.
 - [ ] 08D: Check direct own-service Pet Sitter editing, Admin read-only pricing oversight, retained onboarding/status controls, and no inferred Pet Business Owner pricing permission.
 - [ ] 08E: Check for obsolete pricing approval copy or actions and preserve shared branding, responsive navigation, and notification access.
