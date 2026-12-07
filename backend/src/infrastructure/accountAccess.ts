@@ -18,6 +18,7 @@ function requiredRole(method: string, path: string): AccountRole | null {
   if (path.startsWith("/me/business")) return "pet_business_owner";
   if (path.startsWith("/admin/")) return "admin";
   if (method === "POST" && path === "/bookings" ||
+      method === "POST" && /^\/bookings\/[^/]+\/quotes\/[^/]+\/respond$/.test(path) ||
       method === "POST" && /^\/bookings\/[^/]+\/rating$/.test(path) ||
       method === "POST" && /^\/businesses\/[^/]+\/(reviews|inquiries)$/.test(path))
     return "pet_owner";
@@ -28,9 +29,14 @@ function requiresProviderOperation(method: string, path: string, role: AccountRo
   if (role === "pet_sitter") return path.startsWith("/me/sitter/availability") ||
     path.startsWith("/me/sitter/occupancy") ||
     path.startsWith("/me/sitter/catalog") ||
+    method === "POST" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
+    method === "GET" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
+    method === "POST" && /^\/bookings\/[^/]+\/quotes\/[^/]+\/respond$/.test(path) ||
     method === "GET" && (path === "/bookings" || path === "/bookings/revision") ||
     method === "PUT" && /^\/bookings\/[^/]+\/status$/.test(path);
   if (role === "pet_business_owner") return path.startsWith("/me/business/inquiries");
+  if (role === "pet_owner") return method === "GET" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
+    method === "POST" && /^\/bookings\/[^/]+\/quotes\/[^/]+\/respond$/.test(path);
   return false;
 }
 

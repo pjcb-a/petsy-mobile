@@ -31,6 +31,7 @@ type Props = {
   initialMonth?: string;
   minimumDate?: string;
   availabilityLoading?: boolean;
+  requestMode?: boolean;
   onMonthChange?: (month: string) => void;
   maxDates: number;
   bookings: Booking[];
@@ -46,6 +47,7 @@ export function BookingDateCalendar({
   initialMonth,
   minimumDate,
   availabilityLoading = false,
+  requestMode = false,
   onMonthChange,
   maxDates,
   bookings,
@@ -68,24 +70,24 @@ export function BookingDateCalendar({
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
 
   const canSelect = useCallback((date: string): boolean =>
-    !availabilityLoading && date >= today &&
+    !availabilityLoading && date >= today && (requestMode ||
       !isBlocked(sitterId, date) &&
       !isDateOccupied(sitterId, date) &&
       !(serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) &&
-      !hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"),
-  [availabilityLoading, today, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
+      !hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care")),
+  [availabilityLoading, today, requestMode, isBlocked, sitterId, isDateOccupied, serviceName, bookings]);
 
   const invalidSelection = !availabilityLoading && selectedDates.some((date) => !canSelect(date));
 
   for (let day = 1; day <= daysInMonth; day++) {
     const date = localIsoDate(new Date(year, month - 1, day, 12));
     const past = date < today;
-    const booked = isDateOccupied(sitterId, date) ||
+    const booked = !requestMode && (isDateOccupied(sitterId, date) ||
       (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
-      hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care");
-    const blocked = isBlocked(sitterId, date);
+      hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"));
+    const blocked = !requestMode && isBlocked(sitterId, date);
     const selected = selectedDates.includes(date) && !availabilityLoading && !past && !booked && !blocked;
-    const status = availabilityLoading ? "checking availability"
+    const status = requestMode ? "requestable" : availabilityLoading ? "checking availability"
       : booked ? "booked" : blocked ? "unavailable" : "open";
 
     markedDates[date] = {
@@ -205,7 +207,9 @@ export function BookingDateCalendar({
       </View>
       </GestureDetector>
       <Text style={styles.swipeHint}>Tap a choice or swipe across to change it.</Text>
-      <Text style={styles.help}>{mode === "days"
+      <Text style={styles.help}>{requestMode
+        ? "Select preferred dates. The organization will confirm its schedule after reviewing your request."
+        : mode === "days"
         ? "Tap the days you need. Tap a selected day again to remove it."
         : mode === "week"
           ? "Tap any day in a future Monday–Sunday week. Every day must be available."
@@ -231,16 +235,16 @@ export function BookingDateCalendar({
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={styles.openDot} />
-          <Text style={styles.legendText}>Open</Text>
+          <Text style={styles.legendText}>{requestMode ? "Requestable" : "Open"}</Text>
         </View>
-        <View style={styles.legendItem}>
+        {!requestMode ? <View style={styles.legendItem}>
           <View style={styles.unavailableDot} />
           <Text style={styles.legendText}>Unavailable</Text>
-        </View>
-        <View style={styles.legendItem}>
+        </View> : null}
+        {!requestMode ? <View style={styles.legendItem}>
           <View style={styles.bookedDot} />
           <Text style={styles.legendText}>Booked</Text>
-        </View>
+        </View> : null}
         <View style={styles.legendItem}>
           <View style={styles.selectedDot} />
           <Text style={styles.legendText}>Selected</Text>
