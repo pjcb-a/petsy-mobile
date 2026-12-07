@@ -18,6 +18,7 @@ import { readableDate } from "@/features/availability/dates";
 import { TimeRangeEditor } from "@/features/availability/TimeRangeEditor";
 import { WeeklyAvailabilityEditor } from "@/features/availability/WeeklyAvailabilityEditor";
 import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
+import { useRole } from "@/features/roles/RoleStore";
 import {
   formatTimeRange,
   rangesFromSlots,
@@ -183,6 +184,7 @@ function ReadySitterProfileForm({
   ) => Promise<void>;
 }) {
   const { showFeedback } = useFeedback();
+  const { providerClassification } = useRole();
   const source = initial;
   const savedSchedule: Schedule = source?.schedule
     ? {
@@ -486,15 +488,16 @@ function ReadySitterProfileForm({
           {afterSave ? "Application" : editing ? "Sitter home" : "Settings"}
         </Text>
       </Pressable>
-      <Text style={styles.eyebrow}>{afterSave ? "INDEPENDENT PET SITTER APPLICATION" : "INDEPENDENT PET SITTER LISTING"}</Text>
+      <Text style={styles.eyebrow}>{providerClassification === "organization" ? "ORGANIZATION PET SITTER LISTING"
+        : afterSave ? "INDEPENDENT PET SITTER APPLICATION" : "INDEPENDENT PET SITTER LISTING"}</Text>
       <Text style={styles.title}>
         {editing ? "Edit your sitter profile" : "Set up your sitter profile"}
       </Text>
       <Text style={styles.subtitle}>
-        {afterSave ? "These details remain private until your application is approved and the provider is activated."
+        {afterSave ? "These details remain private until your application is approved and Admin enables public visibility."
           : "These details appear in your card and help owners decide whether you are a good fit."}
       </Text>
-      {afterSave ? <Text style={styles.subtitle}>Complete your service listing and availability before Admin activates your workspace. No documents are required in this pilot setup.</Text> : null}
+      {afterSave ? <Text style={styles.subtitle}>Complete your service listing and availability before Admin makes it public. No documents are required in this pilot setup.</Text> : null}
       {isBackendConfigured ? <Text style={styles.subtitle}>
         Your listing, calendar, and booking requests sync with your account.
       </Text> : null}

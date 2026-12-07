@@ -367,8 +367,8 @@ export function BookingProvider({ children }: PropsWithChildren) {
   const { owner, sitter } = useProfiles();
   const { retryLoad: retryAvailability } = useAvailability();
   const { retryLoad: retrySitters } = useSitterDirectory();
-  const { accountId, role, providerPublicEligible } = useRole();
-  const canLoadBookings = role === "owner" || role === "sitter" && providerPublicEligible;
+  const { accountId, role, providerOperational } = useRole();
+  const canLoadBookings = role === "owner" || role === "sitter" && providerOperational;
   const storageKey = deviceStorageKey(STORAGE_KEY, accountId);
   const ownerEmail = owner?.email;
   const [bookings, setBookings] = useState<Booking[]>([]);

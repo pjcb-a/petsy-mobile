@@ -23,8 +23,9 @@ export function ServicesScreen() {
   const { sitter: profile } = useProfiles();
   const existingServices: { name: string; description: string; price?: number; unit?: string }[] =
     providerClassification === "independent" ? profile?.listing?.services ?? []
-      : providerClassification === "organization" && profile && "services" in profile &&
-        Array.isArray(profile.services) ? profile.services as { name: string; description: string }[] : [];
+      : providerClassification === "organization" ? profile?.listing?.services ??
+        (profile && "services" in profile && Array.isArray(profile.services)
+          ? profile.services as { name: string; description: string }[] : []) : [];
   const [catalog, setCatalog] = useState<ProviderCatalog | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [pending, setPending] = useState<Pending | null>(null);

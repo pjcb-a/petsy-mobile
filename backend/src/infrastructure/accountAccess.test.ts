@@ -20,7 +20,7 @@ test("assigned roles, unresolved accounts, Admin, and pending providers stay iso
     owner: { role: "pet_owner" },
     sitter: { role: "pet_sitter", eligible: true },
     pending: { role: "pet_sitter", eligible: false },
-    organization: { role: "pet_sitter", eligible: true, publicEligible: true, bookable: false },
+    organization: { role: "pet_sitter", eligible: true, publicEligible: false, bookable: false },
     business: { role: "pet_business_owner", eligible: true },
     admin: { role: "admin" },
     unresolved: { role: null, restricted: true },
@@ -60,11 +60,11 @@ test("assigned roles, unresolved accounts, Admin, and pending providers stay iso
     assert.equal((await get("/bookings", "pending")).status, 403);
     assert.equal((await get("/me/sitter/catalog", "organization")).status, 200);
     assert.equal((await get("/bookings", "organization")).status, 200);
-    assert.equal((await get("/me/sitter/availability", "organization")).status, 403);
+    assert.equal((await get("/me/sitter/availability", "organization")).status, 200);
     const organizationMe = await get("/me", "organization").then((response) => response.json()) as {
       providerOperational: boolean; providerPublicEligible: boolean };
     assert.equal(organizationMe.providerOperational, true);
-    assert.equal(organizationMe.providerPublicEligible, true);
+    assert.equal(organizationMe.providerPublicEligible, false);
     assert.equal((await get("/admin/status", "owner")).status, 403);
     assert.equal((await get("/admin/status", "admin")).status, 200);
     assert.deepEqual(await (await get("/me", "unresolved")).json(), {

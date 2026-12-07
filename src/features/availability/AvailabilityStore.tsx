@@ -190,7 +190,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
     () => new Map(directoryProfiles.map((item) => [item.id, item.profile.listing?.services ?? []])),
     [directoryProfiles],
   );
-  const { accountId } = useRole();
+  const { accountId, role } = useRole();
   const overrideKey = deviceStorageKey(KEY, accountId);
   const timeKey = deviceStorageKey(TIME_KEY, accountId);
   const rangeKey = deviceStorageKey(RANGE_KEY, accountId);
@@ -211,19 +211,25 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       await queueRef.current;
       if (isBackendConfigured) {
         const read = accountId ? apiRequest : publicApiRequest;
-        const [result, occupied] = await Promise.all([
+        const [result, occupied, own, ownOccupied] = await Promise.all([
           read<{ availability: RemoteAvailability[] }>("/v1/sitter-availability"),
           read<{ occupancy: RemoteOccupancy[] }>("/v1/sitter-occupancy"),
+          role === "sitter" ? apiRequest<{ availability: RemoteAvailability[] }>("/v1/me/sitter/availability")
+            : Promise.resolve(null),
+          role === "sitter" ? apiRequest<{ occupancy: RemoteOccupancy[] }>("/v1/me/sitter/occupancy")
+            : Promise.resolve(null),
         ]);
         const nextOverrides: Overrides = {};
         const nextRanges: Ranges = {};
         const nextOccupancy: Record<string, Set<string>> = {};
         const ownId = `sitter-${accountId}`;
-        for (const item of occupied.occupancy) {
+        for (const item of [...occupied.occupancy.filter((entry) => entry.sitterId !== ownId),
+          ...(ownOccupied?.occupancy ?? [])]) {
           const id = item.sitterId === ownId ? CURRENT_SITTER_ID : item.sitterId;
           (nextOccupancy[id] ??= new Set()).add(item.date);
         }
-        for (const item of result.availability) {
+        for (const item of [...result.availability.filter((entry) => entry.sitterId !== ownId),
+          ...(own?.availability ?? [])]) {
           const id = item.sitterId === ownId ? CURRENT_SITTER_ID : item.sitterId;
           if (item.overrideType === "closed")
             (nextOverrides[id] ??= {})[item.date] = { mode: "closed" };
@@ -276,7 +282,7 @@ export function AvailabilityProvider({ children }: PropsWithChildren) {
       setError("Availability could not be loaded. Please try again.");
       return false;
     }
-  }, [profilesReady, sitter, accountId, overrideKey, timeKey, rangeKey]);
+  }, [profilesReady, sitter, accountId, role, overrideKey, timeKey, rangeKey]);
 
   useEffect(() => {
     const timer = setTimeout(() => {

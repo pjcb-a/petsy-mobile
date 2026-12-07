@@ -59,7 +59,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
     if (!parsed.success || parsed.data.providerId !== providerId.data) {
       response.status(503).json({ error: "Provider catalog needs review." }); return;
     }
-    const legacy = row.provider_classification === "independent" ? sitterSchema.safeParse(row.profile) : null;
+    const legacy = sitterSchema.safeParse(row.profile);
     const services = parsed.data.services.filter((service) => service.active).map((service) => ({
       id: service.id, name: service.name, description: service.description,
       imagePaths: service.imagePaths, petTypes: service.petTypes,
@@ -71,7 +71,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
       sizeSurcharges: service.sizeSurcharges,
       additionalPetFee: service.additionalPetFee ?? { state: "unconfigured" },
       sizeFeeMayApply: service.sizeSurcharges.some((fee) => fee.state === "configured"),
-      bookingAvailable: Boolean(row.provider_classification === "independent" && legacy?.success &&
+      bookingAvailable: Boolean(legacy.success &&
         legacyBookableCatalogService(service, legacy.data)),
     }));
     const visibleIds = new Set(services.map((service) => service.id));

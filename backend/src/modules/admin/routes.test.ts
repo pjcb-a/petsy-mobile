@@ -17,7 +17,8 @@ const config: BackendConfig = {
   port: 3001, corsOrigins: ["http://localhost:8082"],
 };
 
-test("Admin review and status actions enforce transitions, audit decisions, and keep activation explicit", async () => {
+for (const providerClassification of ["independent", "organization"] as const) test(
+  `Admin approval and ${providerClassification} sitter visibility remain separate and auditable`, async () => {
   const application = { id: applicationId, applicant_id: providerId, intended_role: "pet_sitter",
     application_status: "submitted", submitted_information: {} };
   const status = { verification_status: "unverified", partnership_status: "non_partner",
@@ -40,8 +41,9 @@ test("Admin review and status actions enforce transitions, audit decisions, and 
     if (sql.includes("select active_role, migration_resolution_required") && sql.includes("for update"))
       return { rows: [{ active_role: "pet_sitter", migration_resolution_required: false }] };
     if (sql.includes("select verification_status, partnership_status, operational_status")) return { rows: [{ ...status }] };
+    if (sql.includes("petsy_provider_workspace_eligible")) return { rows: [{ eligible: status.operational_status !== "suspended" && Boolean(status.approved_application_id) }] };
     if (sql.includes("select profile, provider_classification"))
-      return { rows: [{ provider_classification: "organization", profile: {
+      return { rows: [{ provider_classification: providerClassification, profile: {
         name: "Pet Nanny", address: "123 Test Street", description: "A complete organization provider profile.",
         schedule: { mode: "none", dates: [], weekdays: [] }, listing: {
           petTypes: ["Dogs"], experienceYears: 2, careApproach: "Care", maxPets: 2,
@@ -79,8 +81,6 @@ test("Admin review and status actions enforce transitions, audit decisions, and 
     assert.equal((await overview.json() as { summary: { pending_applications: number } }).summary.pending_applications, 1);
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
-    assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "approved" })).status, 409);
-    assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "under_review" })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No" })).status, 422);
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "approved", reason: "Profile reviewed" })).status, 200);
     assert.equal(application.application_status, "approved");
@@ -88,14 +88,18 @@ test("Admin review and status actions enforce transitions, audit decisions, and 
     assert.equal(status.operational_status, "inactive");
     assert.equal(status.verification_status, "unverified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No longer eligible" })).status, 409);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "verified", reason: "Reviewed evidence" })).status, 409);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "pending", reason: "Review requested" })).status, 200);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "verified", reason: "Evidence reviewed" })).status, 200);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "operational", value: "active", reason: "Launch checks" })).status, 409);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true, reason: "Launch approved" })).status, 200);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "operational", value: "active", reason: "Launch checks" })).status, 200);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "pending", reason: "Review requested" })).status, 403);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "operational", value: "active", reason: "Launch checks" })).status, 403);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 200);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: false })).status, 200);
+    assert.equal(status.verification_status, "unverified");
+    assert.equal(status.operational_status, "inactive");
+    status.operational_status = "suspended";
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 409);
+    status.operational_status = "inactive";
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_application_reviews") && item.values[1] === adminId));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[1] === adminId));
+    assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[5] === "Enabled public visibility"));
     assert.ok(writes.some((item) => item.sql.includes("provider_application_update")));
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

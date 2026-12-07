@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router, type Href } from "expo-router";
+import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -28,8 +28,10 @@ export function SitterHomeScreen() {
   const publicSitter = useSitters().find((item) => item.id === activeSitterId);
   const organization = providerClassification === "organization" && hasOrganizationProviderProfile(profile)
     ? profile as unknown as { name: string; address: string; description: string;
-      imageUri?: string | null; coverage?: string; services?: { name: string; description: string }[] } : null;
-  const organizationServices = Array.isArray(organization?.services)
+      imageUri?: string | null; coverage?: string; services?: { name: string; description: string }[];
+      listing?: { services: { name: string; description: string }[] } } : null;
+  const organizationServices = Array.isArray(organization?.listing?.services)
+    ? organization.listing.services : Array.isArray(organization?.services)
     ? organization.services.filter((service) => typeof service?.name === "string" &&
       typeof service?.description === "string") : [];
   const privateOrganization: OrganizationSitter | null = organization ? {
@@ -42,7 +44,18 @@ export function SitterHomeScreen() {
   const sitter = publicSitter ?? privateOrganization;
   const { ratings } = useSitterDirectory();
   const { bookings, isReady, error, retryLoad } = useBookings();
-  if (!sitter) return null;
+  if (!sitter) return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.title}>Your Pet Sitter workspace</Text>
+      <Text style={styles.subtitle}>Complete your services and availability to prepare your listing.</Text>
+      <Action icon="calendar-outline" title="Complete sitter profile" detail="Set up services and available times"
+        onPress={() => router.push("/setup-profile")} />
+      <Action icon="list-outline" title="Services & pricing" detail="Manage your provider catalog"
+        onPress={() => router.push("/sitters/services")} />
+      <Action icon="mail-outline" title="Booking requests" detail="View existing requests"
+        onPress={() => router.push("/sitters/inbox")} />
+    </ScrollView>
+  </SafeAreaView>;
   const ownBookings = bookings.filter((booking) => booking.sitterId === sitter.id);
   const pending = ownBookings.filter((booking) => booking.status === "pending");
   const upcoming = ownBookings.filter((booking) => booking.status === "accepted" &&
@@ -58,8 +71,7 @@ export function SitterHomeScreen() {
         ? "Selected dates"
         : "Choose dates and times";
   const editListing = () => {
-    if (sitter.providerClassification === "organization") router.push("/providers/application" as Href);
-    else router.push("/setup-profile");
+    router.push("/setup-profile");
   };
 
   return (
@@ -102,7 +114,7 @@ export function SitterHomeScreen() {
           </View>
         </View>
 
-        {providerPublicEligible ? <View style={styles.preview}>
+        <View style={styles.preview}>
           <Text style={styles.smallHeading}>Bookings at a glance</Text>
           <View style={styles.tags}>
             <Tag text={isReady ? `${pending.length} awaiting response` : "Loading requests"} />
@@ -126,7 +138,7 @@ export function SitterHomeScreen() {
           {isReady && history.length ? <Text style={styles.approach}>
             Latest history: {history[0].ownerName} · {history[0].serviceName} · {history[0].status}
           </Text> : null}
-        </View> : null}
+        </View>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>What owners see</Text>
@@ -194,7 +206,7 @@ export function SitterHomeScreen() {
             </Pressable>
           </View>
         )}
-        {providerPublicEligible ? <Action
+        <Action
           icon="mail-outline"
           title="Booking requests"
           detail={
@@ -203,13 +215,13 @@ export function SitterHomeScreen() {
               : "Review requests from pet owners"
           }
           onPress={() => router.push("/sitters/inbox")}
-        /> : <Text style={styles.localNote}>New booking requests remain unavailable until public listing and booking eligibility are approved.</Text>}
-        {sitter.providerClassification === "independent" ? <Action
+        />
+        <Action
           icon="calendar-outline"
           title="Availability"
           detail={schedule}
           onPress={() => router.push("/sitters/calendar")}
-        /> : null}
+        />
         <Text style={styles.localNote}>
           {isBackendConfigured
             ? sitter.providerClassification === "organization"

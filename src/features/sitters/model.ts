@@ -58,9 +58,20 @@ export type OrganizationSitter = ProviderIdentity & {
   providerClassification: "organization";
   petTypes?: string[];
   services: { name: string; description: string }[];
+  bookingDetails?: Pick<IndependentSitter, "experienceYears" | "careApproach" | "maxPets" | "longStayNights" | "introAvailable" | "services" | "petTypes"> &
+    Pick<IndependentSitter, "experienceYearsPlus" | "maxPetsPlus">;
 };
 
 export type Sitter = IndependentSitter | OrganizationSitter;
+export type BookableSitter = IndependentSitter | (OrganizationSitter & {
+  bookingDetails: NonNullable<OrganizationSitter["bookingDetails"]>;
+});
+export type CareBookingSitter = Omit<IndependentSitter, "providerClassification"> & {
+  providerClassification: "independent" | "organization";
+};
+export function hasBookableSitter(sitter: Sitter): sitter is BookableSitter {
+  return sitter.providerClassification === "independent" || Boolean(sitter.bookingDetails);
+}
 
 export function hasOrganizationProviderProfile(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;

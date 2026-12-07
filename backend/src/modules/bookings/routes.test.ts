@@ -66,6 +66,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   let savedEstimate: unknown = null;
   let catalogVersion = 1;
   let catalogPrice = 35000;
+  let visible = true;
+  let classification: "independent" | "organization" = "independent";
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: unknown[] }> => {
     queries.push(sql);
     if (sql === "BEGIN") {
@@ -91,8 +93,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: roles.get(values[0] as string) === "owner" ? "pet_owner" : "pet_sitter",
         migration_resolution_required: false }] };
-    if (sql.includes("select public.petsy_provider_public_eligible") ||
-        sql.includes("select public.petsy_provider_workspace_eligible")) return { rows: [{ eligible: true }] };
+    if (sql.includes("select public.petsy_provider_public_eligible"))
+      return { rows: [{ eligible: visible }] };
+    if (sql.includes("select public.petsy_provider_workspace_eligible"))
+      return { rows: [{ eligible: true }] };
     if (sql.includes("insert into public.petsy_email_outbox")) {
       emailEvents.push(values[0] as string);
       return { rows: [] };
@@ -124,7 +128,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: values[0] === owner1 ? [{ id: savedPetId, position: 0,
         profile: { weightKg: null } }] : [] };
     if (sql.includes("select sitter.profile from public.petsy_sitter_profiles sitter"))
-      return { rows: values[0] === sitterId ? [{ profile }] : [] };
+      return { rows: values[0] === sitterId &&
+        (classification === "independent" || !sql.includes("provider_classification = 'independent'")) &&
+        (visible || !sql.includes("petsy_provider_public_eligible"))
+        ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id = $1"))
       return { rows: values[0] === sitterId ? [{ profile }] : [] };
     if (sql.includes("from public.petsy_sitter_availability where account_id"))
@@ -262,11 +269,13 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input, selectedPetIndices: [2] })).status, 422);
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input,
       catalogServiceId: "00000000-0000-4000-8000-000000000001" })).status, 409);
+    classification = "organization";
     const first = await call("/v1/bookings", "owner1", "POST", {
       ...input, selectedPetIndices: [1], petCount: 99, pets: [{ name: "Forged" }],
       servicePrice: 1, serviceDurationMinutes: 1440,
     });
     assert.equal(first.status, 201);
+    classification = "independent";
     const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number;
       servicePrice: number; serviceUnit: string; serviceDurationMinutes: number;
       pets: { name: string; imageUri?: string; photoPath?: string }[];
@@ -569,6 +578,14 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       servicePrice: number } }).booking;
     assert.equal(pricedBooking.pricingSnapshot.totalCentavos, 45000);
     assert.equal(pricedBooking.servicePrice, 450);
+    visible = false;
+    assert.equal((await call("/v1/bookings", "sitter")).status, 200);
+    assert.equal((await call("/v1/bookings", "owner1")).status, 200);
+    assert.equal((await call("/v1/bookings", "owner1", "POST", input)).status, 404);
+    assert.equal((await call("/v1/sitter-slots", "owner1", "POST", {
+      sitterId: input.sitterId, serviceName: input.serviceName, dates: input.dates,
+      petCount: 1,
+    })).status, 404);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.includes("ROLLBACK"));

@@ -29,7 +29,8 @@ test("sitter availability writes require sitter role and are readable across acc
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: values?.[0] === ownerId ? "pet_owner" : "pet_sitter", migration_resolution_required: false }] };
-    if (sql.includes("select public.petsy_provider_public_eligible")) return { rows: [{ eligible: true }] };
+    if (sql.includes("select public.petsy_provider_public_eligible") ||
+        sql.includes("select public.petsy_provider_workspace_eligible")) return { rows: [{ eligible: true }] };
     if (sql.includes("for update of sitter"))
       return { rows: values?.[0] === sitterId || values?.[0] === otherSitterId
         ? [{ account_id: values[0] }] : [] };
@@ -73,6 +74,11 @@ test("sitter availability writes require sitter role and are readable across acc
     }
     if (sql.includes("from public.petsy_sitter_availability availability"))
       return { rows: writes.filter((item) => item.closed !== null || item.range !== null).map((item) => ({
+        account_id: item.accountId, date: item.date, closed: item.closed, range: item.range,
+        overrideType: item.overrideType, ranges: item.ranges,
+      })) };
+    if (sql.includes("from public.petsy_sitter_availability") && sql.includes("where account_id = $1"))
+      return { rows: writes.filter((item) => item.accountId === values?.[0]).map((item) => ({
         account_id: item.accountId, date: item.date, closed: item.closed, range: item.range,
         overrideType: item.overrideType, ranges: item.ranges,
       })) };

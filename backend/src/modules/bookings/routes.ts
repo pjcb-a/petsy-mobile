@@ -8,7 +8,7 @@ import {
   enqueueForAccount,
   type EmailNotifications,
 } from "../../infrastructure/emailNotifications.js";
-import type { SitterInput } from "../sitters/schema.js";
+import { sitterSchema, type SitterInput } from "../sitters/schema.js";
 import {
   bookableSlotsForDate,
   bookingRequestSchema,
@@ -282,15 +282,16 @@ export function registerBookingRoutes(
       `select sitter.profile from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
          and account.active_role = 'pet_sitter' and not account.migration_resolution_required
-       where sitter.account_id = $1 and sitter.provider_classification = 'independent'
+       where sitter.account_id = $1 and sitter.provider_classification in ('independent', 'organization')
          and public.petsy_provider_public_eligible(sitter.account_id)`,
       [accountId],
     );
-    const profile = sitter.rows[0]?.profile;
-    if (!profile) {
+    const parsedProfile = sitterSchema.safeParse(sitter.rows[0]?.profile);
+    if (!parsedProfile.success) {
       response.status(404).json({ error: "Sitter unavailable." });
       return;
     }
+    const profile = parsedProfile.data;
     const service = profile.listing.services.find(
       (item) => item.name === serviceName,
     );
@@ -461,6 +462,21 @@ export function registerBookingRoutes(
     });
   });
 
+  app.get("/v1/me/sitter/occupancy", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<{ date: string }>(
+      `select distinct occupied.care_date::text as date
+       from public.petsy_booking_occupancy occupied
+       join public.petsy_bookings booking on booking.id = occupied.booking_id
+       where occupied.sitter_id = $1 and booking.status in ('accepted', 'completed')
+         and occupied.care_date >= (now() at time zone 'Asia/Manila')::date
+       order by date`, [accountId],
+    );
+    response.json({ occupancy: result.rows.map((row) => ({
+      sitterId: `sitter-${accountId}`, date: row.date,
+    })) });
+  });
+
   app.get("/v1/sitter-ratings", async (_request, response) => {
     const result = await pool.query<{
       sitter_id: string;
@@ -545,13 +561,15 @@ export function registerBookingRoutes(
            join public.petsy_accounts account on account.id = sitter.account_id
              and account.active_role = 'pet_sitter' and not account.migration_resolution_required
            join public.petsy_provider_statuses state on state.account_id = sitter.account_id
-           where sitter.account_id = $1 and sitter.provider_classification = 'independent'
+           where sitter.account_id = $1 and sitter.provider_classification in ('independent', 'organization')
              and public.petsy_provider_public_eligible(sitter.account_id)
            for update of sitter, state`,
           [sitterId],
         );
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
-        const profile = sitter.rows[0].profile;
+        const parsedProfile = sitterSchema.safeParse(sitter.rows[0].profile);
+        if (!parsedProfile.success) throw new BookingError(404, "Sitter unavailable.");
+        const profile = parsedProfile.data;
         let catalogVersion: number | null = null;
         let catalogBaseRate: number | null = null;
         const catalogRows = await client.query<{ catalog: unknown }>(
