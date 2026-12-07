@@ -4,9 +4,10 @@ export type CareService = {
   name: string;
   description: string;
   price: number;
-  unit: "visit" | "walk" | "night";
+  unit: "pet" | "visit" | "walk" | "night";
   scheduling?: {
     durationMinutes?: number;
+    durationOptions?: number[];
     maxConcurrentAppointments?: number;
     minNoticeMinutes?: number;
     bufferMinutes?: number;

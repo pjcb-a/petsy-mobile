@@ -80,7 +80,7 @@ export type BookingDetails = BookingRequest & {
   timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
   servicePrice?: number;
-  serviceUnit?: "visit" | "walk" | "night";
+  serviceUnit?: "pet" | "visit" | "walk" | "night";
   serviceDurationMinutes?: number;
 };
 export type DateOverride = {

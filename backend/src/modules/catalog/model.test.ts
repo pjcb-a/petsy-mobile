@@ -37,8 +37,20 @@ test("mock Pet Nanny catalog preserves five services, five extras, and unresolve
   assert.equal(catalog.services.every((service) => !service.active && service.chargeBasis === null), true);
   assert.equal(catalog.addOns.every((addOn) => !addOn.active && addOn.serviceIds.length === 0), true);
   assert.deepEqual(catalog.services[2].advertisedPrice,
-    { method: "range", minCentavos: 120000, maxCentavos: 180000 });
+    { method: "starting", fromCentavos: 120000 });
   assert.equal(catalog.services[2].durationOptions.length, 2);
+});
+
+test("mock Pet Nanny catalog records the supplied dog size price differences", () => {
+  const catalog = copy();
+  assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
+    service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.amountCentavos : null)),
+  [[0, 10000, 20000, 35000], [0, 15000, 30000, 50000], [0, 10000, 20000, 50000]]);
+  assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
+    service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.billingBasis : null)),
+  [[ ["pet"], ["pet"], ["pet"], ["pet"] ],
+    [ ["visit"], ["visit"], ["visit"], ["visit"] ],
+    [ ["night"], ["night"], ["night"], ["night"] ]]);
 });
 
 test("catalog rejects invalid ranges, units, ownership, and add-on applicability", () => {
@@ -67,7 +79,7 @@ test("catalog rejects invalid ranges, units, ownership, and add-on applicability
   assert.equal(providerCatalogSchema.safeParse(unrelated).success, true);
 });
 
-test("inactive drafts stay incomplete while active services need confirmed configuration", () => {
+test("inactive drafts stay incomplete while active services need confirmed pricing configuration", () => {
   const catalog = copy();
   catalog.services.push({ ...structuredClone(catalog.services[0]),
     id: "00000000-0000-4000-8000-000000008888", name: "New care", description: "",
@@ -75,7 +87,6 @@ test("inactive drafts stay incomplete while active services need confirmed confi
   assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
   catalog.services.at(-1)!.active = true;
   assert.equal(providerCatalogSchema.safeParse(catalog).success, false);
-  catalog.services.at(-1)!.description = "Provider-approved care description.";
   catalog.services.at(-1)!.advertisedPrice = { method: "quotation" };
   catalog.services.at(-1)!.advertisedBasis = null;
   catalog.services.at(-1)!.petTypes = ["Dog"];

@@ -9,28 +9,28 @@ import {
   View,
 } from "react-native";
 
-import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAvailability } from "@/features/availability/AvailabilityStore";
 import { readableDate } from "@/features/availability/dates";
 import { TimeRangeEditor } from "@/features/availability/TimeRangeEditor";
-import { WeeklyAvailabilityEditor } from "@/features/availability/WeeklyAvailabilityEditor";
-import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
-import { useRole } from "@/features/roles/RoleStore";
 import {
   formatTimeRange,
   rangesFromSlots,
   type TimeRange,
 } from "@/features/availability/timeSlots";
-import type { CareService } from "@/features/sitters/model";
+import { WeeklyAvailabilityEditor } from "@/features/availability/WeeklyAvailabilityEditor";
+import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
+import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
-import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import type { CareService } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
+import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
+import { isValidEmail } from "./email";
 import { pickProfileImage } from "./pickProfileImage";
 import { ProfileImageField } from "./ProfileImage";
-import { isValidEmail } from "./email";
 
 import { PetSelectField, type PetOption } from "./PetSelectField";
 import {
@@ -41,15 +41,22 @@ import {
 import { emptySchedule, SchedulePicker } from "./SchedulePicker";
 
 const options = [
-  { name: "Drop-in visits", unit: "visit" },
-  { name: "Dog walking", unit: "walk" },
-  { name: "Overnight care", unit: "night" },
+  { name: "Dog Walking & Outings", unit: "pet" },
+  { name: "Vet Runs & Grooming Companion", unit: "visit" },
+  { name: "Overnight-Pet Sitting", unit: "night" },
+  { name: "Stay-in Pet Sitting", unit: "pet" },
+  { name: "Wedding Pet Handler", unit: "visit" },
 ] as const;
 type ServiceName = (typeof options)[number]["name"];
+const defaultStartingPrices: Record<ServiceName, number> = {
+  "Dog Walking & Outings": 500,
+  "Vet Runs & Grooming Companion": 500,
+  "Overnight-Pet Sitting": 1200,
+  "Stay-in Pet Sitting": 500,
+  "Wedding Pet Handler": 500,
+};
 type ServiceDraft = { enabled: boolean; price: string; description: string;
-  durationMinutes: string; scheduling?: CareService["scheduling"];
-  overnightDays: number[]; checkInStart: string; checkInEnd: string;
-  checkOutStart: string; checkOutEnd: string };
+  durationMinutes: string; durationOptions: number[]; scheduling?: CareService["scheduling"] };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
 const experienceOptions: PetOption[] = [
   { label: "Less than 1 year", value: "0" },
@@ -88,22 +95,23 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
     const service = find(name);
     return {
       enabled: !!service,
-      price: service ? String(service.price) : "",
+      price: service ? String(service.price) : String(defaultStartingPrices[name]),
       description: service?.description ?? "",
-      durationMinutes: service?.scheduling?.durationMinutes === undefined
-        ? "" : String(service.scheduling.durationMinutes),
+      durationMinutes: service?.scheduling?.durationMinutes === undefined ? ""
+        : String(service.scheduling.durationMinutes),
+      durationOptions: name === "Overnight-Pet Sitting"
+        ? service?.scheduling?.durationOptions ??
+          (service?.scheduling?.durationMinutes ? [service.scheduling.durationMinutes] : [720])
+        : [],
       scheduling: service?.scheduling,
-      overnightDays: service?.scheduling?.overnightAvailability?.weekdays ?? [],
-      checkInStart: service?.scheduling?.overnightAvailability?.checkIn.start ?? "",
-      checkInEnd: service?.scheduling?.overnightAvailability?.checkIn.end ?? "",
-      checkOutStart: service?.scheduling?.overnightAvailability?.checkOut.start ?? "",
-      checkOutEnd: service?.scheduling?.overnightAvailability?.checkOut.end ?? "",
     };
   };
   return {
-    "Drop-in visits": draft("Drop-in visits"),
-    "Dog walking": draft("Dog walking"),
-    "Overnight care": draft("Overnight care"),
+    "Dog Walking & Outings": draft("Dog Walking & Outings"),
+    "Vet Runs & Grooming Companion": draft("Vet Runs & Grooming Companion"),
+    "Overnight-Pet Sitting": draft("Overnight-Pet Sitting"),
+    "Stay-in Pet Sitting": draft("Stay-in Pet Sitting"),
+    "Wedding Pet Handler": draft("Wedding Pet Handler"),
   };
 }
 
@@ -231,23 +239,13 @@ function ReadySitterProfileForm({
         : String(source.listing.maxPets)
       : "",
   );
-  const [longStayNights, setLongStayNights] = useState(
-    source?.listing?.longStayNights
-      ? String(source.listing.longStayNights)
-      : "",
-  );
   const [introAvailable, setIntroAvailable] = useState(
     source?.listing?.introAvailable ?? false,
   );
   const [services, setServices] = useState<ServiceDrafts>(() =>
     draftServices(source ?? null),
   );
-  const overnightDraft = services["Overnight care"];
-  const hadLegacyOvernight = !!source?.listing?.services.some((service) =>
-    service.name === "Overnight care" && !service.scheduling?.overnightAvailability);
-  const needsOvernightWindows = !organization && overnightDraft.enabled && (!hadLegacyOvernight ||
-    !!overnightDraft.overnightDays.length || !!overnightDraft.checkInStart ||
-    !!overnightDraft.checkInEnd || !!overnightDraft.checkOutStart || !!overnightDraft.checkOutEnd);
+  const overnightDraft = services["Overnight-Pet Sitting"];
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
   const [generalRange, setGeneralRange] = useState<TimeRange | null>(() => {
@@ -353,19 +351,9 @@ function ReadySitterProfileForm({
       nextErrors.petTypes = "Choose at least one type of pet.";
     if (!availableCapacityOptions.some((option) => option.value === maxPets))
       nextErrors.maxPets = "Choose how many pets you can care for.";
-    const overnight = services["Overnight care"].enabled;
-    const nights = overnight ? Number(longStayNights) : 0;
-    if (overnight && (!Number.isInteger(nights) || nights < 1 || nights > 60))
-      nextErrors.longStayNights = "Enter a longest stay from 1 to 60 nights.";
-    const validWindow = (start: string, end: string) =>
-      /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
-      /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && start < end;
-    if (!organization && needsOvernightWindows && (!overnightDraft.overnightDays.length ||
-      !validWindow(overnightDraft.checkInStart, overnightDraft.checkInEnd) ||
-      !validWindow(overnightDraft.checkOutStart, overnightDraft.checkOutEnd)))
-      nextErrors.overnightAvailability = "Choose overnight days and valid HH:MM check-in and check-out windows.";
-    if (!organization && schedule.mode === "none" && !(overnight && needsOvernightWindows &&
-      Object.entries(services).every(([name, draft]) => name === "Overnight care" || !draft.enabled)))
+    const overnight = services["Overnight-Pet Sitting"].enabled;
+    if (!organization && schedule.mode === "none" && !(overnight &&
+      Object.entries(services).every(([name, draft]) => name === "Overnight-Pet Sitting" || !draft.enabled)))
       nextErrors.schedule = "Choose dates or weekdays with available times.";
     if (!organization && (
       schedule.mode === "custom" &&
@@ -386,27 +374,25 @@ function ReadySitterProfileForm({
       if (!Number.isInteger(price) || price < 1 || price > 100000)
         nextErrors[`${option.name}-price`] =
           "Enter a whole-peso rate from ₱1 to ₱100,000.";
-      if (
-        draft.description.trim().length < 5 ||
-        draft.description.trim().length > 120
-      )
+      if (draft.description.trim().length > 120)
         nextErrors[`${option.name}-description`] =
-          "Describe this service in 5–120 characters.";
+          "Keep this service description under 120 characters.";
       const durationText = draft.durationMinutes.trim();
       const duration = Number(durationText);
-      if (option.name !== "Overnight care" && durationText &&
+      if (option.name !== "Overnight-Pet Sitting" && durationText &&
         (!Number.isInteger(duration) || duration < 1 || duration > 1440))
         nextErrors[`${option.name}-duration`] = "Enter a duration from 1 to 1,440 minutes.";
+      if (option.name === "Overnight-Pet Sitting" &&
+          (!draft.durationOptions.length || draft.durationOptions.some((value) => ![720, 1440].includes(value))))
+        nextErrors[`${option.name}-duration`] = "Choose a 12-hour or 24-hour duration.";
       const scheduling = { ...draft.scheduling };
-      if (option.name !== "Overnight care") {
+      if (option.name !== "Overnight-Pet Sitting") {
         if (durationText) scheduling.durationMinutes = duration;
         else delete scheduling.durationMinutes;
-      } else if (!organization && needsOvernightWindows) {
-        scheduling.overnightAvailability = {
-          weekdays: [...draft.overnightDays].sort(),
-          checkIn: { start: draft.checkInStart, end: draft.checkInEnd },
-          checkOut: { start: draft.checkOutStart, end: draft.checkOutEnd },
-        };
+      } else {
+        scheduling.durationOptions = draft.durationOptions;
+        scheduling.durationMinutes = draft.durationOptions[0];
+        delete scheduling.overnightAvailability;
       }
       if (organization) delete scheduling.overnightAvailability;
       return {
@@ -426,7 +412,7 @@ function ReadySitterProfileForm({
       careApproach: careApproach.trim(),
       maxPets: maxPets === "5+" ? 5 : Number(maxPets),
       maxPetsPlus: maxPets === "5+",
-      longStayNights: nights,
+      longStayNights: 0,
       introAvailable,
       services: configured,
     };
@@ -627,7 +613,7 @@ function ReadySitterProfileForm({
           Choose the care you offer and set your own price in Philippine pesos.
         </Text>
         <Text style={styles.help}>
-          Appointments start every 30 minutes. Petsy allows one sitter reservation per date, regardless of pet capacity.
+          Appointments start every hour. Petsy allows one sitter reservation per date, regardless of pet capacity.
         </Text>
         {options.map((option) => {
           const draft = services[option.name];
@@ -651,7 +637,7 @@ function ReadySitterProfileForm({
               {draft.enabled && (
                 <View style={styles.serviceFields}>
                   <Field
-                    label={`Rate per ${option.unit} (₱)`}
+                    label="Starting price (₱)"
                     value={draft.price}
                     onChange={(value) =>
                       changeService(option.name, {
@@ -663,7 +649,7 @@ function ReadySitterProfileForm({
                     error={errors[`${option.name}-price`]}
                   />
                   <Field
-                    label="What is included"
+                    label="Description (optional)"
                     value={draft.description}
                     onChange={(value) =>
                       changeService(option.name, { description: value })
@@ -671,7 +657,7 @@ function ReadySitterProfileForm({
                     placeholder="Short description owners will see"
                     error={errors[`${option.name}-description`]}
                   />
-                  {option.name !== "Overnight care" ? <>
+                  {option.name !== "Overnight-Pet Sitting" ? <>
                     <Field
                       label="Appointment length (minutes)"
                       value={draft.durationMinutes}
@@ -684,40 +670,17 @@ function ReadySitterProfileForm({
                     />
                     <Text style={styles.help}>Leave blank to keep the existing 60-minute length.</Text>
                   </> : null}
-                  {option.name === "Overnight care" && (<>
-                    <Field
-                      label="Longest stay in nights"
-                      value={longStayNights}
-                      onChange={(value) =>
-                        setLongStayNights(value.replace(/\D/g, "").slice(0, 2))
-                      }
-                      placeholder="e.g. 14"
-                      keyboardType="number-pad"
-                      error={errors.longStayNights}
-                    />
-                    {!organization ? <><Text style={styles.help}>Choose the nights you offer care. These are separate from daytime working hours.</Text>
+                  {option.name === "Overnight-Pet Sitting" && (<>
+                    <Text style={styles.help}>Choose the overnight service duration.</Text>
                     <View style={styles.choiceRow}>
-                      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) =>
-                        <Choice key={day} label={day} selected={draft.overnightDays.includes(index)}
-                          onPress={() => changeService(option.name, { overnightDays:
-                            draft.overnightDays.includes(index)
-                              ? draft.overnightDays.filter((value) => value !== index)
-                              : [...draft.overnightDays, index] })} />)}
+                      {[{ label: "12-hour", value: "720" }, { label: "24-hour", value: "1440" }].map((choice) =>
+                        <Choice key={choice.value} label={choice.label}
+                          selected={draft.durationOptions.includes(Number(choice.value))}
+                          onPress={() => changeService(option.name, { durationOptions:
+                            draft.durationOptions.includes(Number(choice.value))
+                              ? draft.durationOptions.filter((value) => value !== Number(choice.value))
+                              : [...draft.durationOptions, Number(choice.value)] })} />)}
                     </View>
-                    <Field label="Check-in window starts (HH:MM)" value={draft.checkInStart}
-                      onChange={(value) => changeService(option.name, { checkInStart: value })} placeholder="18:00" />
-                    <Field label="Check-in window ends (HH:MM)" value={draft.checkInEnd}
-                      onChange={(value) => changeService(option.name, { checkInEnd: value })} placeholder="21:00" />
-                    <Field label="Check-out window starts (HH:MM)" value={draft.checkOutStart}
-                      onChange={(value) => changeService(option.name, { checkOutStart: value })} placeholder="07:00" />
-                    <Field label="Check-out window ends (HH:MM)" value={draft.checkOutEnd}
-                      onChange={(value) => changeService(option.name, { checkOutEnd: value })} placeholder="10:00" />
-                    {hadLegacyOvernight && !needsOvernightWindows ? <Text style={styles.help}>
-                      Existing overnight ranges remain available until you save separate windows.
-                    </Text> : null}</> : <Text style={styles.help}>Customers can request overnight dates and preferred check-in times. Your organization confirms the schedule.</Text>}
-                    {errors.overnightAvailability ? <Text accessibilityRole="alert" style={styles.error}>
-                      {errors.overnightAvailability}
-                    </Text> : null}
                   </>)}
                 </View>
               )}
@@ -746,8 +709,8 @@ function ReadySitterProfileForm({
           }}
           audience="sitter"
           showWeekdays={false}
-          allowNone={overnightDraft.enabled && !services["Drop-in visits"].enabled &&
-            !services["Dog walking"].enabled}
+          allowNone={overnightDraft.enabled && !Object.entries(services).some(([name, draft]) =>
+            name !== "Overnight-Pet Sitting" && draft.enabled)}
         />
         {schedule.mode === "weekly" ? (
           <WeeklyAvailabilityEditor value={schedule} onChange={(next) => { setSchedule(next); setErrors({}); }} disabled={saving} />

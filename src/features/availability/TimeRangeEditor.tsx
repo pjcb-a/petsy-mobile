@@ -24,7 +24,7 @@ export function TimeRangeEditor({
   allowOvernight?: boolean;
 }) {
   const [draft, setDraft] = useState<TimeRange>(
-    value ?? { start: "09:00", end: "17:00", overnight: false },
+    value ?? { start: "07:00", end: "19:00", overnight: false },
   );
   const [active, setActive] = useState<"start" | "end" | null>(null);
   const [error, setError] = useState("");

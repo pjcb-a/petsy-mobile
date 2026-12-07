@@ -139,7 +139,7 @@ export const providerCatalogSchema = z.object({
       context.addIssue({ code: "custom", message: "Duration price billing is incomplete." });
     if (item.advertisedPrice?.method === "quotation" && item.advertisedBasis !== null)
       context.addIssue({ code: "custom", message: "A quotation has no advertised billing basis." });
-    if (item.active && (!item.description || !item.advertisedPrice ||
+    if (item.active && (!item.advertisedPrice ||
         item.petTypes === null || !item.petTypes.length ||
         (item.advertisedPrice.method !== "quotation" && item.chargeBasis === null)))
       context.addIssue({ code: "custom", message: "An active service needs supported pet types and a charge basis when priced." });

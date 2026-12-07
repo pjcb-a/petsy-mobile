@@ -85,7 +85,7 @@ export type BookingInput = {
   timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
   servicePrice?: number;
-  serviceUnit?: "visit" | "walk" | "night";
+  serviceUnit?: "pet" | "visit" | "walk" | "night";
   serviceDurationMinutes?: number;
   careNotes: string;
   introPreferred: boolean;
