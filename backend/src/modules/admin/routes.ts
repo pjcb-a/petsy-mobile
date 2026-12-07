@@ -129,12 +129,12 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         left join public.petsy_provider_statuses status on status.account_id = account.id
         order by account.id limit 200`),
       pool.query(`select * from (
-        select 'application' as category, review.admin_id, application.applicant_id as target_id,
+        select 'application' as category, review.admin_id, application.applicant_id::text as target_id,
           review.decision as action, review.reason, review.reviewed_at as occurred_at
           from public.petsy_provider_application_reviews review
           join public.petsy_provider_applications application on application.id = review.application_id
         union all
-        select 'provider_status' as category, audit.admin_id, audit.account_id as target_id,
+        select 'provider_status' as category, audit.admin_id, audit.account_id::text as target_id,
           audit.status_kind || ': ' || audit.next_value as action, audit.reason,
           audit.created_at as occurred_at from public.petsy_provider_status_audit audit
         union all

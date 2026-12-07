@@ -28,8 +28,10 @@ for (const providerClassification of ["independent", "organization"] as const) t
       launch_eligible: boolean; onboarding_completed_at: Date | null;
       authorized_approval_at: Date | null; approved_application_id: string | null;
     };
+  let activityQuery = "";
   const writes: { sql: string; values: unknown[] }[] = [];
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: Record<string, unknown>[] }> => {
+    if (sql.includes("select * from (")) activityQuery = sql;
     if (sql.includes("as pending_applications")) return { rows: [{ pending_applications: 1,
       approved_providers: 0, active_sitters: 0, active_businesses: 0,
       restricted_accounts: 0, suspended_providers: 0 }] };
@@ -78,6 +80,8 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.equal((await fetch(`${base}/dashboard`, { headers: { Authorization: `Bearer ${providerId}` } })).status, 403);
     const overview = await fetch(`${base}/dashboard`, { headers: { Authorization: `Bearer ${adminId}` } });
     assert.equal(overview.status, 200);
+    assert.match(activityQuery, /application\.applicant_id::text as target_id/);
+    assert.match(activityQuery, /audit\.account_id::text as target_id/);
     assert.equal((await overview.json() as { summary: { pending_applications: number } }).summary.pending_applications, 1);
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
