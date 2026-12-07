@@ -51,6 +51,7 @@ export type BookingPet = Pick<
   PetProfile,
   | "name"
   | "petType"
+  | "sizeCategory"
   | "gender"
   | "birthday"
   | "ageRange"
@@ -172,6 +173,8 @@ function isBookingPet(value: unknown): value is BookingPet {
   return (
     typeof pet.name === "string" &&
     (pet.petType === undefined || isPetType(pet.petType)) &&
+    (pet.sizeCategory === undefined || pet.sizeCategory === null ||
+      ["Small", "Medium", "Large", "XL/Giant"].includes(String(pet.sizeCategory))) &&
     (pet.gender === undefined || isPetGender(pet.gender)) &&
     typeof pet.birthday === "string" &&
     (pet.ageRange === undefined ||

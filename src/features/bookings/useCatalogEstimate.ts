@@ -4,7 +4,7 @@ import { apiRequest } from "@/lib/api";
 import type { Basis, Duration, Price } from "@/features/sitterWorkspace/catalogTypes";
 
 export type EstimatePetRow = { id: string; position: number;
-  petType: string | null; weightKg: number | null };
+  petType: string | null; weightKg: number | null; sizeCategory: string | null };
 export type EstimateInput = { providerId: string; serviceId: string; petIds: string[];
   dates: string[]; duration: Duration | null; visitsPerDate: number | null;
   addOns: { id: string; quantity: number; petIds: string[] | null;
@@ -14,7 +14,7 @@ export type EstimateResult = { estimateId: string | null;
   reason: string | null;
   snapshot: { currency: "PHP"; catalogVersion: number; totalCentavos: number | null;
     indicativeRate: Price | null; dates: string[]; duration: Duration | null;
-    pets: { id: string; petType: string; weightKg: number | null;
+    pets: { id: string; petType: string; weightKg: number | null; sizeCategory: string | null;
       classification: string | null; sizeSurchargeCentavos: number | null }[];
     lines: { kind: "base" | "duration" | "size" | "add_on";
       id: string; label: string; petId: string | null; basis: Basis[];

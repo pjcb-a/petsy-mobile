@@ -5,6 +5,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
 import { readableDate } from "@/features/availability/dates";
+import { petSizeCategoryForWeight } from "./petWeight";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { petAgeRange } from "./petAge";
@@ -57,7 +58,8 @@ export function PetProfileCard({
         {pet.temperament || "Not set"}
       </Text>
       <Text style={styles.detail}>
-        {pet.weightKg == null ? "Weight not recorded" : `Weight: ${pet.weightKg} kg`}
+        {pet.sizeCategory ? `Size: ${pet.sizeCategory}` : pet.weightKg == null
+          ? "Size not recorded" : `Size: ${petSizeCategoryForWeight(pet.weightKg) ?? "Not recorded"}`}
       </Text>
       {combinedPetNotes(pet) ? (
         <Text numberOfLines={3} style={styles.detail}>

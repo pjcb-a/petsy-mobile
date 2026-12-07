@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyPetSize, DOG_WEIGHT_BANDS, parseWeightKgInput } from "./petWeight";
+import { classifyPetSize, DOG_WEIGHT_BANDS, parseWeightKgInput, petSizeCategoryForWeight } from "./petWeight";
 
 const dogPolicy = { petType: "Dog" as const, bands: DOG_WEIGHT_BANDS };
 
@@ -25,4 +25,11 @@ test("approved dog bands have continuous kilogram boundaries only with an applic
   assert.equal(classifyPetSize("Dog", null, dogPolicy), null);
   assert.equal(classifyPetSize("Dog", 0, dogPolicy), null);
   assert.equal(classifyPetSize("Dog", Number.NaN, dogPolicy), null);
+});
+
+test("legacy numeric weights display in their approved size category", () => {
+  for (const [weight, expected] of [[10, "Small"], [10.01, "Medium"],
+    [26, "Medium"], [26.01, "Large"], [45, "Large"], [45.01, "XL/Giant"]] as const)
+    assert.equal(petSizeCategoryForWeight(weight), expected);
+  assert.equal(petSizeCategoryForWeight(null), null);
 });

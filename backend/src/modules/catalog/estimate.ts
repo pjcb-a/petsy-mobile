@@ -20,7 +20,7 @@ export const estimateRequestSchema = z.object({
 }).strict();
 
 export type EstimateRequest = z.infer<typeof estimateRequestSchema>;
-export type EstimatePet = { id: string; petType: string; weightKg: number | null };
+export type EstimatePet = { id: string; petType: string; weightKg: number | null; sizeCategory?: string | null };
 type Basis = NonNullable<ProviderCatalog["services"][number]["chargeBasis"]>;
 type Status = "estimate" | "quotation_required" | "incomplete_configuration" | "invalid_booking";
 type Line = { kind: "base" | "duration" | "size" | "add_on"; id: string;
@@ -81,7 +81,8 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
     dates: [...request.dates], duration: request.duration ? { ...request.duration } : null,
     visitsPerDate: request.visitsPerDate,
     pets: pets.map((pet) => ({ id: pet.id, petType: pet.petType,
-      weightKg: pet.weightKg, classification: null, sizeSurchargeCentavos: null })),
+      weightKg: pet.weightKg, sizeCategory: pet.sizeCategory ?? null,
+      classification: null, sizeSurchargeCentavos: null })),
     lines: [], totalCentavos: null, indicativeRate: null,
   };
   const fail = (status: Status, reason: string): EstimateResult => {
@@ -135,13 +136,18 @@ export function estimateCatalogPrice(catalog: ProviderCatalog, request: Estimate
     const fees = service.sizeSurcharges.filter((fee) => fee.policyId === policy.id);
     if (fees.length !== policy.bands.length || fees.some((fee) => fee.state === "unconfigured"))
       return fail("incomplete_configuration", `Size pricing for ${pet.petType} is not fully configured.`);
-    if (pet.weightKg === null) {
+    let band = pet.sizeCategory
+      ? policy.bands.find((item) => item.label === pet.sizeCategory)
+      : undefined;
+    if (pet.sizeCategory && !band)
+      return fail("incomplete_configuration", `Size pricing for ${pet.petType} does not match the selected category.`);
+    if (!pet.sizeCategory && pet.weightKg === null) {
       if (fees.every((fee) => fee.state === "not_applicable")) continue;
-      return fail("invalid_booking", `Record a measured weight for ${pet.petType} before estimating.`);
+      return fail("invalid_booking", `Choose a size category for ${pet.petType} before estimating.`);
     }
-    if (!Number.isFinite(pet.weightKg) || pet.weightKg <= 0)
+    if (!pet.sizeCategory && (!Number.isFinite(pet.weightKg) || pet.weightKg! <= 0))
       return fail("invalid_booking", "Pet weight must be a positive measured kilogram value.");
-    const band = policy.bands.find((item) =>
+    band ??= policy.bands.find((item) =>
       (pet.weightKg! > item.minKg || item.minInclusive && pet.weightKg === item.minKg) &&
       (item.maxKg === null || pet.weightKg! < item.maxKg || item.maxInclusive && pet.weightKg === item.maxKg));
     if (!band) return fail("incomplete_configuration", "The provider size rule has a gap.");

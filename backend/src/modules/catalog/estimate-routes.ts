@@ -7,7 +7,8 @@ import { estimateCatalogPrice, estimateRequestSchema, type EstimatePet } from ".
 import { providerCatalogSchema } from "./model.js";
 
 const savedPet = z.object({ petType: z.string(),
-  weightKg: z.number().finite().positive().nullable().optional() });
+  weightKg: z.number().finite().positive().nullable().optional(),
+  sizeCategory: z.enum(["Small", "Medium", "Large", "XL/Giant"]).nullable().optional() });
 const estimateInputSchema = estimateRequestSchema.extend({ persist: z.boolean().optional() });
 
 export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
@@ -20,7 +21,8 @@ export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
       const profile = savedPet.safeParse(row.profile);
       return { id: row.id, position: row.position,
         petType: profile.success ? profile.data.petType : null,
-        weightKg: profile.success ? profile.data.weightKg ?? null : null };
+        weightKg: profile.success ? profile.data.weightKg ?? null : null,
+        sizeCategory: profile.success ? profile.data.sizeCategory ?? null : null };
     }) });
   });
 
@@ -63,7 +65,8 @@ export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
       for (const id of input.petIds) {
         const profile = savedPet.safeParse(owned.rows.find((row) => row.id === id)?.profile);
         if (!profile.success) return { httpStatus: 422, error: "A selected pet profile needs correction." };
-        pets.push({ id, petType: profile.data.petType, weightKg: profile.data.weightKg ?? null });
+        pets.push({ id, petType: profile.data.petType, weightKg: profile.data.weightKg ?? null,
+          sizeCategory: profile.data.sizeCategory ?? null });
       }
       const catalogRows = await client.query<{ catalog: unknown }>(
         `select catalog from public.petsy_provider_catalog_versions

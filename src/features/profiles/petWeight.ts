@@ -1,5 +1,16 @@
 import type { PetType } from "./petOptions";
 
+export const PET_SIZE_CATEGORIES = ["Small", "Medium", "Large", "XL/Giant"] as const;
+export type PetSizeCategory = typeof PET_SIZE_CATEGORIES[number];
+
+export function petSizeCategoryForWeight(weightKg: number | null | undefined): PetSizeCategory | null {
+  if (!isValidWeightKg(weightKg)) return null;
+  if (weightKg <= 10) return "Small";
+  if (weightKg <= 26) return "Medium";
+  if (weightKg <= 45) return "Large";
+  return "XL/Giant";
+}
+
 export type PetSizeBand = { label: string; minExclusive: number; maxInclusive: number | null };
 export type ProviderSizePolicy = { petType: PetType; bands: readonly PetSizeBand[] };
 

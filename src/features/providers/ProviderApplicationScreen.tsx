@@ -7,7 +7,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
-import { ProfileImageField } from "@/features/profiles/ProfileImage";
+import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
 import { removeProviderProfileImages, signedProviderProfileImageUrl, uploadProviderProfileImage } from "@/features/profiles/providerProfileImageStorage";
 import { useRole } from "@/features/roles/RoleStore";
@@ -23,6 +23,7 @@ type OrganizationProfile = { name: string; address: string; description: string;
 type ApplicationResponse = { application: Application | null; providerClassification: string | null;
   organizationProfile: OrganizationProfile | null;
   latestReview: { decision: string; reason: string | null; reviewed_at: string } | null };
+const SUPPORTED_PET_TYPES = ["Dogs", "Cats", "Other animals"] as const;
 
 function normalizeOrganizationProfile(profile: OrganizationProfile): OrganizationProfile {
   return { ...profile, name: profile.name ?? "", address: profile.address ?? "",
@@ -127,6 +128,18 @@ export function ProviderApplicationScreen() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not select an image."); }
     finally { setPickingImage(false); }
   }
+  function toggleSupportedPet(type: typeof SUPPORTED_PET_TYPES[number]) {
+    setOrganization((current) => {
+      const selected = current.petTypes ?? [];
+      return { ...current, petTypes: selected.includes(type)
+        ? selected.filter((item) => item !== type) : [...selected, type] };
+    });
+  }
+  function toggleAllSupportedPets() {
+    setOrganization((current) => ({ ...current,
+      petTypes: SUPPORTED_PET_TYPES.every((type) => current.petTypes?.includes(type))
+        ? [] : [...SUPPORTED_PET_TYPES] }));
+  }
   async function submit() {
     setBusy(true); setError(null);
     try {
@@ -182,30 +195,46 @@ export function ProviderApplicationScreen() {
       {!providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
       {organizationEditable ? <View style={styles.card}>
         <Text style={styles.cardTitle}>{status === "approved" ? "Manage organization profile" : "Organization profile"}</Text>
-        <Text style={styles.body}>Classification: Pet Sitting Organization. Complete your profile for Admin review; no documents are required in this pilot setup.</Text>
-        <Text style={styles.body}>{status === "approved"
-          ? "Update your public provider details here. Your approved application and Admin-managed statuses remain unchanged. Manage current prices in Services & pricing."
-          : "Describe the organization itself. Individual sitter names, employee lists, prices, and workforce schedules are not requested here."}</Text>
+        <Text style={styles.helper}>Organization details for your sitter profile.</Text>
+        <Text style={styles.sectionTitle}>Organization details</Text>
         <Field title="Organization name" value={organization.name} onChangeText={(name) => setOrganization((current) => ({ ...current, name }))} />
-        <Field title="Authorized representative (optional)" value={organization.representativeName ?? ""} onChangeText={(representativeName) => setOrganization((current) => ({ ...current, representativeName }))} />
-        <Field title="Contact email (optional)" value={organization.contactEmail ?? ""} onChangeText={(contactEmail) => setOrganization((current) => ({ ...current, contactEmail }))} />
-        <Field title="Contact phone (optional)" value={organization.contactPhone ?? ""} onChangeText={(contactPhone) => setOrganization((current) => ({ ...current, contactPhone }))} />
-        <Field title="Organization address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
-        <Field title="About the organization" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />
-        <Field title="Service coverage or location" value={organization.coverage ?? ""} onChangeText={(coverage) => setOrganization((current) => ({ ...current, coverage }))} />
-        <Text style={styles.label}>Pets your organization supports</Text>
-        {(["Dogs", "Cats", "Other animals"] as const).map((type) => <Pressable key={type} accessibilityRole="checkbox"
-          accessibilityState={{ checked: organization.petTypes?.includes(type) ?? false }} style={styles.back}
-          onPress={() => setOrganization((current) => ({ ...current, petTypes: current.petTypes?.includes(type)
-            ? current.petTypes.filter((item) => item !== type) : [...(current.petTypes ?? []), type] }))}>
-          <Text style={styles.link}>{organization.petTypes?.includes(type) ? "✓ " : "○ "}{type}</Text>
-        </Pressable>)}
-        <Field title="Website (optional, https://)" value={organization.websiteUrl ?? ""} onChangeText={(websiteUrl) => setOrganization((current) => ({ ...current, websiteUrl }))} />
-        <Field title="Facebook page (optional, https://)" value={organization.facebookUrl ?? ""} onChangeText={(facebookUrl) => setOrganization((current) => ({ ...current, facebookUrl }))} />
-        <ProfileImageField label="Organization logo or image" uri={organizationImage} name={organization.name}
-          kind="business" picking={pickingImage} disabled={busy} onPick={() => { void chooseOrganizationImage(); }}
-          onRemove={() => { setOrganizationImage(null); setOrganizationImageChanged(true); }} />
-        <Text style={styles.cardTitle}>Supported pet care services</Text>
+        <Field title="Address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
+        <Field title="About" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />
+        <Field title="Service area" value={organization.coverage ?? ""} onChangeText={(coverage) => setOrganization((current) => ({ ...current, coverage }))} />
+        <Text style={styles.sectionTitle}>Contact</Text>
+        <Field title="Representative (optional)" value={organization.representativeName ?? ""} onChangeText={(representativeName) => setOrganization((current) => ({ ...current, representativeName }))} />
+        <Field title="Email (optional)" value={organization.contactEmail ?? ""} onChangeText={(contactEmail) => setOrganization((current) => ({ ...current, contactEmail }))} />
+        <Field title="Phone (optional)" value={organization.contactPhone ?? ""} onChangeText={(contactPhone) => setOrganization((current) => ({ ...current, contactPhone }))} />
+        <Text style={styles.sectionTitle}>Pets cared for</Text>
+        <Text style={styles.helper}>Choose one or more categories.</Text>
+        <View style={styles.petTypeChoices}>
+          <PetTypeChoice label="All pets" selected={SUPPORTED_PET_TYPES.every((type) => organization.petTypes?.includes(type))}
+            onPress={toggleAllSupportedPets} />
+          {SUPPORTED_PET_TYPES.map((type) => <PetTypeChoice key={type} label={type}
+            selected={organization.petTypes?.includes(type) ?? false} onPress={() => toggleSupportedPet(type)} />)}
+        </View>
+        <Text style={styles.sectionTitle}>Online profiles (optional)</Text>
+        <Field title="Website" value={organization.websiteUrl ?? ""} onChangeText={(websiteUrl) => setOrganization((current) => ({ ...current, websiteUrl }))} />
+        <Field title="Facebook page" value={organization.facebookUrl ?? ""} onChangeText={(facebookUrl) => setOrganization((current) => ({ ...current, facebookUrl }))} />
+        <View style={styles.imageCard}>
+          <View style={styles.imagePreview}>
+            <ProfileImage uri={organizationImage} name={organization.name || "Organization"} kind="business" size={92} />
+            <View style={styles.imageCopy}>
+              <Text style={styles.sectionTitle}>Organization image</Text>
+              <Text style={styles.helper}>Logo or team photo · optional</Text>
+            </View>
+          </View>
+          <View style={styles.imageActions}>
+            <Pressable accessibilityRole="button" disabled={busy || pickingImage} onPress={() => { void chooseOrganizationImage(); }} style={styles.imageButton}>
+              <Ionicons name="image-outline" size={18} color={colors.primary} />
+              <Text style={styles.imageButtonText}>{pickingImage ? "Selecting…" : organizationImage ? "Change image" : "Add image"}</Text>
+            </Pressable>
+            {organizationImage ? <Pressable accessibilityRole="button" disabled={busy || pickingImage} onPress={() => {
+              setOrganizationImage(null); setOrganizationImageChanged(true);
+            }} style={styles.removeImageButton}><Text style={styles.removeImageText}>Remove</Text></Pressable> : null}
+          </View>
+        </View>
+        <Text style={styles.sectionTitle}>Services offered</Text>
         {(organization.services ?? []).map((service, index) => <View key={index} style={styles.field}>
           <Field title={`Service ${index + 1} name`} value={service.name} onChangeText={(name) => setOrganization((current) => ({ ...current,
             services: current.services?.map((item, position) => position === index ? { ...item, name } : item) }))} />
@@ -248,6 +277,14 @@ function Field({ title, value, onChangeText, multiline = false }: { title: strin
   return <View style={styles.field}><Text style={styles.label}>{title}</Text><TextInput accessibilityLabel={title} value={value}
     onChangeText={onChangeText} multiline={multiline} style={[styles.input, multiline && styles.multiline]} /></View>;
 }
+function PetTypeChoice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress}
+    style={[styles.petTypeChoice, selected && styles.petTypeChoiceSelected]}>
+    <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={19}
+      color={selected ? colors.primary : colors.textMuted} />
+    <Text style={[styles.petTypeText, selected && styles.petTypeTextSelected]}>{label}</Text>
+  </Pressable>;
+}
 const styles = StyleSheet.create({
   content: { gap: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
   back: { alignSelf: "flex-start", minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm },
@@ -257,9 +294,27 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
   card: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   cardTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 17 },
+  sectionTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14, marginTop: spacing.xs },
+  helper: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18 },
   notice: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.primarySoft },
   field: { gap: spacing.sm }, label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
   input: { minHeight: 48, padding: spacing.md, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, color: colors.text, backgroundColor: colors.surface, fontFamily: fontFamily.regular },
   multiline: { minHeight: 100, textAlignVertical: "top" },
+  petTypeChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  petTypeChoice: { minHeight: 44, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.borderStrong,
+    borderRadius: radius.pill, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  petTypeChoiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  petTypeText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 13 },
+  petTypeTextSelected: { color: colors.primary },
+  imageCard: { gap: spacing.md, padding: spacing.md, borderRadius: radius.card, borderWidth: 1,
+    borderColor: colors.border, backgroundColor: colors.primarySoft },
+  imagePreview: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  imageCopy: { flex: 1, gap: spacing.xs },
+  imageActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.md },
+  imageButton: { minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radius.input, backgroundColor: colors.surface,
+    flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  imageButtonText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  removeImageButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.sm },
+  removeImageText: { color: colors.error, fontFamily: fontFamily.bold, fontSize: 13 },
   error: { color: colors.error, fontFamily: fontFamily.regular, fontSize: 13 },
 });

@@ -3,7 +3,10 @@ export function localIsoDate(date: Date): string {
 }
 
 export function todayIso(): string {
-  return localIsoDate(new Date());
+  const parts = new Intl.DateTimeFormat("en", { timeZone: "Asia/Manila",
+    year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function isValidIsoDate(value: string): boolean {
