@@ -72,7 +72,7 @@ test("owner estimate API checks role, pet ownership, provider eligibility, and i
   try {
     const petList = await send("/v1/me/owner/estimate-pets", "owner");
     assert.deepEqual((await petList.json() as { pets: unknown[] }).pets,
-      [{ id: petId, position: 0, petType: "Dog", weightKg: 12.5 }]);
+      [{ id: petId, position: 0, petType: "Dog", weightKg: 12.5, sizeCategory: null }]);
     assert.equal((await send("/v1/me/owner/estimate-pets", "sitter")).status, 403);
     assert.equal((await send("/v1/me/owner/estimate", "sitter", input)).status, 403);
     assert.equal((await send("/v1/me/owner/estimate", "owner", { ...input,

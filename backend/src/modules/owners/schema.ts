@@ -10,11 +10,13 @@ const ageRanges = [
   "6 years to under 12 years",
   "12 years and above",
 ] as const;
+const sizeCategories = ["Small", "Medium", "Large", "XL/Giant"] as const;
 
 export const petSchema = z.object({
   name: z.string().trim().min(2).max(80),
   petType: z.enum(petTypes),
   weightKg: z.number().finite().positive().nullable().optional(),
+  sizeCategory: z.enum(sizeCategories).nullable().optional(),
   weightUpdatedAt: z.iso.datetime().nullable().optional(),
   gender: z.enum(["Boy", "Girl"]),
   birthday: z.string().max(10),

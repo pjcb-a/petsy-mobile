@@ -110,7 +110,7 @@ export function PetManagementScreen() {
         <Text style={styles.eyebrow}>PET PROFILES</Text>
         <Text style={styles.title}>Manage pets</Text>
         <Text style={styles.subtitle}>
-          Review and update your pets, including their care needs and weight. A weight is needed only for services that price by size.
+          Review and update your pets, including their care needs and size category. A category may be needed for size-based service estimates.
         </Text>
         {deleteError && !pendingDelete ? (
           <Text accessibilityRole="alert" style={styles.error}>

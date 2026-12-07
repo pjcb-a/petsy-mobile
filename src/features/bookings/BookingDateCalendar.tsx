@@ -1,24 +1,14 @@
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { Calendar, type CalendarProps } from "react-native-calendars";
 
 import { calendarTheme } from "@/features/availability/calendarTheme";
-import { MotionPressable } from "@/components/ui/MotionPressable";
 import { MotionReveal } from "@/components/ui/MotionReveal";
-import { datesInCalendarMonth, datesInCalendarWeek, datesInRange, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
+import { datesInRange, isValidIsoDate, localIsoDate, readableDate, todayIso } from "@/features/availability/dates";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates, hasBookingDateConflict } from "./bookingDates";
 import type { Booking } from "./BookingStore";
-
-type SelectionMode = "days" | "week" | "month";
-
-const selectionModes: { key: SelectionMode; label: string; accessibilityLabel: string }[] = [
-  { key: "days", label: "Days", accessibilityLabel: "Choose specific days" },
-  { key: "week", label: "Week", accessibilityLabel: "Choose a Monday to Sunday week" },
-  { key: "month", label: "Month", accessibilityLabel: "Choose a full calendar month" },
-];
 
 function followingDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
@@ -62,15 +52,13 @@ export function BookingDateCalendar({
     return localIsoDate(new Date(now.getFullYear(), now.getMonth(), 1, 12));
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
-  const [mode, setMode] = useState<SelectionMode>("days");
-  const modeIndex = selectionModes.findIndex((option) => option.key === mode);
   const today = minimumDate ?? todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const markedDates: NonNullable<CalendarProps["markedDates"]> = {};
 
   const canSelect = useCallback((date: string): boolean =>
-    !availabilityLoading && date >= today && (requestMode ||
+    !availabilityLoading && isValidIsoDate(date) && date >= today && (requestMode ||
       !isBlocked(sitterId, date) &&
       !isDateOccupied(sitterId, date) &&
       !(serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) &&
@@ -120,100 +108,51 @@ export function BookingDateCalendar({
   }
 
   function chooseDate(date: string) {
+    if (!isValidIsoDate(date)) {
+      setSelectionError("Choose a valid calendar date.");
+      return;
+    }
     if (!canSelect(date)) return;
     setSelectionError(null);
-    if (mode === "days") {
-      const current = invalidSelection ? [] : selectedDates;
-      if (serviceName === "Overnight care") {
-        if (current.includes(date)) {
-          onChange([]);
-          return;
-        }
-        const first = current.length ? current[0] < date ? current[0] : date : date;
-        const last = current.length ? current[current.length - 1] > date
-          ? current[current.length - 1] : date : date;
-        const stay = datesInRange(first, last);
-        if (stay.length > maxDates) {
-          setSelectionError(`Choose up to ${maxDates} nights.`);
-          return;
-        }
-        const unavailable = stay.find((night) => !canSelect(night));
-        if (unavailable) {
-          setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a different stay.`);
-          return;
-        }
-        onChange(stay);
+    const current = invalidSelection ? [] : selectedDates;
+    if (serviceName === "Overnight care") {
+      if (current.includes(date)) {
+        onChange([]);
         return;
       }
-      if (current.includes(date)) {
-        onChange(current.filter((selected) => selected !== date));
-      } else if (current.length >= maxDates) {
-        setSelectionError(`Choose up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}.`);
-      } else {
-        onChange([...current, date].sort());
+      const first = current.length ? current[0] < date ? current[0] : date : date;
+      const last = current.length ? current[current.length - 1] > date
+        ? current[current.length - 1] : date : date;
+      const stay = datesInRange(first, last);
+      if (stay.length > maxDates) {
+        setSelectionError(`Choose up to ${maxDates} nights.`);
+        return;
       }
+      const unavailable = stay.find((night) => !canSelect(night));
+      if (unavailable) {
+        setSelectionError(`${readableDate(unavailable)} is unavailable. Choose a different stay.`);
+        return;
+      }
+      onChange(stay);
       return;
     }
-
-    const range = mode === "week" ? datesInCalendarWeek(date) : datesInCalendarMonth(date);
-    if (range.length > maxDates) {
-      setSelectionError(`This sitter allows up to ${maxDates} ${serviceName === "Overnight care" ? "nights" : "days"}. Choose a shorter option.`);
-      return;
+    if (current.includes(date)) {
+      onChange(current.filter((selected) => selected !== date));
+    } else if (current.length >= maxDates) {
+      setSelectionError(`Choose up to ${maxDates} days.`);
+    } else {
+      onChange([...current, date].sort());
     }
-    if (range[0] < today) {
-      setSelectionError(mode === "week"
-        ? "Choose a future Monday–Sunday week, or use Days for the rest of this week."
-        : "Choose a future month to include every day. Use Days for the rest of this month.");
-      return;
-    }
-    const unavailable = range.find((day) => !canSelect(day));
-    if (unavailable) {
-      setSelectionError(`${readableDate(unavailable)} is unavailable. Choose another ${mode} or select specific days.`);
-      return;
-    }
-    onChange(range);
   }
-
-  function chooseMode(nextMode: SelectionMode) {
-    if (mode === nextMode) return;
-    setMode(nextMode);
-    setSelectionError(null);
-    onChange([]);
-  }
-
-  const modeSwipe = Gesture.Pan()
-    .activeOffsetX([-30, 30])
-    .failOffsetY([-12, 12])
-    .runOnJS(true)
-    .onEnd((event) => {
-      if (Math.abs(event.translationX) < 60) return;
-      const nextIndex = Math.max(0, Math.min(selectionModes.length - 1, modeIndex + (event.translationX < 0 ? 1 : -1)));
-      chooseMode(selectionModes[nextIndex].key);
-    });
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.modeLabel}>Choose how to select dates</Text>
-      <GestureDetector gesture={modeSwipe}>
-      <View style={styles.modes}>
-        {selectionModes.map((option) => <MotionPressable
-          key={option.key}
-          accessibilityRole="button"
-          accessibilityLabel={option.accessibilityLabel}
-          accessibilityState={{ selected: mode === option.key }}
-          onPress={() => chooseMode(option.key)}
-          style={[styles.modeButton, mode === option.key && styles.modeSelected]}
-        ><Text style={[styles.modeText, mode === option.key && styles.modeSelectedText]}>{option.label}</Text></MotionPressable>)}
-      </View>
-      </GestureDetector>
-      <Text style={styles.swipeHint}>Tap a choice or swipe across to change it.</Text>
+      <Text style={styles.modeLabel}>{requestMode ? "Preferred dates" : "Care dates"}</Text>
       <Text style={styles.help}>{requestMode
-        ? "Select preferred dates. The organization will confirm its schedule after reviewing your request."
-        : mode === "days"
-        ? "Tap the days you need. Tap a selected day again to remove it."
-        : mode === "week"
-          ? "Tap any day in a future Monday–Sunday week. Every day must be available."
-          : "Swipe to a future month, then tap any day in it. Every day must be available."}</Text>
+        ? "Select one or more dates. The organization will confirm the schedule."
+        : serviceName === "Overnight care"
+          ? "Choose a check-in date and extend the selection through your check-out."
+          : "Select one or more available dates. Tap a selected date again to remove it."}</Text>
       <Calendar
         initialDate={visibleMonth}
         firstDay={1}
@@ -281,12 +220,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   modeLabel: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14, paddingHorizontal: spacing.xs },
-  modes: { flexDirection: "row", gap: spacing.xs, padding: spacing.xs, borderRadius: radius.input, backgroundColor: colors.surfaceMuted },
-  modeButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.sm },
-  modeSelected: { backgroundColor: colors.primary },
-  swipeHint: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11, paddingHorizontal: spacing.xs },
-  modeText: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 14 },
-  modeSelectedText: { color: colors.textOnPrimary },
   help: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,

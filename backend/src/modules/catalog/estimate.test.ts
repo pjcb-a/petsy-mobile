@@ -45,6 +45,19 @@ test("each dog weight boundary and decimal maps to one approved band", () => {
   }
 });
 
+test("saved size categories use matching provider catalog bands without raw weights", () => {
+  const input = request(); input.petIds = [pets[0].id];
+  const result = estimateCatalogPrice(hypotheticalCatalog(), input,
+    [{ ...pets[0], weightKg: null, sizeCategory: "Medium" }], true);
+  assert.equal(result.status, "estimate");
+  assert.equal(result.snapshot.pets[0].weightKg, null);
+  assert.equal(result.snapshot.pets[0].classification, "Medium");
+  assert.equal(result.snapshot.pets[0].sizeSurchargeCentavos, 3000);
+  const mismatch = estimateCatalogPrice(hypotheticalCatalog(), input,
+    [{ ...pets[0], weightKg: null, sizeCategory: "Toy" }], true);
+  assert.equal(mismatch.status, "incomplete_configuration");
+});
+
 test("hypothetical multi-pet hourly, size, date, and add-on quantities stay separate", () => {
   const catalog = hypotheticalCatalog();
   assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
@@ -64,7 +77,7 @@ test("hypothetical multi-pet hourly, size, date, and add-on quantities stay sepa
   assert.equal(changedPet.weightKg, 30);
 });
 
-test("missing weight and unconfigured size fees never become zero", () => {
+test("missing size and unconfigured size fees never become zero", () => {
   const catalog = hypotheticalCatalog();
   const input = request(); input.petIds = [pets[0].id];
   assert.equal(estimateCatalogPrice(catalog, input, [{ ...pets[0], weightKg: null }], true).status,

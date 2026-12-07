@@ -67,9 +67,11 @@ import { advertisedPriceText, type SizePolicy } from "@/features/sitterWorkspace
 import { isValidWeightKg } from "@/features/profiles/petWeight";
 
 function catalogPetSize(petType: string | null | undefined, weightKg: number | null | undefined,
+  sizeCategory: string | null | undefined,
   policies: SizePolicy[]): string | null {
-  if (!isValidWeightKg(weightKg)) return null;
   const policy = policies.find((item) => item.active && item.petType === petType);
+  if (sizeCategory) return policy?.bands.some((band) => band.label === sizeCategory) ? sizeCategory : null;
+  if (!isValidWeightKg(weightKg)) return null;
   return policy?.bands.find((band) => (band.minInclusive ? weightKg >= band.minKg : weightKg > band.minKg) &&
     (band.maxKg === null || (band.maxInclusive ? weightKg <= band.maxKg : weightKg < band.maxKg)))?.label ?? null;
 }
@@ -549,6 +551,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       ({
         name,
         petType,
+        sizeCategory,
         gender,
         birthday,
         ageRange,
@@ -559,6 +562,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       }) => ({
         name,
         petType,
+        sizeCategory,
         gender,
         birthday,
         ageRange,
@@ -818,7 +822,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               const ageRange = petAgeRange(pet);
               const notes = combinedPetNotes(pet);
               const selected = activePetIndices.includes(index);
-              const size = catalogPetSize(pet.petType, pet.weightKg, catalogSizePolicies);
+              const size = catalogPetSize(pet.petType, pet.weightKg, pet.sizeCategory, catalogSizePolicies);
               return (
                 <Pressable
                   key={`${pet.name}-${index}`}
@@ -865,16 +869,15 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                       <Text style={styles.petDetail}>{ageRange ? `Age range: ${ageRange}` : "Age not specified"}</Text>
                       {pet.birthday ? <Text style={styles.petDetail}>Date of birth: {readableDate(pet.birthday)}</Text> : null}
                       <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
-                      <Text style={styles.petDetail}>Weight: {pet.weightKg == null ? "Not recorded" : `${pet.weightKg} kg`}
-                        {size ? ` · ${size}` : ""}</Text>
+                      <Text style={styles.petDetail}>Size: {size ?? pet.sizeCategory ?? (pet.weightKg == null ? "Not recorded" : `${pet.weightKg} kg`)}</Text>
                       {catalogService?.sizeFeeMayApply && catalogSizePolicies.some((policy) =>
-                        policy.active && policy.petType === pet.petType) && !isValidWeightKg(pet.weightKg) ?
+                        policy.active && policy.petType === pet.petType) && !pet.sizeCategory && !isValidWeightKg(pet.weightKg) ?
                         <Pressable accessibilityRole="button" onPress={(event) => {
                           event.stopPropagation();
                           router.push({ pathname: "/setup-profile", params: { section: "pet", pet: String(index),
                             bookingSitterId: sitter.id, bookingServiceId: catalogServiceId } });
                         }}>
-                          <Text style={styles.settingsLinkText}>Add {pet.name}&apos;s weight for pricing</Text>
+                          <Text style={styles.settingsLinkText}>Add {pet.name}&apos;s size for pricing</Text>
                         </Pressable> : null}
                       {notes ? <Text style={styles.petDetail}>Care instructions: {notes}</Text> : null}
                     </>
@@ -972,7 +975,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         ) : (
           <ActivityIndicator color={colors.primary} />
         )}
-        {organizationRequests ? <Text style={styles.helper}>Organization requests are preferences and are not reserved until the provider confirms them.</Text> : null}
         {!organizationRequests && isBackendConfigured && serverSlots.loading && serverSlotsLoaded ? (
           <Text style={styles.helper}>Checking current availability…</Text>
         ) : null}
@@ -1004,7 +1006,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                     accessibilityRole="button" accessibilityState={{ selected: scheduleMode === mode }}
                     onPress={() => { setScheduleMode(mode); setOpenTimeField(null); clearError("timePreference"); }}
                     style={[styles.modeButton, scheduleMode === mode && styles.modeButtonSelected]}>
-                    <Text style={styles.modeText}>{mode === "same" ? "Same time for all" : "Different time per date"}</Text>
+                    <Text style={styles.modeText}>{mode === "same" ? "Same time" : "Set per date"}</Text>
                   </Pressable>)}
                 </View> : null}
                 {scheduleMode === "individual" && selectedDates.length > 1 ? selectedDates.map((date) => <View key={date} style={styles.field}>
@@ -1083,7 +1085,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                     setOpenTimeField(null);
                     clearError("timePreference");
                   }} style={[styles.modeButton, scheduleMode === mode && styles.modeButtonSelected]}>
-                  <Text style={styles.modeText}>{mode === "same" ? "Same time for all" : "Different time per date"}</Text>
+                  <Text style={styles.modeText}>{mode === "same" ? "Same time" : "Set per date"}</Text>
                 </Pressable>)}
               </View> : null}
               {scheduleMode === "individual" && selectedDates.length > 1 ? <>
@@ -1283,8 +1285,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
             {displayedEstimate?.snapshot.pets.map((pet) => {
               const index = petRows.findIndex((row) => row?.id === pet.id);
               return <Text key={pet.id} style={styles.helper}>
-                {selectedPets[index]?.name ?? "Pet"}: {pet.weightKg === null ? "weight unknown"
-                  : `${pet.weightKg} kg`}{pet.classification ? ` · ${pet.classification}` : ""}
+                {selectedPets[index]?.name ?? "Pet"}: {pet.sizeCategory ?? (pet.weightKg === null ? "size not recorded" : `${pet.weightKg} kg`)}{pet.classification ? ` · ${pet.classification}` : ""}
                 {pet.sizeSurchargeCentavos !== null ?
                   ` · size fee ${formatPeso(pet.sizeSurchargeCentavos / 100)}` : ""}
               </Text>;

@@ -62,9 +62,11 @@ export function registerOwnerRoutes(app: Express, pool: pg.Pool) {
         const samePet = prior?.name === pet.name && prior?.petType === pet.petType && prior?.birthday === pet.birthday;
         const priorWeight = samePet ? prior.weightKg ?? null : null;
         const weightKg = pet.weightKg === undefined && samePet ? priorWeight : pet.weightKg ?? null;
+        const sizeCategory = pet.sizeCategory === undefined && samePet
+          ? prior.sizeCategory ?? null : pet.sizeCategory ?? null;
         const weightUpdatedAt = weightKg !== priorWeight ? now
           : samePet ? prior?.weightUpdatedAt ?? null : null;
-        return { ...pet, weightKg, weightUpdatedAt };
+        return { ...pet, weightKg, sizeCategory, weightUpdatedAt };
       });
       await client.query("delete from public.petsy_pets where owner_id = $1 and position >= $2", [accountId, pets.length]);
       for (const [position, pet] of pets.entries()) {

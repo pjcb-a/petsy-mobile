@@ -64,7 +64,8 @@ const estimateSnapshotSchema = z.object({
   dates: z.array(z.iso.date()),
   duration: z.object({ value: z.number().positive(), unit: z.enum(["minute", "hour", "day", "night"]) }).nullable(),
   visitsPerDate: z.number().int().positive().nullable(),
-  pets: z.array(z.object({ id: z.uuid(), weightKg: z.number().positive().nullable() })),
+  pets: z.array(z.object({ id: z.uuid(), weightKg: z.number().positive().nullable(),
+    sizeCategory: z.enum(["Small", "Medium", "Large", "XL/Giant"]).nullable().optional() })),
   lines: z.array(z.object({ amountCentavos: z.number().int().nonnegative().safe() }).passthrough()).min(1),
   totalCentavos: z.number().int().nonnegative().safe(),
 }).passthrough().refine((snapshot) =>
@@ -676,14 +677,15 @@ export function registerBookingRoutes(
               parsedEstimate.data.visitsPerDate !== null && parsedEstimate.data.visitsPerDate !== 1 ||
               duration && durationMinutes !== configuredServiceDuration(bookedService))
             throw new BookingError(409, "The estimate quantity does not match this request.");
-          const selectedRows = await client.query<{ id: string; position: number; profile: { weightKg?: number | null } }>(
+          const selectedRows = await client.query<{ id: string; position: number; profile: { weightKg?: number | null; sizeCategory?: string | null } }>(
             `select id, position, profile from public.petsy_pets
              where owner_id = $1 and position = any($2::integer[]) for share`,
             [userId, selectedPetIndices],
           );
           const matchingPets = selectedRows.rows.length === pets.length &&
             selectedRows.rows.every((row) => parsedEstimate.data.pets.some((pet) =>
-              pet.id === row.id && pet.weightKg === (row.profile.weightKg ?? null)));
+              pet.id === row.id && pet.weightKg === (row.profile.weightKg ?? null) &&
+              (pet.sizeCategory ?? null) === (row.profile.sizeCategory ?? null)));
           if (!matchingPets || parsedEstimate.data.pets.length !== pets.length)
             throw new BookingError(409, "Pet details changed. Refresh the estimate before requesting care.");
           pricingSnapshot = parsedEstimate.data;

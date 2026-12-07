@@ -45,3 +45,9 @@ test("pet weight accepts unknown and positive decimal kilograms only", () => {
   assert.equal(ownerSchema.safeParse({ ...owner, pets: [{ ...owner.pets[0],
     weightKg: 10, weightUpdatedAt: "not-a-date" }] }).success, false);
 });
+
+test("pet size categories accept only the supported weight bands", () => {
+  for (const category of ["Small", "Medium", "Large", "XL/Giant"])
+    assert.equal(ownerSchema.safeParse({ ...owner, pets: [{ ...owner.pets[0], sizeCategory: category }] }).success, true);
+  assert.equal(ownerSchema.safeParse({ ...owner, pets: [{ ...owner.pets[0], sizeCategory: "XXL" }] }).success, false);
+});

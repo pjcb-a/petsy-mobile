@@ -26,6 +26,7 @@ test("API requires a verified token and writes owner data in one transaction", a
   let savedPetProfile: Record<string, unknown> | null = null;
   const petWriteOwnerIds: unknown[] = [];
   const savedWeight = () => savedPetProfile?.weightKg;
+  const savedSizeCategory = () => savedPetProfile?.sizeCategory;
   const client = {
     query: async (sql: string, values?: unknown[]) => {
       queries.push(sql);
@@ -181,20 +182,29 @@ test("API requires a verified token and writes owner data in one transaction", a
     const retainedPet = (await legacyUpdate.json() as { owner: { pets: { weightKg: number; weightUpdatedAt: string }[] } }).owner.pets[0];
     assert.equal(retainedPet.weightKg, 12.5);
     assert.equal(retainedPet.weightUpdatedAt, weightedPet.weightUpdatedAt);
+    const categorized = await fetch(`${base}/v1/me/owner`, {
+      method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...withPhoto, pets: [{ ...withPhoto.pets[0], weightKg: null, sizeCategory: "Medium" }] }),
+    });
+    assert.equal(categorized.status, 200);
+    const categorizedPet = (await categorized.json() as { owner: { pets: { weightKg: number | null; sizeCategory: string }[] } }).owner.pets[0];
+    assert.equal(categorizedPet.weightKg, null);
+    assert.equal(categorizedPet.sizeCategory, "Medium");
+    assert.equal(savedSizeCategory(), "Medium");
     savedRole = "pet_sitter";
     const forbiddenWeight = await fetch(`${base}/v1/me/owner`, {
       method: "PUT", headers: { Authorization: "Bearer valid", "Content-Type": "application/json" },
       body: JSON.stringify({ ...withPhoto, pets: [{ ...withPhoto.pets[0], weightKg: 20 }] }),
     });
     assert.equal(forbiddenWeight.status, 403);
-    assert.equal(savedWeight(), 12.5);
+    assert.equal(savedWeight(), null);
     savedRole = "pet_owner";
-    assert.equal(connects, 3);
+    assert.equal(connects, 4);
     assert.ok(queries.includes("BEGIN"));
     assert.ok(queries.includes("COMMIT"));
     assert.ok(queries.some((sql) => sql.includes("petsy_pets")));
     assert.ok(queries.some((sql) => sql.includes("on conflict (owner_id, position) do update")));
-    assert.deepEqual(petWriteOwnerIds, [accountId, accountId, accountId]);
+    assert.deepEqual(petWriteOwnerIds, [accountId, accountId, accountId, accountId]);
     assert.ok(!queries.some((sql) => sql.includes("update public.petsy_bookings")));
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
