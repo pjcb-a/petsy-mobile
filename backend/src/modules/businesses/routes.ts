@@ -60,12 +60,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
        where is_public
        order by updated_at desc, id`,
     );
-    const businesses = result.rows.map(toBusiness);
-    response.json({ businesses: response.locals.userId ? businesses : businesses.map((business) => ({
-      ...business,
-      imagePaths: null,
-      services: business.services.map((service) => ({ ...service, imagePaths: null })),
-    })) });
+    response.json({ businesses: result.rows.map(toBusiness) });
   });
 
   app.get("/v1/me/business", async (_request, response) => {

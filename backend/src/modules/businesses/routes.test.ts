@@ -87,9 +87,10 @@ test("business API derives ownership and review identity from the verified sessi
     const directory = await fetch(`${base}/v1/businesses`, { headers: { Authorization: "Bearer owner" } });
     assert.deepEqual((await directory.json() as { businesses: { id: string }[] }).businesses.map((business) => business.id), [`business-${businessOwnerId}`]);
     const publicDirectory = await fetch(`${base}/v1/businesses`);
-    const publicBusiness = (await publicDirectory.json() as { businesses: { logoPath: string; imagePaths: null }[] }).businesses[0];
+    const publicBusiness = (await publicDirectory.json() as { businesses: { logoPath: string; imagePaths: string[]; services: { imagePaths: string[] }[] }[] }).businesses[0];
     assert.equal(publicBusiness.logoPath, null);
-    assert.equal(publicBusiness.imagePaths, null);
+    assert.deepEqual(publicBusiness.imagePaths, []);
+    assert.deepEqual(publicBusiness.services[0].imagePaths, []);
 
     const selfReview = await fetch(`${base}/v1/businesses/business-${businessOwnerId}/reviews`, { method: "POST",
       headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
