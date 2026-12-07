@@ -18,7 +18,7 @@ const statusInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("verification"), value: verificationStatusSchema, reason: z.string().trim().min(8).max(1000) }),
   z.object({ kind: z.literal("partnership"), value: partnershipStatusSchema, reason: z.string().trim().min(8).max(1000) }),
   z.object({ kind: z.literal("operational"), value: operationalStatusSchema, reason: z.string().trim().min(8).max(1000) }),
-  z.object({ kind: z.literal("launch"), value: z.boolean(), reason: z.string().trim().min(8).max(1000) }),
+  z.object({ kind: z.literal("launch"), value: z.boolean(), reason: z.string().trim().max(1000).optional() }),
 ]);
 type ApplicationRow = {
   id: string; applicant_id: string; intended_role: "pet_sitter" | "pet_business_owner";
@@ -137,7 +137,10 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         );
         const application = found.rows[0];
         if (!application) throw new AdminActionError(404, "Application unavailable.");
-        if (!canTransitionApplication(application.application_status, parsed.data.status, "admin"))
+        const directSitterDecision = application.intended_role === "pet_sitter" &&
+          application.application_status === "submitted" &&
+          ["approved", "rejected"].includes(parsed.data.status);
+        if (!directSitterDecision && !canTransitionApplication(application.application_status, parsed.data.status, "admin"))
           throw new AdminActionError(409, "That application transition is not allowed.");
         if (parsed.data.status === "approved" &&
           !await providerProfileComplete(client, application.applicant_id, application.intended_role))
@@ -194,6 +197,13 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         );
         const current = found.rows[0];
         const input = parsed.data;
+        if (role === "pet_sitter" && input.kind !== "launch")
+          throw new AdminActionError(403, "Pet Sitter review and public visibility are managed separately.");
+        if (role !== "pet_sitter" && input.kind === "launch" && (!input.reason || input.reason.length < 8))
+          throw new AdminActionError(422, "Explain the launch designation.");
+        const sitterWorkspace = role === "pet_sitter" && input.kind === "launch" && input.value
+          ? await client.query<{ eligible: boolean }>(
+              "select public.petsy_provider_workspace_eligible($1) as eligible", [id]) : null;
         const column = input.kind === "verification" ? "verification_status"
           : input.kind === "partnership" ? "partnership_status"
           : input.kind === "operational" ? "operational_status" : "launch_eligible";
@@ -202,7 +212,10 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         const ready = approved && Boolean(current.onboarding_completed_at) &&
           current.verification_status === "verified" && current.launch_eligible &&
           await providerOperationalProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner");
-        const allowed = input.kind === "verification"
+        const allowed = role === "pet_sitter" && input.kind === "launch"
+          ? previous !== input.value && (input.value === false || sitterWorkspace?.rows[0]?.eligible &&
+              await providerOperationalProfileComplete(client, id, "pet_sitter"))
+          : input.kind === "verification"
           ? canTransitionVerification(current.verification_status, input.value, true)
           : input.kind === "partnership"
             ? canTransitionPartnership(current.partnership_status, input.value, true)
@@ -216,7 +229,8 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         await client.query(`insert into public.petsy_provider_status_audit
           (account_id, admin_id, status_kind, previous_value, next_value, reason)
           values ($1, $2, $3, $4, $5, $6)`,
-        [id, adminId, input.kind, String(previous), String(input.value), input.reason]);
+        [id, adminId, input.kind, String(previous), String(input.value),
+          input.reason || (input.value ? "Enabled public visibility" : "Disabled public visibility")]);
         return { accountId: id, kind: input.kind, value: input.value };
       });
       response.json({ status: result });

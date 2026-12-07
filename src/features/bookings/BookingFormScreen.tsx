@@ -16,6 +16,7 @@ import { isBackendConfigured } from "@/lib/backendConfig";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
 import { usePublicProviderCatalog } from "@/features/sitters/PublicProviderCatalog";
+import { hasBookableSitter } from "@/features/sitters/model";
 
 import { BookingForm } from "./BookingForm";
 
@@ -60,12 +61,14 @@ export function BookingFormScreen({
     <Pressable accessibilityRole="button" onPress={() => router.dismissTo("/sitters")} style={styles.backButton}><Text style={styles.link}>Find sitters</Text></Pressable>
   </Screen>;
 
-  if (sitter.providerClassification === "organization") return <Screen>
-    <Text style={styles.title}>Organization requests are being prepared</Text>
-    <Text style={styles.subtitle}>This provider&apos;s request process will be available when its booking terms and availability are approved.</Text>
+  if (!hasBookableSitter(sitter)) return <Screen>
+    <Text style={styles.title}>Booking details unavailable</Text>
+    <Text style={styles.subtitle}>This provider has not completed bookable services and availability.</Text>
     <Pressable accessibilityRole="button" onPress={() => router.dismissTo({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
       style={styles.backButton}><Text style={styles.link}>Back to provider profile</Text></Pressable>
   </Screen>;
+  const bookingSitter = sitter.providerClassification === "organization"
+    ? { ...sitter, ...sitter.bookingDetails } : sitter;
 
   if (isBackendConfigured && !catalogReady) return <Screen><LoadingState label="Checking current services…" /></Screen>;
   if (catalogServiceId && (!catalogService || !sitter.services.some((service) => service.name === catalogService.name)))
@@ -120,7 +123,7 @@ export function BookingFormScreen({
         <Ionicons name="paw-outline" size={22} color={colors.primary} />
       </View>
 
-      <BookingForm key={sitter.id} sitter={sitter} initialServiceName={catalogService?.name}
+      <BookingForm key={sitter.id} sitter={bookingSitter} initialServiceName={catalogService?.name}
         catalogService={catalogService} catalogAddOns={catalog?.addOns ?? []}
         catalogSizePolicies={catalog?.sizePolicies ?? []}
         catalogManagedNames={catalog?.services.map((service) => service.name) ?? []}

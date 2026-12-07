@@ -61,7 +61,7 @@ export function ProfileSetupScreen() {
   }
   if (!role || restricted) return <Redirect href="/choose-role" />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
-  if (role === "sitter" && providerClassification === "organization")
+  if (role === "sitter" && providerClassification === "organization" && !providerOperational)
     return <ProviderApplicationScreen />;
   if (
     role === "pet-business" &&

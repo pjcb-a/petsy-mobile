@@ -80,7 +80,7 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
         if (!eligibility.rows[0]?.eligible) return 403;
       }
       const saved = await client.query(`update public.petsy_sitter_profiles
-        set profile = $2::jsonb, updated_at = now()
+        set profile = profile || $2::jsonb, updated_at = now()
         where account_id = $1 and provider_classification = 'organization' returning account_id`,
       [accountId, JSON.stringify(parsed.data)]);
       return saved.rows[0] ? 200 : 403;

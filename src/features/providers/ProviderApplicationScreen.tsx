@@ -159,7 +159,9 @@ export function ProviderApplicationScreen() {
     <Pressable accessibilityRole="link" onPress={() => router.push("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.link}>Explore Petsy</Text></Pressable>
     <Text style={styles.eyebrow}>PROVIDER ONBOARDING</Text>
     <Text style={styles.title}>{role === "sitter" ? "Pet Sitter application" : "Pet Business application"}</Text>
-    <Text style={styles.body}>Your provider role is assigned to this account. Your application, verification, and activation are reviewed separately. A saved profile or approved application does not publish your listing by itself.</Text>
+    <Text style={styles.body}>{role === "sitter"
+      ? "Admin approval opens your Pet Sitter workspace. Public visibility is controlled separately."
+      : "Your provider role is assigned to this account. Your application, verification, and activation are reviewed separately. A saved profile or approved application does not publish your listing by itself."}</Text>
     {providerOperational ? <View style={styles.notice}><Text style={styles.body}>Your provider workspace is active.</Text><PrimaryButton label="Open workspace" onPress={() => router.replace(role === "sitter" ? "/sitters/home" : "/business/home")} /></View> : null}
     {loading ? <ActivityIndicator color={colors.primary} /> : null}
     {error ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void refresh(); }} /></View> : null}
@@ -168,7 +170,9 @@ export function ProviderApplicationScreen() {
         <Text style={styles.cardTitle}>Application status: {status.replaceAll("_", " ")}</Text>
         {record.latestReview?.reason ? <Text style={styles.body}>Admin feedback: {record.latestReview.reason}</Text> : null}
         {status === "submitted" || status === "under_review" ? <Text style={styles.body}>Your details are locked while an Admin reviews them. You will receive an update when a decision is recorded.</Text> : null}
-        {status === "approved" ? <Text style={styles.body}>Approved. Verification, operational activation, and launch eligibility must also be completed before public listing or provider operations.</Text> : null}
+        {status === "approved" ? <Text style={styles.body}>{role === "sitter"
+          ? "Approved. Open your workspace to complete services and availability. Admin can then make your listing public."
+          : "Approved. Verification, operational activation, and launch eligibility must also be completed before public listing or provider operations."}</Text> : null}
         {status === "rejected" ? <Text style={styles.body}>This application is closed. Reapplication is not available in the initial V2 lifecycle.</Text> : null}
       </View>
       <Pressable accessibilityRole="button" onPress={() => { void Promise.all([refresh(), refreshRole()]); }} style={styles.back}><Text style={styles.link}>Refresh application and activation status</Text></Pressable>
@@ -222,9 +226,9 @@ export function ProviderApplicationScreen() {
         <Field title="Service coverage (optional)" value={independent.coverage} onChangeText={(coverage) => { setIndependent((current) => ({ ...current, coverage })); setIndependentSaved(false); }} />
         <PrimaryButton label="Save sitter details" busy={busy} disabled={busy} onPress={() => { void saveIndependent(); }} />
       </View> : null}
-      {role === "sitter" && status === "approved" && independentSitter && !hasCompleteSitterProfile(sitter) ? <View style={styles.card}>
+      {role === "sitter" && status === "approved" && !hasCompleteSitterProfile(sitter) ? <View style={styles.card}>
         <Text style={styles.cardTitle}>Prepare your service listing</Text>
-        <Text style={styles.body}>Your application is approved. Complete your services and availability before Admin can activate your workspace.</Text>
+        <Text style={styles.body}>Your application is approved. Complete your services and availability before Admin can make your listing public.</Text>
         <PrimaryButton label="Set up services and availability" onPress={() => router.push("/setup-profile")} />
       </View> : null}
       {editable && role === "pet-business" ? <View style={styles.card}>

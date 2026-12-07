@@ -26,6 +26,7 @@ function requiredRole(method: string, path: string): AccountRole | null {
 
 function requiresProviderOperation(method: string, path: string, role: AccountRole) {
   if (role === "pet_sitter") return path.startsWith("/me/sitter/availability") ||
+    path.startsWith("/me/sitter/occupancy") ||
     path.startsWith("/me/sitter/catalog") ||
     method === "GET" && (path === "/bookings" || path === "/bookings/revision") ||
     method === "PUT" && /^\/bookings\/[^/]+\/status$/.test(path);
@@ -57,8 +58,7 @@ export function createAccountAccess(pool: pg.Pool): RequestHandler {
         return;
       }
       if (requiresProviderOperation(request.method, request.path, role)) {
-        const eligibilityFunction = role === "pet_sitter" &&
-          !request.path.startsWith("/me/sitter/availability")
+        const eligibilityFunction = role === "pet_sitter"
           ? "petsy_provider_workspace_eligible" : "petsy_provider_public_eligible";
         const status = await pool.query<{ eligible: boolean }>(
           `select public.${eligibilityFunction}($1) as eligible`, [userId],

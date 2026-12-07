@@ -101,8 +101,12 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
     );
     if (classification.rows[0]?.provider_classification === "organization") {
-      response.status(403).json({ error: "Organization applicants use their organization profile." });
-      return;
+      const access = await pool.query<{ eligible: boolean }>(
+        "select public.petsy_provider_workspace_eligible($1) as eligible", [accountId]);
+      if (!access.rows[0]?.eligible) {
+        response.status(403).json({ error: "Complete organization review before managing services and availability." });
+        return;
+      }
     }
     if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
       response.status(422).json({ error: "Sitter picture must belong to your account." });
@@ -122,7 +126,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
         );
         if (occupied.rows.length) return { status: 409, sitter: null };
       }
-      const profile = { ...parsed.data,
+      const profile = { ...existing.rows[0]?.profile, ...parsed.data,
         photoPath: parsed.data.photoPath === undefined
           ? existing.rows[0]?.profile.photoPath ?? null : parsed.data.photoPath };
       const saved = await client.query<SitterRow>(
@@ -158,7 +162,8 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        order by (status.partnership_status = 'active_partner') desc,
          sitter.updated_at desc, sitter.account_id`,
     );
-    response.json({ sitters: result.rows.map(toSitter) });
+    response.json({ sitters: result.rows.filter((row) =>
+      sitterSchema.safeParse(row.profile).success).map(toSitter) });
   });
 
   app.get("/v1/sitter-availability", async (_request, response) => {
@@ -172,6 +177,22 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
          and public.petsy_provider_public_eligible(availability.account_id)
          and (availability.closed is not null or availability.time_range is not null or availability.override_type is not null)
        order by availability.account_id, availability.care_date`,
+    );
+    response.json({ availability: result.rows.map((row) => ({
+      sitterId: sitterId(row.account_id), date: row.date, closed: row.closed,
+      range: row.range ?? (row.overrideType === "custom" ? row.ranges?.[0] ?? null : null),
+      ...(row.overrideType ? { overrideType: row.overrideType, ranges: row.ranges } : {}),
+    })) });
+  });
+
+  app.get("/v1/me/sitter/availability", async (_request, response) => {
+    const accountId = response.locals.userId as string;
+    const result = await pool.query<AvailabilityRow>(
+      `select account_id, care_date::text as date, closed, time_range as range,
+         override_type as "overrideType", time_ranges as ranges
+       from public.petsy_sitter_availability
+       where account_id = $1 and care_date >= (now() at time zone 'Asia/Manila')::date
+       order by care_date`, [accountId],
     );
     response.json({ availability: result.rows.map((row) => ({
       sitterId: sitterId(row.account_id), date: row.date, closed: row.closed,

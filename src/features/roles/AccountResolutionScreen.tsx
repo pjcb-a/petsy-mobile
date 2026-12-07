@@ -35,10 +35,11 @@ export function AccountResolutionScreen() {
     ? hasCompleteOwnerProfile(owner) ? marketplaceDestination(intent) : { pathname: "/setup-profile", params: intent }
     : "/home"} />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
+  if (role === "sitter") return <Redirect href={providerOperational ? "/sitters/home" : "/providers/application"} />;
   if (role === "pet-business" && !hasCompleteBusinessProfile(business))
     return <Redirect href="/setup-profile" />;
   if (hasMarketplaceIntent(intent) || !providerOperational) return <Redirect href={"/providers/application" as Href} />;
-  return <Redirect href={role === "sitter" ? "/sitters/home" : "/business/home"} />;
+  return <Redirect href="/business/home" />;
 }
 
 const styles = StyleSheet.create({

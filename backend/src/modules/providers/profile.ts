@@ -4,8 +4,8 @@ import { z } from "zod";
 import { businessSchema } from "../businesses/schema.js";
 import { independentSitterApplicationSchema, sitterSchema } from "../sitters/schema.js";
 
-// Organization applicants supply provider identity without individual sitter
-// capacity, schedule, or prices. Those policies are not approved for launch.
+// Organization applications collect provider identity before the shared sitter
+// service listing and schedule are completed in the approved workspace.
 export const organizationSitterSchema = z.object({
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
@@ -65,9 +65,8 @@ export async function providerOperationalProfileComplete(client: pg.PoolClient, 
   const result = await client.query<{ profile: unknown; provider_classification: string | null }>(
     "select profile, provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId]);
   const row = result.rows[0];
-  return row?.provider_classification === "organization"
-    ? organizationSitterSchema.safeParse(row.profile).success
-    : row?.provider_classification === "independent" && sitterSchema.safeParse(row.profile).success;
+  return (row?.provider_classification === "organization" || row?.provider_classification === "independent") &&
+    sitterSchema.safeParse(row.profile).success;
 }
 
 export async function providerSubmittedInformation(client: pg.PoolClient, accountId: string,

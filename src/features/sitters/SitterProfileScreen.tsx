@@ -20,7 +20,7 @@ import { useRole } from "@/features/roles/RoleStore";
 
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
-import { capacityLabel, experienceLabel, formatPeso, serviceDurationMinutes } from "./model";
+import { capacityLabel, experienceLabel, formatPeso, hasBookableSitter, serviceDurationMinutes } from "./model";
 import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
@@ -57,8 +57,9 @@ export function SitterProfileScreen({
   } = useBookings();
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
-  const canRequest = sitter?.providerClassification === "independent" && (visitor || remoteListing);
-  const legacyBookingAction = catalogReady && !catalogError && !publicCatalog?.services.length;
+  const canRequest = Boolean(sitter && hasBookableSitter(sitter) && (visitor || remoteListing));
+  const legacyBookingAction = catalogReady && !catalogError &&
+    !publicCatalog?.services.some((service) => sitter?.services.some((offered) => offered.name === service.name));
   const [authOpen, setAuthOpen] = useState(false);
   const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>();
   const [showScrollCue, setShowScrollCue] = useState(true);
@@ -243,10 +244,10 @@ export function SitterProfileScreen({
 
       <SitterReviews providerId={publicProviderId} />
 
-      {sitter.providerClassification === "organization" ? <View style={styles.section}>
+      {!hasBookableSitter(sitter) ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Request care from {sitter.name}</Text>
         <View style={styles.copyCard}><Text style={styles.body}>
-          The organization handles individual sitter selection outside Petsy. Request details and availability will appear here after the provider&apos;s booking process is approved.
+          This provider has not completed bookable services and availability.
         </Text></View>
       </View> : visitor ? <><View style={styles.section}>
         <Text style={styles.sectionTitle}>Shared schedule</Text>

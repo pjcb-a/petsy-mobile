@@ -15,11 +15,9 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Screen } from "@/components/ui/Screen";
 import {
   hasCompleteOwnerProfile,
-  hasCompleteSitterProfile,
   useProfiles,
 } from "@/features/profiles/ProfileStore";
 import { colors } from "@/styles/global";
-import { hasOrganizationProviderProfile } from "@/features/sitters/model";
 
 import { useRole, type AppRole } from "./RoleStore";
 import { hasMarketplaceIntent, type MarketplaceIntent } from "./marketplaceIntent";
@@ -48,10 +46,9 @@ function ReadyRoleGate({
   children,
 }: PropsWithChildren<{ forRole: AppRole; intent?: MarketplaceIntent; requireComplete: boolean }>) {
   const { user } = useAuth();
-  const { role, accountId, providerOperational, providerClassification, isReady, error: roleError, retryLoad: retryRole } = useRole();
+  const { role, accountId, providerOperational, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
-    sitter,
     business,
     isReady: profilesReady,
     error: profileError,
@@ -72,7 +69,9 @@ function ReadyRoleGate({
   const continuingOwnerAction = forRole === "owner" && intent && hasMarketplaceIntent(intent);
   if (access === "choose-role") return <Redirect href={continuingOwnerAction ? { pathname: "/choose-role", params: intent } : "/choose-role"} />;
   if (access === "forbidden") return <ForbiddenState description={`This page requires a ${roleLabels[forRole]} account.`} />;
-  if ((forRole === "sitter" || forRole === "pet-business") && !providerOperational)
+  if (forRole === "sitter" && !providerOperational)
+    return <Redirect href={"/providers/application" as import("expo-router").Href} />;
+  if (forRole === "pet-business" && !providerOperational)
     return <ForbiddenState description="Provider operations require completed onboarding, approval, verification, and activation." />;
   if (forRole === "admin") return children;
   if (!profilesReady && !profileError) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;
@@ -98,7 +97,7 @@ function ReadyRoleGate({
     forRole === "owner"
       ? requireComplete && !hasCompleteOwnerProfile(owner)
       : forRole === "sitter"
-        ? providerClassification === "organization" ? !hasOrganizationProviderProfile(sitter) : !hasCompleteSitterProfile(sitter)
+        ? false
         : !hasCompleteBusinessProfile(business)
   )
     return <Redirect href={continuingOwnerAction ? { pathname: "/setup-profile", params: intent } : "/setup-profile"} />;

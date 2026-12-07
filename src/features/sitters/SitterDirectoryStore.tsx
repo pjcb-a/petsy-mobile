@@ -46,13 +46,23 @@ function toListing(item: SavedProvider): Sitter | null {
     const organization = profile as OrganizationProfile;
     const services = Array.isArray(organization.services)
       ? organization.services.filter((service) => typeof service.name === "string" && typeof service.description === "string") : [];
+    const full = hasCompleteSitterProfile(organization as SitterProfile)
+      ? (organization as SitterProfile).listing : null;
     return { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate,
       websiteUrl: organization.websiteUrl, facebookUrl: organization.facebookUrl,
       name: organization.name, imageUri: organization.imageUri,
       initials: organization.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
       area: organization.address, city: "", experience: organization.description,
-      coverage: organization.coverage, careTypes: catalogNames.length ? catalogNames : services.map((service) => service.name),
-      petTypes: catalogPetTypes, services };
+      coverage: organization.coverage, careTypes: catalogNames.length ? catalogNames :
+        (full?.services ?? services).map((service) => service.name),
+      petTypes: catalogPetTypes.length ? catalogPetTypes : full?.petTypes,
+      services: full?.services ?? services,
+      ...(full ? { bookingDetails: {
+        experienceYears: full.experienceYears, experienceYearsPlus: full.experienceYearsPlus,
+        careApproach: full.careApproach, maxPets: full.maxPets, maxPetsPlus: full.maxPetsPlus,
+        longStayNights: full.longStayNights, introAvailable: full.introAvailable,
+        petTypes: full.petTypes, services: full.services,
+      } } : {}) };
   }
   if (providerClassification !== "independent" || !hasCompleteSitterProfile(profile as SitterProfile)) return null;
   const independent = profile as SitterProfile;
@@ -130,8 +140,9 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
   const sitters = useMemo(() => {
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const ownMetadata = remote.find((item) => item.id === ownServerId);
-    const own = providerOperational && providerClassification === "independent" && sitter && hasCompleteSitterProfile(sitter)
-      ? toListing({ id: CURRENT_SITTER_ID, profile: sitter, providerClassification: "independent",
+    const own = providerOperational && (providerClassification === "independent" || providerClassification === "organization") &&
+      sitter && hasCompleteSitterProfile(sitter)
+      ? toListing({ id: CURRENT_SITTER_ID, profile: sitter, providerClassification,
         verificationStatus: ownMetadata?.verificationStatus, partnershipStatus: ownMetadata?.partnershipStatus }) : null;
     if (!accountId) return remote.map(toListing).filter((item): item is Sitter => item !== null);
     const listings = remote.map((item) => item.id === ownServerId
