@@ -5,7 +5,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteBusinessProfile } from "@/features/businesses/model";
-import { hasCompleteOwnerProfile, hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { hasCompleteOwnerProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, spacing } from "@/styles/global";
 
 import { marketplaceDestination, validMarketplaceIntent, hasMarketplaceIntent } from "./marketplaceIntent";
@@ -15,8 +15,8 @@ export function AccountResolutionScreen() {
   const params = useLocalSearchParams<{ bookingSitterId?: string; bookingServiceId?: string; inquiryBusinessId?: string }>();
   const intent = validMarketplaceIntent(params);
   const { user, isReady: authReady, signOut } = useAuth();
-  const { role, restricted, providerOperational, providerClassification, isReady, error, retryLoad } = useRole();
-  const { owner, sitter, business, isReady: profilesReady } = useProfiles();
+  const { role, restricted, providerOperational, isReady, error, retryLoad } = useRole();
+  const { owner, business, isReady: profilesReady } = useProfiles();
 
   if (!authReady || !isReady || role && role !== "admin" && !profilesReady)
     return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
@@ -35,8 +35,7 @@ export function AccountResolutionScreen() {
     ? hasCompleteOwnerProfile(owner) ? marketplaceDestination(intent) : { pathname: "/setup-profile", params: intent }
     : "/home"} />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
-  if ((role === "sitter" && providerClassification === "independent" && !hasCompleteSitterProfile(sitter)) ||
-      (role === "pet-business" && !hasCompleteBusinessProfile(business)))
+  if (role === "pet-business" && !hasCompleteBusinessProfile(business))
     return <Redirect href="/setup-profile" />;
   if (hasMarketplaceIntent(intent) || !providerOperational) return <Redirect href={"/providers/application" as Href} />;
   return <Redirect href={role === "sitter" ? "/sitters/home" : "/business/home"} />;

@@ -29,6 +29,7 @@ import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { pickProfileImage } from "./pickProfileImage";
 import { ProfileImageField } from "./ProfileImage";
+import { isValidEmail } from "./email";
 
 import { PetSelectField, type PetOption } from "./PetSelectField";
 import {
@@ -202,6 +203,9 @@ function ReadySitterProfileForm({
   const [name, setName] = useState(source?.name || registeredName);
   const [address, setAddress] = useState(source?.address ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
+  const [contactEmail, setContactEmail] = useState(source?.contactEmail ?? "");
+  const [contactPhone, setContactPhone] = useState(source?.contactPhone ?? "");
+  const [coverage, setCoverage] = useState(source?.coverage ?? "");
   const [websiteUrl, setWebsiteUrl] = useState(source?.websiteUrl ?? "");
   const [facebookUrl, setFacebookUrl] = useState(source?.facebookUrl ?? "");
   const [imageUri, setImageUri] = useState(source?.imageUri ?? null);
@@ -327,6 +331,12 @@ function ReadySitterProfileForm({
       nextErrors.address = "Enter an address between 5 and 200 characters.";
     if (description.trim().length < 20 || description.trim().length > 1000)
       nextErrors.description = "Describe your care in 20–1,000 characters.";
+    if (contactEmail.trim() && !isValidEmail(contactEmail.trim()))
+      nextErrors.contactEmail = "Enter a valid contact email or leave this blank.";
+    if (contactPhone.trim() && (contactPhone.trim().length < 7 || contactPhone.trim().length > 30))
+      nextErrors.contactPhone = "Enter a phone number from 7 to 30 characters or leave this blank.";
+    if (coverage.trim().length > 200)
+      nextErrors.coverage = "Keep the service coverage under 200 characters.";
     if (careApproach.trim().length > 500)
       nextErrors.careApproach = "Keep your care approach under 500 characters.";
     if (
@@ -427,6 +437,9 @@ function ReadySitterProfileForm({
         name: name.trim(),
         address: address.trim(),
         description: description.trim(),
+        contactEmail: contactEmail.trim() || undefined,
+        contactPhone: contactPhone.trim() || undefined,
+        coverage: coverage.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
         facebookUrl: facebookUrl.trim() || undefined,
         imageUri,
@@ -473,7 +486,7 @@ function ReadySitterProfileForm({
           {afterSave ? "Application" : editing ? "Sitter home" : "Settings"}
         </Text>
       </Pressable>
-      <Text style={styles.eyebrow}>{afterSave ? "SITTER APPLICATION" : "YOUR PUBLIC LISTING"}</Text>
+      <Text style={styles.eyebrow}>{afterSave ? "INDEPENDENT PET SITTER APPLICATION" : "INDEPENDENT PET SITTER LISTING"}</Text>
       <Text style={styles.title}>
         {editing ? "Edit your sitter profile" : "Set up your sitter profile"}
       </Text>
@@ -481,6 +494,7 @@ function ReadySitterProfileForm({
         {afterSave ? "These details remain private until your application is approved and the provider is activated."
           : "These details appear in your card and help owners decide whether you are a good fit."}
       </Text>
+      {afterSave ? <Text style={styles.subtitle}>Complete your service listing and availability before Admin activates your workspace. No documents are required in this pilot setup.</Text> : null}
       {isBackendConfigured ? <Text style={styles.subtitle}>
         Your listing, calendar, and booking requests sync with your account.
       </Text> : null}
@@ -528,6 +542,12 @@ function ReadySitterProfileForm({
           multiline
           error={errors.description}
         />
+        <Field label="Contact email (optional)" value={contactEmail} onChange={setContactEmail}
+          placeholder="you@example.com" error={errors.contactEmail} />
+        <Field label="Contact phone (optional)" value={contactPhone} onChange={setContactPhone}
+          placeholder="Your preferred contact number" error={errors.contactPhone} />
+        <Field label="Service coverage (optional)" value={coverage} onChange={setCoverage}
+          placeholder="Areas where you provide care" error={errors.coverage} />
         <Field label="Website (optional, https://)" value={websiteUrl} onChange={setWebsiteUrl} placeholder="https://example.com" />
         <Field label="Facebook page (optional, https://)" value={facebookUrl} onChange={setFacebookUrl} placeholder="https://www.facebook.com/..." />
         <PetSelectField

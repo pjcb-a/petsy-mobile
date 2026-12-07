@@ -1,6 +1,6 @@
 # Petsy V2 specification
 
-**Status:** Approved V2 rules and Phases 02–08E are staged in code. PS.1 approves public independent and organization Pet Sitter signup; PS.2 adds its shared entry path and migration `0026`. Coordinated migration rollout and live signup verification remain outstanding. Local tests do not establish production readiness. Pet Nanny organization requests remain unavailable. Pet Nanny pricing, availability, capacity, cancellation, and response policies remain open.
+**Status:** Approved V2 rules and Phases 02–08E are staged in code. PS.1–PS.4 add public sitter signup, classification-specific pilot setup, and shared Admin review; migration `0026` and live signup verification remain outstanding. Local tests do not establish production readiness. Pet Nanny organization requests remain unavailable. Pet Nanny pricing, availability, capacity, cancellation, and response policies remain open.
 
 [Service and pricing](requirements/service-and-pricing.md) is the authoritative direct provider-pricing policy. [Acceptance](planning/acceptance.md) records verified versus blocked behavior; [progress](planning/progress.md) is the compact handoff.
 

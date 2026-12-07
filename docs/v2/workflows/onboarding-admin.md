@@ -1,6 +1,6 @@
 # Provider onboarding and Admin oversight
 
-**Target workflow.** The two provider roles have separate forms and review criteria. Admin review and business registration paths are staged in code, but not verified against migrated Supabase accounts. Exact evidence requirements, review service levels, and exceptional role-correction procedure await operational definition.
+**Target workflow.** The two provider roles have separate forms and review criteria. Admin review and registration paths are staged in code, but not verified against migrated Supabase accounts. Pilot setup does not collect documents; future evidence standards, review service levels, and exceptional role-correction procedure await operational definition.
 
 The exact application, verification, partnership, and operational states, transitions, defaults, and activation conditions are in [provider statuses](../requirements/provider-statuses.md). Existing ambiguous accounts stay restricted until authorized resolution.
 
@@ -16,6 +16,7 @@ The exact application, verification, partnership, and operational states, transi
 `Role-specific draft → required onboarding complete → submitted for review → Admin decision → authorized operation and public profile`
 
 - Pet Sitter onboarding collects the information required for a sitter provider. The classification is independent or organization; Pet Nanny uses organization. Pet Business Owner onboarding is separate and uses business-specific requirements.
+- During the pilot, independent sitters and organizations enter their own profile and optional contact details through the classification-specific setup path. No verification documents, rates, or availability are required to submit the sitter application. Admin still reviews the submitted profile and controls application approval, verification, partnership, and activation. Independent sitters must complete their full service listing and availability before activation.
 - Organization applicants provide organization name, address, and description for review. They are not asked for individual worker lists, per-worker availability, or individual sitter pricing. Approval alone does not make this basic profile publicly bookable; the unresolved organization booking policy must be settled first.
 - Until both required onboarding and authorization are satisfied, the account can access only the onboarding/status experience, not its operational dashboard. Its profile is not publicly listed.
 - Admin reviews the submitted provider under server-side Admin authorization. The decision and actor are recorded. Rejection, suspension, or a request for changes must keep operational and publication gates closed unless later policy explicitly permits otherwise.

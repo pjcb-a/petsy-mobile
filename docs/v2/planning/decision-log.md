@@ -99,3 +99,7 @@ Resolve each open item by adding a dated decision and updating the affected requ
 ## PS.1 registration decision (2026-12-07)
 
 Public independent and organization Pet Sitter signup is approved through one `pet_sitter` account path with explicit provider classification. Pet Nanny uses the ordinary organization path. Admin provisioning is optional; Admin review, verification, operational activation, public eligibility, single-role identity, and duplicate-email restrictions remain. This supersedes the Phase 05 closed-sitter policy and resolves O-05/O-09 for registration; provider evidence standards remain open under O-06. Organization booking policy O-01–O-04/O-08 remains unresolved.
+
+## PS.3 pilot setup decision (2026-12-07)
+
+For the pilot, sitter applicants enter basic provider identity, location, description, and optional contact details without submitting verification documents, service rates, or availability during the application. An independent sitter must complete the existing service listing and availability before operational activation. Admin approval remains required and does not itself grant verification, partnership, operation, or public listing. Document types, secure upload, and retention are deferred; do not present them as current setup requirements.

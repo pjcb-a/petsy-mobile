@@ -2,7 +2,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { businessSchema } from "../businesses/schema.js";
-import { sitterSchema } from "../sitters/schema.js";
+import { independentSitterApplicationSchema, sitterSchema } from "../sitters/schema.js";
 
 // Organization applicants supply provider identity without individual sitter
 // capacity, schedule, or prices. Those policies are not approved for launch.
@@ -10,7 +10,11 @@ export const organizationSitterSchema = z.object({
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
+  representativeName: z.string().trim().min(2).max(80).optional(),
+  contactEmail: z.email().optional(),
+  contactPhone: z.string().trim().min(7).max(30).optional(),
   coverage: z.string().trim().max(200).optional(),
+  petTypes: z.array(z.enum(["Dogs", "Cats", "Other animals"])).max(3).optional(),
   photoPath: z.string().trim().min(1).nullable().optional(),
   websiteUrl: z.string().trim().url().startsWith("https://").optional(),
   facebookUrl: z.string().trim().url().startsWith("https://").optional(),
@@ -21,6 +25,7 @@ export const organizationSitterSchema = z.object({
     "Service names must be distinct").optional(),
 });
 export type OrganizationSitterInput = z.infer<typeof organizationSitterSchema>;
+export const organizationSitterDraftSchema = organizationSitterSchema.partial();
 
 export async function providerProfileLocked(pool: pg.Pool, accountId: string) {
   const result = await pool.query<{ locked: boolean }>(
@@ -39,7 +44,7 @@ export async function providerProfileComplete(client: pg.PoolClient, accountId: 
     const row = result.rows[0];
     return row?.provider_classification === "organization"
       ? organizationSitterSchema.safeParse(row.profile).success
-      : row?.provider_classification === "independent" && sitterSchema.safeParse(row.profile).success;
+      : row?.provider_classification === "independent" && independentSitterApplicationSchema.safeParse(row.profile).success;
   }
   const result = await client.query<{
     name: string; description: string; address: string; image_paths: string[] | null;
@@ -52,6 +57,17 @@ export async function providerProfileComplete(client: pg.PoolClient, accountId: 
     services: (Array.isArray(business.services) ? business.services : []).map((service) => ({ ...service as object,
       imageUris: [], imagePaths: (service as { imagePaths?: string[] }).imagePaths ?? [] })),
   }).success);
+}
+
+export async function providerOperationalProfileComplete(client: pg.PoolClient, accountId: string,
+  role: "pet_sitter" | "pet_business_owner") {
+  if (role !== "pet_sitter") return providerProfileComplete(client, accountId, role);
+  const result = await client.query<{ profile: unknown; provider_classification: string | null }>(
+    "select profile, provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId]);
+  const row = result.rows[0];
+  return row?.provider_classification === "organization"
+    ? organizationSitterSchema.safeParse(row.profile).success
+    : row?.provider_classification === "independent" && sitterSchema.safeParse(row.profile).success;
 }
 
 export async function providerSubmittedInformation(client: pg.PoolClient, accountId: string,

@@ -93,6 +93,9 @@ export type SitterProfile = {
   name: string;
   address: string;
   description: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  coverage?: string;
   websiteUrl?: string;
   facebookUrl?: string;
   imageUri?: string | null;

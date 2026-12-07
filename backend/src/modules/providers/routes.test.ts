@@ -12,6 +12,7 @@ const ids = {
   owner: "11111111-1111-4111-8111-111111111111",
   business: "22222222-2222-4222-8222-222222222222",
   organization: "33333333-3333-4333-8333-333333333333",
+  independent: "44444444-4444-4444-8444-444444444444",
 };
 const config: BackendConfig = {
   databaseUrl: "postgresql://user:password@localhost:5432/petsy",
@@ -23,6 +24,8 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
   const applications = new Map<string, { id: string; application_status: string;
     submitted_information: Record<string, unknown>; submitted_at: Date | null; updated_at: Date }>();
   let organizationProfile: Record<string, unknown> = {};
+  const independentProfile = { name: "Test Independent Sitter", address: "123 Test Street",
+    description: "I provide careful pet sitting in the pilot area." };
   let organizationOperational = false;
   let sequence = 0;
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: Record<string, unknown>[] }> => {
@@ -33,9 +36,10 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
     }] };
     if (sql.includes("petsy_provider_workspace_eligible")) return { rows: [{ eligible: organizationOperational }] };
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("provider_classification"))
-      return { rows: accountId === ids.organization ? [{ provider_classification: "organization", profile: organizationProfile }] : [] };
+      return { rows: accountId === ids.organization ? [{ provider_classification: "organization", profile: organizationProfile }]
+        : accountId === ids.independent ? [{ provider_classification: "independent", profile: independentProfile }] : [] };
     if (sql.includes("select profile as information from public.petsy_sitter_profiles"))
-      return { rows: [{ information: organizationProfile }] };
+      return { rows: [{ information: accountId === ids.independent ? independentProfile : organizationProfile }] };
     if (sql.includes("jsonb_build_object") && sql.includes("from public.petsy_businesses"))
       return { rows: [{ information: { name: "Example Business", address: "123 Test Street" } }] };
     if (sql.includes("select name, description, address, image_paths")) return { rows: [{
@@ -54,6 +58,7 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
       return { rows: [{ ...application }] };
     }
     if (sql.includes("update public.petsy_sitter_profiles")) {
+      if (accountId !== ids.organization) return { rows: [] };
       organizationProfile = JSON.parse(values[1] as string) as Record<string, unknown>;
       return { rows: [{ account_id: accountId }] };
     }
@@ -90,9 +95,17 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
 
     assert.equal((await call(ids.organization, "/provider-application", "POST")).status, 201);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 422);
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", { name: "Draft Care" })).status, 200);
+    assert.equal(organizationProfile.name, "Draft Care");
+    assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 422);
     const details = { name: "Test Pet Care Organization", address: "123 Test Street",
       description: "A mock organization providing pet sitting care.",
-      coverage: "Test service area", services: [{ name: "Pet visits", description: "Scheduled visits for pets." }] };
+      representativeName: "Test Representative", contactEmail: "contact@example.test",
+      coverage: "Test service area", petTypes: ["Dogs", "Cats"],
+      services: [{ name: "Pet visits", description: "Scheduled visits for pets." }] };
+    assert.equal((await call(ids.organization, "/provider-organization", "PUT", {
+      ...details, contactEmail: "invalid-email",
+    })).status, 422);
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", {
       ...details, photoPath: `sitter/${ids.owner}/other.jpg`,
     })).status, 422);
@@ -103,6 +116,7 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
     assert.deepEqual(organizationProfile.services, details.services);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 200);
     assert.equal(applications.get(ids.organization)?.submitted_information.name, "Test Pet Care Organization");
+    assert.equal(applications.get(ids.organization)?.submitted_information.representativeName, "Test Representative");
     applications.get(ids.organization)!.application_status = "under_review";
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 409);
     applications.get(ids.organization)!.application_status = "changes_requested";
@@ -116,6 +130,11 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
     assert.equal((await call(ids.organization, "/provider-organization", "PUT", details)).status, 200);
     assert.equal(applications.get(ids.organization)?.submitted_information.description, corrected.description);
     assert.equal((await call(ids.owner, "/provider-organization", "PUT", details)).status, 403);
+    assert.equal((await call(ids.independent, "/provider-application", "POST")).status, 201);
+    assert.equal((await call(ids.independent, "/provider-organization", "PUT", details)).status, 403);
+    assert.equal((await call(ids.independent, "/provider-application/submit", "PUT")).status, 200);
+    assert.equal(applications.get(ids.independent)?.submitted_information.name, independentProfile.name);
+    assert.equal("listing" in applications.get(ids.independent)!.submitted_information, false);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

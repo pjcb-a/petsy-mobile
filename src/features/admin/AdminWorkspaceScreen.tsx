@@ -245,7 +245,7 @@ function AdminWorkspaceContent({ section }: { section: Section }) {
           {dashboard && (section === "sitters" || section === "businesses") ? (
             <>
             {section === "sitters" ? <Text style={styles.note}>
-              Pet Sitter organizations, including Pet Nanny, use restricted account provisioning. Review their application, verification, partnership, and activation separately.
+              Independent sitters and pet sitting organizations register through the same Pet Sitter path. Review each application, verification, partnership, and activation separately.
             </Text> : null}
             <TextInput accessibilityLabel="Search providers" placeholder="Search provider, classification, or status"
               value={query} onChangeText={setQuery} style={styles.input} />
@@ -482,6 +482,17 @@ function ApplicationCard({ item }: { item: Application }) {
           <Text style={styles.meta}>
             Address: {item.sitter_profile?.address ?? "Not recorded"}
           </Text>
+          {typeof item.submitted_information?.representativeName === "string" ?
+            <Text style={styles.meta}>Representative: {item.submitted_information.representativeName}</Text> : null}
+          {typeof item.submitted_information?.coverage === "string" ?
+            <Text style={styles.meta}>Coverage: {item.submitted_information.coverage}</Text> : null}
+          {typeof item.submitted_information?.contactEmail === "string" ?
+            <Text style={styles.meta}>Contact email: {item.submitted_information.contactEmail}</Text> : null}
+          {typeof item.submitted_information?.contactPhone === "string" ?
+            <Text style={styles.meta}>Contact phone: {item.submitted_information.contactPhone}</Text> : null}
+          {Array.isArray(item.submitted_information?.petTypes) ?
+            <Text style={styles.meta}>Pet types: {item.submitted_information.petTypes
+              .filter((type): type is string => typeof type === "string").join(", ") || "Not selected"}</Text> : null}
           <Text style={styles.meta}>Services: {item.sitter_profile?.listing?.services
             ?.map((service) => service.name).join(", ") ||
             (Array.isArray(item.submitted_information?.services) ? item.submitted_information.services

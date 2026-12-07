@@ -36,6 +36,8 @@ This is dependency order, not a claim that a phase is implemented. [Acceptance](
 | 09D — Release readiness | Reconcile specifications with staged code, run final checks, preserve historical audits, document the SQL Editor sequence, and state blocked release gates. |
 | PS.1 — Registration policy | Approve public independent and organization Pet Sitter signup through one role and onboarding path; preserve Admin review and optional trusted provisioning. |
 | PS.2 — Shared sitter registration | Extend the Auth insertion role rule, classification setup, shared signup form, provider entry, and account-status redirects; verify duplicate-email and operational gates against migrated Supabase before release. |
+| PS.3 — Classification-based sitter setup | Reuse the existing Pet Sitter setup and application screens for independent and organization profiles. Collect basic pilot profile and optional contact details without document uploads, rates, or availability at application submission; keep classification fixed after registration and allow draft edits. Independent sitters complete their full listing and availability before activation. |
+| PS.4 — Sitter review and activation | Use the shared Admin queue, application transitions, status actions, audit trail, and notifications for both classifications. Keep approval, verification, partnership, operation, and publication as separate gates. |
 | Later — Hybrid expansion | Expand provider operations only after remaining pricing and organization booking policy decisions. |
 
 Cross-platform regression, access-control testing, data migration verification, and live service checks belong at each implementation milestone. Phase 00 changes no application behavior.

@@ -21,18 +21,27 @@ test("sitter route saves only for the verified sitter account and returns direct
   const writes: unknown[][] = [];
   let booked = false;
   let draftProfile = true;
+  let applicationStatus = "draft";
+  let savedDraft: Record<string, unknown> = {};
   let effectiveCentavos = 50000; // Hypothetical test rate, not a production provider price.
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: values?.[0] === sitterId ? "pet_sitter" : "pet_owner", migration_resolution_required: false }] };
     if (sql.includes("from public.petsy_booking_occupancy")) return { rows: booked ? [{ care_date: "2026-11-02" }] : [] };
+    if (sql.includes("from public.petsy_provider_applications"))
+      return { rows: [{ application_status: applicationStatus }] };
+    if (sql.includes("update public.petsy_sitter_profiles")) {
+      if (values?.[0] !== sitterId) return { rows: [] };
+      savedDraft = { ...savedDraft, ...JSON.parse(values[1] as string) as Record<string, unknown> };
+      return { rows: [{ profile: savedDraft }] };
+    }
     if (sql.includes("insert into public.petsy_sitter_profiles")) {
       writes.push(values ?? []);
       draftProfile = false;
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
     }
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_public_eligible"))
-      return { rows: [{ account_id: sitterId, profile: validSitter,
+      return { rows: [{ account_id: sitterId, profile: { ...validSitter, contactEmail: "private@example.test" },
         provider_classification: "independent", verification_status: "verified",
         partnership_status: "non_partner",
         catalog: { ...petNannyCatalogFixture, providerId: sitterId, source: "authorized",
@@ -54,12 +63,26 @@ test("sitter route saves only for the verified sitter account and returns direct
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
+    const draftBody = { name: "Pilot Sitter", address: "123 Test Street",
+      description: "I provide thoughtful care for cats and dogs." };
+    const saveDraft = (token: string, body: unknown) => fetch(`${base}/v1/me/sitter/draft`, {
+      method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await saveDraft("owner", draftBody)).status, 403);
+    assert.equal((await saveDraft("sitter", { ...draftBody, contactEmail: "invalid" })).status, 422);
+    assert.equal((await saveDraft("sitter", draftBody)).status, 200);
+    assert.equal(savedDraft.name, draftBody.name);
+    applicationStatus = "under_review";
+    assert.equal((await saveDraft("sitter", { ...draftBody, name: "Changed" })).status, 409);
+    assert.equal(savedDraft.name, draftBody.name);
     const anonymous = await fetch(`${base}/v1/sitters`);
     assert.equal(anonymous.status, 200);
     const publicProfile = await anonymous.json() as { sitters: { profile: { address: string };
       catalogServices: { name: string; petTypes: string[] }[];
       advertisedRate: { price: { amountCentavos: number } } }[] };
     assert.equal(publicProfile.sitters[0].profile.address, "Naga City");
+    assert.equal("contactEmail" in publicProfile.sitters[0].profile, false);
     assert.equal(publicProfile.sitters[0].advertisedRate.price.amountCentavos, 50000);
     assert.deepEqual(publicProfile.sitters[0].catalogServices,
       [{ name: petNannyCatalogFixture.services[0].name, petTypes: ["Dog"] }]);

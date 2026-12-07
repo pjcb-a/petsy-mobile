@@ -5,7 +5,7 @@ import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateCl
 import { inTransaction } from "../../infrastructure/db.js";
 import { providerProfileLocked, type OrganizationSitterInput } from "../providers/profile.js";
 import { providerCatalogSchema } from "../catalog/model.js";
-import { sitterSchema, type SitterInput } from "./schema.js";
+import { sitterDraftSchema, sitterSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
 type PublicSitterRow = { account_id: string; profile: SitterInput | OrganizationSitterInput;
@@ -40,7 +40,8 @@ const toSitter = (row: PublicSitterRow) => ({
     return service ? { price: service.advertisedPrice, basis: service.advertisedBasis } : null;
   })(),
   profile: {
-    ...row.profile,
+    ...Object.fromEntries(Object.entries(row.profile).filter(([key]) =>
+      !["contactEmail", "contactPhone", "representativeName"].includes(key))),
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
   },
 });
@@ -61,6 +62,28 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
       [accountId],
     );
     response.json({ sitter: result.rows[0]?.profile ?? null });
+  });
+
+  app.put("/v1/me/sitter/draft", async (request, response) => {
+    const parsed = sitterDraftSchema.safeParse(request.body);
+    if (!parsed.success) { response.status(422).json({ error: "Review the sitter draft details." }); return; }
+    const accountId = response.locals.userId as string;
+    const result = await inTransaction(pool, async (client) => {
+      const application = await client.query<{ application_status: string }>(
+        `select application_status from public.petsy_provider_applications
+         where applicant_id = $1 order by created_at desc limit 1 for update`, [accountId]);
+      if (!application.rows[0] || !["draft", "changes_requested"].includes(application.rows[0].application_status))
+        return { status: 409, sitter: null };
+      const saved = await client.query<{ profile: unknown }>(
+        `update public.petsy_sitter_profiles set profile = profile || $2::jsonb, updated_at = now()
+         where account_id = $1 and provider_classification = 'independent' returning profile`,
+        [accountId, JSON.stringify(parsed.data)]);
+      return { status: saved.rows[0] ? 200 : 403, sitter: saved.rows[0]?.profile ?? null };
+    });
+    response.status(result.status).json(result.status === 200 ? { sitter: result.sitter } : {
+      error: result.status === 409 ? "This application cannot be edited now." :
+        "An independent Pet Sitter account is required.",
+    });
   });
 
   app.put("/v1/me/sitter", async (request, response) => {

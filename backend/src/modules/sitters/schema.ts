@@ -102,10 +102,30 @@ const listing = z.object({
 
 const photoPath = z.string().regex(/^sitter\/[0-9a-f-]{36}\/[a-z0-9-]{10,64}\.(jpg|png|webp|heic)$/);
 
+export const sitterDraftSchema = z.object({
+  name: z.string().trim().max(80),
+  address: z.string().trim().max(200),
+  description: z.string().trim().max(1000),
+  contactEmail: z.union([z.literal(""), z.email()]).optional(),
+  contactPhone: z.string().trim().max(30).refine((value) => !value || value.length >= 7).optional(),
+  coverage: z.string().trim().max(200).optional(),
+  websiteUrl: z.union([z.literal(""), z.url().startsWith("https://")]).optional(),
+  facebookUrl: z.union([z.literal(""), z.url().startsWith("https://")]).optional(),
+});
+
+export const independentSitterApplicationSchema = sitterDraftSchema.extend({
+  name: z.string().trim().min(2).max(80),
+  address: z.string().trim().min(5).max(200),
+  description: z.string().trim().min(20).max(1000),
+});
+
 export const sitterSchema = z.object({
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
+  contactEmail: z.email().optional(),
+  contactPhone: z.string().trim().min(7).max(30).optional(),
+  coverage: z.string().trim().max(200).optional(),
   photoPath: photoPath.nullish(),
   websiteUrl: z.string().trim().url().startsWith("https://").optional(),
   facebookUrl: z.string().trim().url().startsWith("https://").optional(),

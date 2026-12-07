@@ -159,3 +159,10 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] PS.1: approve public independent and organization Pet Sitter signup while preserving single-role identities, Admin review, and activation gates.
 - [x] PS.2 staged code: the shared signup form requires classification, the Auth insertion migration assigns one `pet_sitter` role and creates an unpublished classified profile, and the existing application flow handles onboarding. No Pet Nanny-specific registration or public Admin signup is added.
 - [ ] PS.2 live gate: apply `0026` after `0025` with the matching frontend, then verify new and duplicate-email signup, email confirmation, both classifications, application/status redirects, Admin review, blocked operations, and mobile/web layout against migrated Supabase.
+
+## PS.3–PS.4 — Pilot sitter setup and shared review
+
+- [x] Independent and organization applicants retain one Pet Sitter role and can save basic profile drafts without document uploads.
+- [x] Independent application approval does not permit operational activation without a complete service listing and availability.
+- [x] Both classifications use the existing Admin review queue, correction process, status actions, audit, and notifications.
+- [ ] Verify drafts, submission, review, activation, and access gates with real migrated Supabase accounts on mobile and web.
