@@ -36,10 +36,13 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     }
     if (sql.includes("petsy_provider_workspace_eligible"))
       return { rows: [{ eligible: values?.[0] !== otherId }] };
-    if (sql.includes("join lateral") && sql.includes("petsy_provider_public_eligible")) {
+    if (sql.includes("join lateral") && sql.includes("petsy_provider_listing_eligible")) {
       const catalog = catalogs.get(values?.[0] as string);
-      return { rows: catalog && values?.[0] === sitterId ? [{ catalog, profile: validSitter,
-        provider_classification: "independent" }] : [] };
+      return { rows: catalog && (values?.[0] === sitterId || values?.[0] === organizationId)
+        ? [{ catalog, profile: values?.[0] === sitterId ? validSitter : {
+          name: "Pilot Organization", address: "123 Test Street",
+          description: "A pilot pet care organization." },
+          provider_classification: values?.[0] === sitterId ? "independent" : "organization" }] : [] };
     }
     if (sql.includes("join public.petsy_sitter_profiles"))
       return { rows: values?.[0] === sitterId || values?.[0] === organizationId
@@ -164,10 +167,16 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
       amountCentavos: -1, billingBasis: ["pet"], petTypes: ["Dog"] };
     assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(invalidExtra, 5))).status, 422);
     assert.equal(catalogs.get(sitterId)?.version, 5);
-    assert.equal((await request("/v1/me/sitter/catalog", "organization", "PUT", body(fixture))).status, 200);
+    const organizationCatalog = { ...published, providerId: organizationId, version: 1 };
+    assert.equal((await request("/v1/me/sitter/catalog", "organization", "PUT", body(organizationCatalog))).status, 200);
     assert.equal(catalogs.get(organizationId)?.providerId, organizationId);
     assert.equal(catalogs.get(organizationId)?.version, 1);
-    assert.equal((await fetch(`${base}/v1/sitters/sitter-${organizationId}/catalog`)).status, 404);
+    const organizationPublic = await fetch(`${base}/v1/sitters/sitter-${organizationId}/catalog`);
+    assert.equal(organizationPublic.status, 200);
+    const organizationResult = await organizationPublic.json() as { catalog: {
+      services: { bookingAvailable: boolean }[] } };
+    assert.equal(organizationResult.catalog.services.length, 1);
+    assert.equal(organizationResult.catalog.services[0].bookingAvailable, false);
     assert.equal((await fetch(`${base}/v1/sitters/sitter-${otherId}/catalog`)).status, 404);
     assert.equal(queries.some((sql) => sql.includes("petsy_bookings") && !sql.includes("to_regclass")), false);
   } finally { server.close(); }

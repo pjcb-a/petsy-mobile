@@ -35,6 +35,7 @@ In the Supabase Dashboard **SQL Editor**, open each repository file below, copy 
 | 0024 | [Price estimate snapshots](../../../backend/migrations/0024_v2_price_estimate_snapshots.sql) | Append-only owner-scoped estimates. |
 | 0025 | [Catalog change metadata](../../../backend/migrations/0025_v2_catalog_change_metadata.sql) | Affected service IDs on new catalog versions. |
 | 0026 | [Public sitter registration](../../../backend/migrations/0026_v2_public_sitter_registration.sql) | New public sitter accounts retain the selected independent or organization classification; existing accounts are unchanged. |
+| 0027 | [Sitter listing eligibility](../../../backend/migrations/0027_v2_sitter_listing_eligibility.sql) | Activated, launch-eligible organizations can appear in discovery with public profile/catalog images; organization booking remains gated. |
 
 Manual SQL Editor execution changes the remote schema outside Supabase CLI migration history. If this project later adopts CLI `db push`, reconcile migration history first; do not assume these manually run files are tracked. See [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 
@@ -52,7 +53,8 @@ Manual SQL Editor execution changes the remote schema outside Supabase CLI migra
    select to_regclass('public.petsy_provider_applications') as applications,
           to_regclass('public.petsy_provider_statuses') as statuses,
           to_regclass('public.petsy_provider_catalog_versions') as catalogs,
-          to_regclass('public.petsy_provider_price_estimates') as estimates;
+          to_regclass('public.petsy_provider_price_estimates') as estimates,
+          to_regprocedure('public.petsy_provider_listing_eligible(uuid)') as listing_gate;
    ```
 
 3. Review all restricted accounts through the still-open O-07 authorized process. Do not clear `migration_resolution_required` or assign roles with an ad hoc bulk update. Check that existing profiles, pets, bookings, reviews, and notifications retain their prior counts and relationships against the preflight inventory.

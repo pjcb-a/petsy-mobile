@@ -55,7 +55,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
           where status.authorized_approval_at is not null or exists
             (select 1 from public.petsy_provider_applications application
              where application.id = status.approved_application_id and application.application_status = 'approved')) as approved_providers,
-        (select count(*)::int from public.petsy_accounts where active_role = 'pet_sitter' and public.petsy_provider_public_eligible(id)) as active_sitters,
+        (select count(*)::int from public.petsy_accounts where active_role = 'pet_sitter' and public.petsy_provider_listing_eligible(id)) as active_sitters,
         (select count(*)::int from public.petsy_accounts where active_role = 'pet_business_owner' and public.petsy_provider_public_eligible(id)) as active_businesses,
         (select count(*)::int from public.petsy_accounts where migration_resolution_required) as restricted_accounts,
         (select count(*)::int from public.petsy_provider_statuses where operational_status = 'suspended') as suspended_providers`),
@@ -79,7 +79,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         status.launch_eligible, status.onboarding_completed_at,
         status.approved_application_id, status.authorized_approval_at,
         application.application_status,
-        public.petsy_provider_public_eligible(account.id) as publicly_eligible,
+        public.petsy_provider_listing_eligible(account.id) as publicly_eligible,
         (select count(*)::int from public.petsy_bookings booking where booking.sitter_id = account.id) as booking_count,
         (select count(*)::int from public.petsy_bookings booking where booking.sitter_id = account.id and booking.status in ('pending', 'accepted')) as open_booking_count
         from public.petsy_accounts account

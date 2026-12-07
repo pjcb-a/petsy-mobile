@@ -154,7 +154,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
        join public.petsy_provider_statuses status on status.account_id = sitter.account_id
        left join lateral (select catalog from public.petsy_provider_catalog_versions
          where provider_id = sitter.account_id order by version desc limit 1) latest on true
-       where public.petsy_provider_public_eligible(sitter.account_id)
+       where public.petsy_provider_listing_eligible(sitter.account_id)
        order by (status.partnership_status = 'active_partner') desc,
          sitter.updated_at desc, sitter.account_id`,
     );

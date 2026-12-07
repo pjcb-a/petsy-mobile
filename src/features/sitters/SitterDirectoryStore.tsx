@@ -65,6 +65,7 @@ function toListing(item: SavedProvider): Sitter | null {
     imageUri: independent.imageUri,
     initials: independent.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join(""),
     area: independent.address,
+    coverage: independent.coverage,
     city: "",
     experience: independent.description,
     careTypes: catalogNames.length ? catalogNames : listing.services.map((service) => service.name),

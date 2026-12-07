@@ -59,3 +59,5 @@ Values: `inactive | active | suspended`. New provider: `inactive`. Authorized tr
 ## Central eligibility rule
 
 An operational, public, bookable provider needs: valid fixed role; no account restriction; completed onboarding; approved application or recorded equivalent authorized approval; `verified` verification; `active` operational status; complete public profile; and approved launch eligibility. Partnership is independent and optional. If a condition fails, deny dashboard operation, public listing, and new bookings immediately. Preserve historical access only through authorized workflows. Pet Nanny reaches `organization / approved / verified / active_partner / active` only after recorded provisioning and decisions; its name never substitutes for these checks.
+
+For the pilot, organization public listing and active catalog presentation may pass these account and profile gates without implying booking eligibility. Organization requests remain unavailable until O-01–O-04/O-08 are approved. Independent sitter booking retains its full listing, schedule, capacity, and pricing checks.

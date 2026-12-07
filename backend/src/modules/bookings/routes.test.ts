@@ -91,7 +91,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     if (sql.includes("select active_role, migration_resolution_required"))
       return { rows: [{ active_role: roles.get(values[0] as string) === "owner" ? "pet_owner" : "pet_sitter",
         migration_resolution_required: false }] };
-    if (sql.includes("select public.petsy_provider_public_eligible")) return { rows: [{ eligible: true }] };
+    if (sql.includes("select public.petsy_provider_public_eligible") ||
+        sql.includes("select public.petsy_provider_workspace_eligible")) return { rows: [{ eligible: true }] };
     if (sql.includes("insert into public.petsy_email_outbox")) {
       emailEvents.push(values[0] as string);
       return { rows: [] };
@@ -346,7 +347,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(reviewRows.reviews.map(({ id, score, comment }) => ({ id, score, comment })),
       [{ id: firstBooking.id, score: 5, comment: "Great" }]);
     assert.ok(queries.some((sql) => sql.includes("coalesce(rated_at, created_at) as reviewed_at") &&
-      sql.includes("status = 'completed'") && sql.includes("petsy_provider_public_eligible")));
+      sql.includes("status = 'completed'") && sql.includes("petsy_provider_listing_eligible")));
     const declined = await call("/v1/bookings", "owner2", "POST", laterInput);
     assert.equal(declined.status, 201);
     const declinedId = (await declined.json() as { booking: { id: string } }).booking.id;

@@ -48,6 +48,7 @@ export function registerCatalogEstimateRoutes(app: Express, pool: pg.Pool) {
         `select exists (select 1 from public.petsy_accounts account
            join public.petsy_sitter_profiles sitter on sitter.account_id = account.id
            where account.id = $1 and account.active_role = 'pet_sitter'
+             and sitter.provider_classification = 'independent'
              and not account.migration_resolution_required
              and public.petsy_provider_public_eligible(account.id)) as eligible`, [input.providerId],
       );

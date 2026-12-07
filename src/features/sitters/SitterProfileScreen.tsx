@@ -196,6 +196,11 @@ export function SitterProfileScreen({
         </View>
       </View>
 
+      {sitter.coverage ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Service coverage</Text>
+        <Text style={styles.body}>{sitter.coverage}</Text>
+      </View> : null}
+
       {sitter.providerClassification === "organization" && sitter.petTypes?.length ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Pets cared for</Text>
         <Text style={styles.body}>{sitter.petTypes.join(" · ")}</Text>
@@ -212,7 +217,7 @@ export function SitterProfileScreen({
 
       {!catalogReady ? <View style={styles.section}><LoadingState label="Loading services…" compact /></View>
         : publicCatalog ? <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService}
-          canRequest={visitor || role === "owner"} /> : catalogError ?
+          canRequest={canRequest} /> : catalogError ?
           <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <View style={styles.section}>
         <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
         <View style={styles.serviceList}>

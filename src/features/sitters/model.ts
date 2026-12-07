@@ -34,6 +34,7 @@ type ProviderIdentity = {
   websiteUrl?: string;
   facebookUrl?: string;
   area: string;
+  coverage?: string;
   city: string;
   experience: string;
   careTypes: string[];
@@ -55,7 +56,6 @@ export type IndependentSitter = ProviderIdentity & {
 
 export type OrganizationSitter = ProviderIdentity & {
   providerClassification: "organization";
-  coverage?: string;
   petTypes?: string[];
   services: { name: string; description: string }[];
 };

@@ -282,7 +282,8 @@ export function registerBookingRoutes(
       `select sitter.profile from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
          and account.active_role = 'pet_sitter' and not account.migration_resolution_required
-       where sitter.account_id = $1 and public.petsy_provider_public_eligible(sitter.account_id)`,
+       where sitter.account_id = $1 and sitter.provider_classification = 'independent'
+         and public.petsy_provider_public_eligible(sitter.account_id)`,
       [accountId],
     );
     const profile = sitter.rows[0]?.profile;
@@ -468,7 +469,7 @@ export function registerBookingRoutes(
     }>(
       `select sitter_id, avg(rating_score)::text as average, count(*)::text as count
        from public.petsy_bookings where rating_score is not null
-         and public.petsy_provider_public_eligible(sitter_id) group by sitter_id`,
+         and public.petsy_provider_listing_eligible(sitter_id) group by sitter_id`,
     );
     response.json({
       ratings: result.rows.map((row) => ({
@@ -490,7 +491,7 @@ export function registerBookingRoutes(
       reviewed_at: Date | string }>(
       `select id, rating_score, rating_comment, coalesce(rated_at, created_at) as reviewed_at
        from public.petsy_bookings where sitter_id = $1 and status = 'completed'
-         and rating_score is not null and public.petsy_provider_public_eligible(sitter_id)
+         and rating_score is not null and public.petsy_provider_listing_eligible(sitter_id)
        order by reviewed_at desc, id desc limit 20`, [providerId],
     );
     response.json({ reviews: result.rows.map((row) => ({
@@ -544,7 +545,7 @@ export function registerBookingRoutes(
            join public.petsy_accounts account on account.id = sitter.account_id
              and account.active_role = 'pet_sitter' and not account.migration_resolution_required
            join public.petsy_provider_statuses state on state.account_id = sitter.account_id
-           where sitter.account_id = $1
+           where sitter.account_id = $1 and sitter.provider_classification = 'independent'
              and public.petsy_provider_public_eligible(sitter.account_id)
            for update of sitter, state`,
           [sitterId],

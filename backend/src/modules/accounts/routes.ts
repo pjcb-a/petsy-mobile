@@ -20,7 +20,7 @@ export function registerAccountRoutes(app: Express, pool: pg.Pool) {
         : "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
     ) : null;
     const publicEligible = role === "pet_sitter" ? await pool.query<{ eligible: boolean }>(
-      "select public.petsy_provider_public_eligible($1) as eligible", [accountId],
+      "select public.petsy_provider_listing_eligible($1) as eligible", [accountId],
     ) : eligible;
     const sitter = role === "pet_sitter" ? await pool.query<{ provider_classification: string | null }>(
       "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],

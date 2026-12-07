@@ -40,7 +40,7 @@ test("sitter route saves only for the verified sitter account and returns direct
       draftProfile = false;
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
     }
-    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_public_eligible"))
+    if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_listing_eligible"))
       return { rows: [{ account_id: sitterId, profile: { ...validSitter, contactEmail: "private@example.test" },
         provider_classification: "independent", verification_status: "verified",
         partnership_status: "non_partner",

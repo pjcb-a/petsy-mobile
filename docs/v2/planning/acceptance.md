@@ -166,3 +166,10 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Independent application approval does not permit operational activation without a complete service listing and availability.
 - [x] Both classifications use the existing Admin review queue, correction process, status actions, audit, and notifications.
 - [ ] Verify drafts, submission, review, activation, and access gates with real migrated Supabase accounts on mobile and web.
+
+## PS.5–PS.6 — Workspace, public listing, and regression
+
+- [x] Activated sitters of both classifications use the existing workspace authorization; organization profile and catalog management remain provider-owned.
+- [x] Migration `0027` separates organization public listing and image visibility from booking eligibility. Public discovery, catalog, and reviews use listing eligibility; new requests remain independent-only until organization policy is approved.
+- [x] Provider entry and recruitment offer public sitter registration and existing-account sign-in without invitation-only messaging.
+- [ ] Apply migration `0027` after `0026`; verify live signup, email confirmation, both setup forms, Admin review, activation, public images/catalog, independent booking, and denied organization booking with real accounts on web and devices.
