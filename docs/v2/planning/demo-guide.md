@@ -45,7 +45,7 @@ For a staging walkthrough, create separate owned pet profiles with approved dog 
 - **Visitor:** Browse Sitters and Stores, inspect eligible service descriptions and advertised rates, then follow a protected action to sign-in. Check the Pet Nanny website and Facebook links on its eligible profile. The supplied logo can identify its card/profile.
 - **Pet Owner:** Sign in, maintain pets and kilograms, inspect provider-specific services, select pets and dates for an eligible independent sitter, review a server estimate, submit a request, and inspect status, notifications, and historical pricing. Additional-pet policy may be stored but is not yet charged.
 - **Pet Sitter:** Sign in to the eligible provider workspace, update own services and valid pricing directly, manage independent availability, and respond to supported booking requests. Pet Nanny has no employee assignment interface and cannot receive organization requests under the interim gate.
-- **Pet Business Owner:** Submit the separate application, inspect pending status, and after authorized approval manage the existing business profile/services and inquiries.
+- **Legacy Pet Business Owner account:** Confirm that the account can browse public business listings but cannot edit business profiles or access inquiry management. Admin creates listings and changes their public visibility in Admin → Businesses.
 - **Admin:** Review the provider application, record reasoned decisions, then separately set verification, partnership, operational, and launch eligibility. Inspect audit activity and read-only provider pricing. Admin cannot edit provider rates through a pricing approval queue.
 
 ## Release limits

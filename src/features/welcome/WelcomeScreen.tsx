@@ -72,7 +72,7 @@ export function WelcomeScreen() {
       : role === "sitter"
         ? providerOperational ? "/sitters/home" : "/settings"
         : role === "pet-business"
-          ? providerOperational ? "/business/home" : "/settings"
+          ? "/stores"
           : role === "admin"
             ? "/admin"
           : user
@@ -161,7 +161,7 @@ export function WelcomeScreen() {
             <LandingNavLink label="Explore" active={activeSection === "explore"} onPress={() => scrollTo(exploreOffset)} />
             <LandingNavLink label="How it works" active={activeSection === "how"} onPress={() => scrollTo(howOffset)} />
             <LandingNavLink label="Provider opportunities" active={false} onPress={() => scrollTo(providerOffset)} />
-            <LandingNavLink label={user ? "Business onboarding information" : "Apply as a Pet Business"} active={false} onPress={() => { setMenuOpen(false); router.push((user ? "/providers" : "/providers/business/register") as Href); }} />
+            <LandingNavLink label="Browse Pet Businesses" active={false} onPress={() => { setMenuOpen(false); router.push("/stores"); }} />
             <MotionPressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push("/providers" as Href); }} style={styles.mobileProviderAction}>
               <Text style={styles.providerHeaderText}>{user ? "Provider opportunities" : "Become a Provider"}</Text>
               <Ionicons name="arrow-forward" size={16} color={colors.textOnPrimary} />
@@ -428,7 +428,6 @@ export function WelcomeScreen() {
           <LandingFooter
             nativeVisible={!!visibleSections.footer}
             petNanny={petNanny}
-            existingAccount={Boolean(user)}
             onBackToTop={() => scrollTo(0)}
             onProviderOpportunities={() => scrollTo(providerOffset)}
           />

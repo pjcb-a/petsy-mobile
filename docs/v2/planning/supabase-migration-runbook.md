@@ -36,6 +36,8 @@ In the Supabase Dashboard **SQL Editor**, open each repository file below, copy 
 | 0025 | [Catalog change metadata](../../../backend/migrations/0025_v2_catalog_change_metadata.sql) | Affected service IDs on new catalog versions. |
 | 0026 | [Public sitter registration](../../../backend/migrations/0026_v2_public_sitter_registration.sql) | New public sitter accounts retain the selected independent or organization classification; existing accounts are unchanged. |
 | 0027 | [Sitter listing eligibility](../../../backend/migrations/0027_v2_sitter_listing_eligibility.sql) | Activated, launch-eligible organizations can appear in discovery with public profile/catalog images; organization booking remains gated. |
+| 0028 | [Sitter approval visibility](../../../backend/migrations/0028_v2_sitter_approval_visibility.sql) | Separates sitter workspace approval from Admin-controlled public visibility. |
+| 0029 | [Admin-managed business listings](../../../backend/migrations/0029_admin_managed_business_listings.sql) | Imports existing business profiles and reviews, adds account-independent Admin listings and visibility audit, and disables public business signup. |
 
 Manual SQL Editor execution changes the remote schema outside Supabase CLI migration history. If this project later adopts CLI `db push`, reconcile migration history first; do not assume these manually run files are tracked. See [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 
@@ -58,7 +60,7 @@ Manual SQL Editor execution changes the remote schema outside Supabase CLI migra
    ```
 
 3. Review all restricted accounts through the still-open O-07 authorized process. Do not clear `migration_resolution_required` or assign roles with an ad hoc bulk update. Check that existing profiles, pets, bookings, reviews, and notifications retain their prior counts and relationships against the preflight inventory.
-4. Using distinct staging Auth identities, verify owner, business, independent sitter, and organization sitter signup; duplicate-email rejection; trusted Admin provisioning; application review; provider activation; role denial; catalog ownership; immutable estimates; Storage access; public listing gates; and booking snapshots. The [demonstration guide](demo-guide.md) explains account setup without storing credentials.
+4. Using distinct staging Auth identities, verify owner, independent sitter, and organization sitter signup; duplicate-email rejection; trusted Admin provisioning; Admin business creation and visibility; imported business review history; application review; provider activation; role denial; catalog ownership; immutable estimates; Storage access; public listing gates; and booking snapshots. Public Pet Business Owner signup and business inquiries must remain unavailable. The [demonstration guide](demo-guide.md) explains account setup without storing credentials.
 5. Keep Pet Nanny organization requests disabled until O-01–O-04/O-08 are approved, implemented, and tested. Do not invent pricing, availability, capacity, cancellation, or response rules from individual-sitter behavior.
 
 Passing SQL scripts is not production approval. The outstanding release checks are tracked in [acceptance](acceptance.md) and [progress](progress.md).

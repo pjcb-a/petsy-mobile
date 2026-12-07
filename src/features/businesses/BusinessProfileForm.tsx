@@ -39,10 +39,12 @@ export function BusinessProfileForm({
   initial,
   save,
   afterSave,
+  adminManaged = false,
 }: {
   initial: BusinessProfile | null;
   save: (profile: BusinessProfileInput) => Promise<void>;
   afterSave?: Href;
+  adminManaged?: boolean;
 }) {
   const { showFeedback } = useFeedback();
   const source = initial;
@@ -157,7 +159,7 @@ export function BusinessProfileForm({
       setSaving(false);
       return;
     }
-    showFeedback("Business profile saved.");
+    showFeedback(adminManaged ? "Business listing created." : "Business profile saved.");
     router.replace(afterSave ?? "/business/home");
   }
 
@@ -172,17 +174,19 @@ export function BusinessProfileForm({
       >
         <Ionicons name="arrow-back" color={colors.primary} size={19} />
         <Text style={styles.backText}>
-          {afterSave ? "Application" : initial ? "Business home" : "Settings"}
+          {adminManaged ? "Businesses" : afterSave ? "Application" : initial ? "Business home" : "Settings"}
         </Text>
       </Pressable>
       <Text style={styles.eyebrow}>PET BUSINESS</Text>
       <Text style={styles.title}>
-        {initial ? "Edit your business" : "Set up your business"}
+        {adminManaged ? "Create a business listing" : initial ? "Edit your business" : "Set up your business"}
       </Text>
       <Text style={styles.subtitle}>
-        Show pet owners what you offer and where to find you.
+        {adminManaged
+          ? "Add a business profile for pet owners to browse. You can change its public visibility in the Admin business list."
+          : "Show pet owners what you offer and where to find you."}
       </Text>
-      {isBackendConfigured ? <Text style={styles.subtitle}>
+      {isBackendConfigured && !adminManaged ? <Text style={styles.subtitle}>
         Your business details, services, and pictures are saved to your account. They appear in Stores only when your provider account is approved and eligible for public listing.
       </Text> : null}
 
@@ -359,7 +363,7 @@ export function BusinessProfileForm({
         </Text>
       ) : null}
       <PrimaryButton
-        label={saving ? "Saving business…" : "Save business profile"}
+        label={saving ? adminManaged ? "Creating listing…" : "Saving business…" : adminManaged ? "Create business listing" : "Save business profile"}
         busy={saving}
         disabled={saving || picking !== null}
         onPress={() => {

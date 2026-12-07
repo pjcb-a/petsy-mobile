@@ -20,10 +20,11 @@ import {
   pesosText,
   type ProviderCatalog,
 } from "@/features/sitterWorkspace/catalogTypes";
+import { BusinessProfileForm } from "@/features/businesses/BusinessProfileForm";
 import { apiRequest } from "@/lib/api";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
-import { useAdmin, type Application, type Provider } from "./AdminStore";
+import { useAdmin, type AdminBusiness, type Application, type Provider } from "./AdminStore";
 
 type Section =
   | "overview"
@@ -71,12 +72,21 @@ export function AdminWorkspaceScreen({ section }: { section: Section }) {
 }
 
 function AdminWorkspaceContent({ section }: { section: Section }) {
-  const { dashboard, reviewQueue, loading, error, refresh } = useAdmin();
+  const {
+    dashboard,
+    businesses,
+    reviewQueue,
+    loading,
+    error,
+    refresh,
+    createBusiness,
+  } = useAdmin();
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
   const applications = dashboard?.applications ?? [];
   const providers = dashboard?.providers ?? [];
   const [query, setQuery] = useState("");
+  const [creatingBusiness, setCreatingBusiness] = useState(false);
   const [filter, setFilter] = useState<
     "all" | "pending" | "approved" | "listed" | "suspended"
   >("all");
@@ -120,6 +130,16 @@ function AdminWorkspaceContent({ section }: { section: Section }) {
     (total, item) => total + item.open_booking_count,
     0,
   );
+  if (section === "businesses" && creatingBusiness) {
+    return (
+      <BusinessProfileForm
+        initial={null}
+        save={createBusiness}
+        afterSave="/admin/businesses"
+        adminManaged
+      />
+    );
+  }
   return (
     <SafeAreaView edges={["bottom"]} style={styles.safe}>
       <View style={styles.shell}>
@@ -310,15 +330,13 @@ function AdminWorkspaceContent({ section }: { section: Section }) {
               />
             </>
           ) : null}
-          {dashboard && (section === "sitters" || section === "businesses") ? (
+          {dashboard && section === "sitters" ? (
             <>
-              {section === "sitters" ? (
-                <Text style={styles.note}>
-                  Independent sitters and pet sitting organizations register
-                  through the same Pet Sitter path. Review each application,
-                  verification, partnership, and activation separately.
-                </Text>
-              ) : null}
+              <Text style={styles.note}>
+                Independent sitters and pet sitting organizations register
+                through the same Pet Sitter path. Review each application,
+                verification, partnership, and activation separately.
+              </Text>
               <TextInput
                 accessibilityLabel="Search providers"
                 placeholder="Search provider, classification, or status"
@@ -352,17 +370,21 @@ function AdminWorkspaceContent({ section }: { section: Section }) {
               </View>
               <List
                 items={matchingProviders.filter(
-                  (item) =>
-                    item.active_role ===
-                    (section === "sitters"
-                      ? "pet_sitter"
-                      : "pet_business_owner"),
+                  (item) => item.active_role === "pet_sitter",
                 )}
                 empty="No providers recorded."
                 render={(item) => <ProviderCard key={item.id} item={item}
                   application={dashboard.applications.find((application) => application.applicant_id === item.id)} />}
               />
             </>
+          ) : null}
+          {dashboard && section === "businesses" ? (
+            <AdminBusinesses
+              businesses={businesses}
+              query={query}
+              onQueryChange={setQuery}
+              onCreate={() => setCreatingBusiness(true)}
+            />
           ) : null}
           {dashboard && section === "accounts" ? (
             <>
@@ -719,6 +741,117 @@ function ApplicationCard({ item }: { item: Application }) {
             />
           ))}
         </View>
+      )}
+    </Card>
+  );
+}
+
+function AdminBusinesses({
+  businesses,
+  query,
+  onQueryChange,
+  onCreate,
+}: {
+  businesses: AdminBusiness[];
+  query: string;
+  onQueryChange: (value: string) => void;
+  onCreate: () => void;
+}) {
+  const search = query.trim().toLowerCase();
+  const matches = businesses.filter((business) =>
+    [business.name, business.address].some((value) =>
+      value.toLowerCase().includes(search),
+    ),
+  );
+  return (
+    <>
+      <Text style={styles.note}>
+        Create and publish business profiles here. Admin business management is
+        limited to changing public visibility.
+      </Text>
+      <Action label="Create business listing" onPress={onCreate} />
+      <TextInput
+        accessibilityLabel="Search business listings"
+        placeholder="Search business or location"
+        value={query}
+        onChangeText={onQueryChange}
+        style={styles.input}
+      />
+      <List
+        items={matches}
+        empty="No business listings recorded."
+        render={(business) => (
+          <AdminBusinessCard key={business.id} business={business} />
+        )}
+      />
+    </>
+  );
+}
+
+function AdminBusinessCard({ business }: { business: AdminBusiness }) {
+  const { changeBusinessVisibility } = useAdmin();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function updateVisibility() {
+    setBusy(true);
+    setError(null);
+    try {
+      await changeBusinessVisibility(business.id, !business.isPublic);
+      setConfirming(false);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Business visibility could not be changed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>{business.name}</Text>
+      <Text style={styles.meta}>{business.address}</Text>
+      <Text style={styles.meta}>
+        {business.services.length} service(s) ·{" "}
+        {business.isPublic ? "Public" : "Hidden"}
+      </Text>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {confirming ? (
+        <View style={styles.confirmBox}>
+          <Text style={styles.body}>
+            {business.isPublic
+              ? "Hide this business from public browsing?"
+              : "Make this business visible in public browsing?"}
+          </Text>
+          <View style={styles.actions}>
+            <Action
+              label="Cancel"
+              disabled={busy}
+              onPress={() => setConfirming(false)}
+            />
+            <Action
+              label={business.isPublic ? "Confirm hide" : "Confirm publish"}
+              disabled={busy}
+              onPress={() => {
+                void updateVisibility();
+              }}
+            />
+          </View>
+        </View>
+      ) : (
+        <Action
+          label={business.isPublic ? "Hide from public" : "Make public"}
+          disabled={busy}
+          onPress={() => setConfirming(true)}
+        />
       )}
     </Card>
   );

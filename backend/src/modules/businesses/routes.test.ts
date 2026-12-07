@@ -18,13 +18,12 @@ const config: BackendConfig = {
 
 test("business API derives ownership and review identity from the verified session", async () => {
   const calls: { sql: string; values?: unknown[] }[] = [];
-  const emailEvents: string[] = [];
   let businessRow: { account_id: string; name: string; description: string; address: string;
     image_paths: string[] | null; logo_path: string | null; services: Record<string, unknown>[] } = { account_id: businessOwnerId, name: "Paws and Co.",
     description: "Pet grooming and supplies.", address: "Naga City",
     image_paths: null, logo_path: null,
     services: [{ id: "grooming", name: "Grooming", category: "grooming-hygiene",
-      description: "Bath and coat care" }] };
+      description: "Bath and coat care", imagePaths: [] }] };
   const reviewRow = {
     id: "d44576f1-0371-45a8-865e-829ee990174e", business_owner_id: businessOwnerId,
     reviewer_id: ownerId, reviewer_name: "Nina", score: 5, comment: "Helpful staff",
@@ -36,10 +35,6 @@ test("business API derives ownership and review identity from the verified sessi
       if (sql.includes("select active_role, migration_resolution_required"))
         return { rows: [{ active_role: values?.[0] === ownerId ? "pet_owner" : "pet_business_owner", migration_resolution_required: false }] };
       if (sql.includes("from auth.users")) return { rows: [{ email: `${values?.[0]}@example.com` }] };
-      if (sql.includes("insert into public.petsy_email_outbox")) {
-        emailEvents.push(values?.[0] as string);
-        return { rows: [] };
-      }
       if (sql.includes("insert into public.petsy_businesses")) {
         if (values?.[0] !== businessOwnerId) return { rows: [] };
         businessRow = { ...businessRow, image_paths: JSON.parse(values[4] as string),
@@ -47,10 +42,14 @@ test("business API derives ownership and review identity from the verified sessi
           services: JSON.parse(values[6] as string) };
         return { rows: [businessRow] };
       }
-      if (sql.includes("from public.petsy_businesses where account_id")) return { rows: values?.[0] === businessOwnerId ? [businessRow] : [] };
+      if (sql.includes("from public.petsy_businesses where account_id")) return { rows: values?.[0] === businessOwnerId ? [{
+        ...businessRow, id: businessOwnerId, image_owner_id: businessOwnerId,
+      }] : [] };
       if (sql.includes("insert into public.petsy_business_reviews")) return { rows: [reviewRow] };
-      if (sql.includes("from public.petsy_businesses") && sql.includes("petsy_provider_public_eligible")) return { rows: [businessRow] };
-      if (sql.includes("from public.petsy_business_reviews") && sql.includes("petsy_provider_public_eligible")) return { rows: [reviewRow] };
+      if (sql.includes("from public.petsy_admin_businesses") && sql.includes("where is_public")) return { rows: [{
+        ...businessRow, id: businessOwnerId, image_owner_id: businessOwnerId, is_public: true,
+      }] };
+      if (sql.includes("from public.petsy_business_reviews") && sql.includes("join public.petsy_admin_businesses")) return { rows: [reviewRow] };
       return { rows: [] };
     },
   } as unknown as pg.Pool;
@@ -76,45 +75,21 @@ test("business API derives ownership and review identity from the verified sessi
       body: JSON.stringify(input) });
     assert.equal(denied.status, 403);
     assert.equal(calls.some((call) => call.sql.includes("insert into public.petsy_businesses")), false);
-    const photo = `${businessOwnerId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`;
-    const wrongOwner = await fetch(`${base}/v1/me/business`, { method: "PUT",
+    const legacySave = await fetch(`${base}/v1/me/business`, { method: "PUT",
       headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
-      body: JSON.stringify({ ...input, imagePaths: [`${ownerId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`] }) });
-    assert.equal(wrongOwner.status, 422);
-    const otherLogo = `business/${ownerId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`;
-    const wrongLogo = await fetch(`${base}/v1/me/business`, { method: "PUT",
-      headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
-      body: JSON.stringify({ ...input, logoPath: otherLogo }) });
-    assert.equal(wrongLogo.status, 422);
-    const logo = `business/${businessOwnerId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`;
-    const withImages = { ...input, imagePaths: [photo], logoPath: logo, services: [{ ...input.services[0], imagePaths: [photo] }] };
-    const savedBusiness = await fetch(`${base}/v1/me/business`, { method: "PUT",
-      headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
-      body: JSON.stringify(withImages) });
-    assert.equal(savedBusiness.status, 200);
-    assert.deepEqual((await savedBusiness.json() as { business: { imagePaths: string[];
-      services: { imagePaths: string[] }[] } }).business.imagePaths, [photo]);
-    assert.equal(businessRow.logo_path, logo);
+      body: JSON.stringify(input) });
+    assert.equal(legacySave.status, 410);
+    assert.equal(calls.some((call) => call.sql.includes("insert into public.petsy_businesses")), false);
     const ownBusiness = await fetch(`${base}/v1/me/business`, { headers: { Authorization: "Bearer business" } });
     const own = (await ownBusiness.json() as { business: { id: string; services: { imagePaths: string[] }[] } }).business;
     assert.equal(own.id, `business-${businessOwnerId}`);
-    assert.deepEqual(own.services[0].imagePaths, [photo]);
+    assert.deepEqual(own.services[0].imagePaths, []);
     const directory = await fetch(`${base}/v1/businesses`, { headers: { Authorization: "Bearer owner" } });
     assert.deepEqual((await directory.json() as { businesses: { id: string }[] }).businesses.map((business) => business.id), [`business-${businessOwnerId}`]);
     const publicDirectory = await fetch(`${base}/v1/businesses`);
     const publicBusiness = (await publicDirectory.json() as { businesses: { logoPath: string; imagePaths: null }[] }).businesses[0];
-    assert.equal(publicBusiness.logoPath, logo);
+    assert.equal(publicBusiness.logoPath, null);
     assert.equal(publicBusiness.imagePaths, null);
-    const legacySave = await fetch(`${base}/v1/me/business`, { method: "PUT",
-      headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
-      body: JSON.stringify(input) });
-    assert.equal(legacySave.status, 200);
-    assert.equal(businessRow.logo_path, logo);
-    const removeLogo = await fetch(`${base}/v1/me/business`, { method: "PUT",
-      headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
-      body: JSON.stringify({ ...input, logoPath: null }) });
-    assert.equal(removeLogo.status, 200);
-    assert.equal(businessRow.logo_path, null);
 
     const selfReview = await fetch(`${base}/v1/businesses/business-${businessOwnerId}/reviews`, { method: "POST",
       headers: { Authorization: "Bearer business", "Content-Type": "application/json" },
@@ -128,7 +103,6 @@ test("business API derives ownership and review identity from the verified sessi
     const saved = await review.json() as { review: { reviewerName: string; reviewerEmail?: string } };
     assert.equal(saved.review.reviewerName, "Nina");
     assert.equal("reviewerEmail" in saved.review, false);
-    assert.ok(emailEvents.includes(`business-review:${reviewRow.id}`));
     const write = calls.find((call) => call.sql.includes("insert into public.petsy_business_reviews"));
     assert.deepEqual(write?.values, [businessOwnerId, ownerId, 5, "Helpful staff"]);
     const feed = await fetch(`${base}/v1/business-reviews`, { headers: { Authorization: "Bearer business" } });

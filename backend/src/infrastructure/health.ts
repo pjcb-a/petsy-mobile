@@ -16,6 +16,7 @@ export function registerHealthRoute(app: Express, pool: pg.Pool) {
                'public.petsy_bookings', 'public.petsy_booking_occupancy',
                'public.petsy_booking_schedule_entries',
                'public.petsy_booking_revision_seq',
+               'public.petsy_admin_businesses', 'public.petsy_admin_business_audit',
                'public.petsy_provider_applications', 'public.petsy_provider_application_reviews',
                'public.petsy_provider_statuses', 'public.petsy_provider_status_audit',
                'public.petsy_provider_catalog_versions', 'public.petsy_provider_price_estimates'

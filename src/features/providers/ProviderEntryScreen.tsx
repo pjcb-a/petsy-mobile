@@ -17,20 +17,11 @@ export function ProviderEntryScreen() {
     <Pressable accessibilityRole="link" onPress={() => router.push("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.link}>Explore Petsy</Text></Pressable>
     <Text style={styles.eyebrow}>PROVIDE CARE WITH PETSY</Text>
     <Text style={styles.title}>Choose a provider path</Text>
-    <Text style={styles.body}>Pet Sitters and Pet Business Owners have separate account roles. Complete your profile and application, then wait for Admin review, verification, and activation before your listing or dashboard becomes available.</Text>
+    <Text style={styles.body}>Register as a Pet Sitter and complete your profile and application for Admin review. Pet business listings are created and managed by Admin.</Text>
     {user ? <View style={styles.notice}><Text style={styles.body}>This signed-in account already has an assigned {role ? role.replaceAll("-", " ") : "account"} role. Provider registration cannot add another role to it.</Text>
-      {role === "sitter" || role === "pet-business" ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers/application" as Href)} style={styles.secondaryAction}><Text style={styles.link}>Continue your provider application</Text></Pressable> : null}
+      {role === "sitter" ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers/application" as Href)} style={styles.secondaryAction}><Text style={styles.link}>Continue your provider application</Text></Pressable> : null}
     </View> : null}
     <View style={[styles.cards, desktop && styles.cardsDesktop]}>
-      <View style={[styles.card, desktop && styles.cardDesktop]}>
-        <View style={styles.cardCopy}>
-          <Ionicons name="storefront-outline" size={29} color={colors.primary} />
-          <Text style={styles.cardTitle}>Pet Business Owner</Text>
-          <Text style={styles.availabilityOpen}>Applications open</Text>
-          <Text style={styles.body}>Register a business account, add your establishment and services, then submit an application for review.</Text>
-        </View>
-        <PrimaryButton label="Register a pet business" disabled={Boolean(user)} busy={!authReady} hoverScale={1.01} onPress={() => router.push("/providers/business/register" as Href)} />
-      </View>
       <View style={[styles.card, desktop && styles.cardDesktop]}>
         <View style={styles.cardCopy}>
           <Ionicons name="paw-outline" size={29} color={colors.primary} />

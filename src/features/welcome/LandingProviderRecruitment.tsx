@@ -30,17 +30,6 @@ const opportunities = [
     accent: colors.warning,
     route: "/providers/sitter/register",
   },
-  {
-    title: "Pet Business Owner",
-    icon: "storefront-outline",
-    description: "Introduce your business, location, and services to pet owners through a dedicated provider profile.",
-    benefit: "Reach customers looking for local pet businesses.",
-    availability: "Public applications open",
-    action: "Apply as a Pet Business",
-    background: colors.successSoft,
-    accent: colors.success,
-    route: "/providers/business/register",
-  },
 ] as const;
 
 export function LandingProviderRecruitment({ desktop, visible, existingAccount }: {

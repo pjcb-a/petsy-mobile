@@ -14,8 +14,6 @@ const staticDestinations = new Set([
   "/sitters/inbox",
   "/sitters/calendar",
   "/sitters/services",
-  "/business/home",
-  "/business/inquiries",
 ]);
 
 const bookingDestination = /^\/bookings\/(?:new|rate|receipt|status)\/[a-z0-9-]{1,80}$/i;

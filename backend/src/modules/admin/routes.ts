@@ -9,6 +9,7 @@ import {
   canTransitionPartnership, canTransitionVerification, operationalStatusSchema,
   partnershipStatusSchema, verificationStatusSchema,
 } from "../providers/model.js";
+import { businessSchema, type BusinessInput } from "../businesses/schema.js";
 
 const reviewInput = z.object({
   status: applicationStatusSchema.extract(["under_review", "changes_requested", "approved", "rejected"]),
@@ -37,6 +38,37 @@ type StatusRow = {
 class AdminActionError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+type AdminBusinessRow = {
+  id: string;
+  name: string;
+  description: string;
+  address: string;
+  image_paths: string[] | null;
+  logo_path: string | null;
+  services: BusinessInput["services"];
+  image_owner_id: string;
+  is_public: boolean;
+};
+
+const adminBusinessColumns =
+  "id, name, description, address, image_paths, logo_path, services, image_owner_id, is_public";
+const toAdminBusiness = (row: AdminBusinessRow) => ({
+  id: `business-${row.id}`,
+  ownerAccountId: row.id,
+  name: row.name,
+  description: row.description,
+  address: row.address,
+  logoUri: null,
+  logoPath: row.logo_path,
+  imageUris: [],
+  imagePaths: row.image_paths ?? [],
+  services: row.services.map((service) => ({
+    ...service,
+    imageUris: [],
+    imagePaths: service.imagePaths ?? [],
+  })),
+  isPublic: row.is_public,
+});
 
 function actionError(response: import("express").Response, error: unknown) {
   if (error instanceof AdminActionError) {
@@ -56,7 +88,7 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
             (select 1 from public.petsy_provider_applications application
              where application.id = status.approved_application_id and application.application_status = 'approved')) as approved_providers,
         (select count(*)::int from public.petsy_accounts where active_role = 'pet_sitter' and public.petsy_provider_listing_eligible(id)) as active_sitters,
-        (select count(*)::int from public.petsy_accounts where active_role = 'pet_business_owner' and public.petsy_provider_public_eligible(id)) as active_businesses,
+        (select count(*)::int from public.petsy_admin_businesses where is_public) as active_businesses,
         (select count(*)::int from public.petsy_accounts where migration_resolution_required) as restricted_accounts,
         (select count(*)::int from public.petsy_provider_statuses where operational_status = 'suspended') as suspended_providers`),
       pool.query(`select application.id, application.applicant_id, application.intended_role,
@@ -105,6 +137,10 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         select 'provider_status' as category, audit.admin_id, audit.account_id as target_id,
           audit.status_kind || ': ' || audit.next_value as action, audit.reason,
           audit.created_at as occurred_at from public.petsy_provider_status_audit audit
+        union all
+        select 'business_listing' as category, audit.admin_id, audit.business_id::text as target_id,
+          audit.action as action, null::text as reason, audit.created_at as occurred_at
+          from public.petsy_admin_business_audit audit
       ) events order by occurred_at desc limit 50`),
     ]);
     response.json({ summary: summary.rows[0], applications: applications.rows,
@@ -117,6 +153,91 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
       where application_status in ('submitted', 'under_review')
       order by submitted_at asc nulls last limit 100`);
     response.json({ applications: result.rows });
+  });
+
+  app.get("/v1/admin/businesses", async (_request, response) => {
+    const result = await pool.query<AdminBusinessRow>(
+      `select ${adminBusinessColumns} from public.petsy_admin_businesses
+       order by created_at desc, id`,
+    );
+    response.json({ businesses: result.rows.map(toAdminBusiness) });
+  });
+
+  app.post("/v1/admin/businesses", async (request, response) => {
+    const parsed = businessSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(422).json({ error: "Complete the business profile before creating it." });
+      return;
+    }
+    const adminId = response.locals.userId as string;
+    const business = parsed.data;
+    const imagePaths = [
+      ...business.imagePaths,
+      ...business.services.flatMap((service) => service.imagePaths),
+    ];
+    if (imagePaths.some((path) => !path.startsWith(`${adminId}/`)) ||
+      (business.logoPath && !business.logoPath.startsWith(`business/${adminId}/`))) {
+      response.status(422).json({ error: "Business images must belong to this Admin account." });
+      return;
+    }
+    const created = await inTransaction(pool, async (client) => {
+      const result = await client.query<AdminBusinessRow>(
+        `insert into public.petsy_admin_businesses
+          (name, description, address, image_paths, logo_path, services, image_owner_id, created_by, is_public)
+         values ($1, $2, $3, $4::jsonb, $5, $6, $7, $7, true)
+         returning ${adminBusinessColumns}`,
+        [business.name, business.description, business.address,
+          JSON.stringify(business.imagePaths), business.logoPath ?? null, JSON.stringify(business.services), adminId],
+      );
+      const row = result.rows[0];
+      await client.query(
+        `insert into public.petsy_admin_business_audit
+          (business_id, admin_id, action, previous_visibility, next_visibility)
+         values ($1, $2, 'created', null, true)`,
+        [row.id, adminId],
+      );
+      return row;
+    });
+    response.status(201).json({ business: toAdminBusiness(created) });
+  });
+
+  app.put("/v1/admin/businesses/:id/visibility", async (request, response) => {
+    const rawId = request.params.id;
+    const id = z.uuid().safeParse(
+      typeof rawId === "string" && rawId.startsWith("business-")
+        ? rawId.slice("business-".length)
+        : rawId,
+    );
+    const parsed = z.object({ isPublic: z.boolean() }).safeParse(request.body);
+    if (!id.success || !parsed.success) {
+      response.status(422).json({ error: "Choose a valid business and visibility." });
+      return;
+    }
+    const adminId = response.locals.userId as string;
+    try {
+      const visibility = await inTransaction(pool, async (client) => {
+        const found = await client.query<{ is_public: boolean }>(
+          "select is_public from public.petsy_admin_businesses where id = $1 for update",
+          [id.data],
+        );
+        const current = found.rows[0];
+        if (!current) throw new AdminActionError(404, "Business listing unavailable.");
+        if (current.is_public === parsed.data.isPublic)
+          throw new AdminActionError(409, "Business already has that visibility.");
+        await client.query(
+          "update public.petsy_admin_businesses set is_public = $2, updated_at = now() where id = $1",
+          [id.data, parsed.data.isPublic],
+        );
+        await client.query(
+          `insert into public.petsy_admin_business_audit
+            (business_id, admin_id, action, previous_visibility, next_visibility)
+           values ($1, $2, 'visibility_changed', $3, $4)`,
+          [id.data, adminId, current.is_public, parsed.data.isPublic],
+        );
+        return parsed.data.isPublic;
+      });
+      response.json({ id: id.data, isPublic: visibility });
+    } catch (error) { actionError(response, error); }
   });
 
   app.put("/v1/admin/applications/:id/review", async (request, response) => {

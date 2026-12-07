@@ -14,7 +14,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useScreenSafeAreaEdges } from "@/components/navigation/useUtilityHeader";
 import { useAuth } from "@/features/auth/AuthStore";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { useRole } from "@/features/roles/RoleStore";
 import { hasMarketplaceIntent, validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -35,7 +34,6 @@ export function SettingsScreen() {
   const {
     owner,
     sitter,
-    business,
     isReady: profilesReady,
     error: profilesError,
     retryLoad: retryProfiles,
@@ -100,10 +98,8 @@ export function SettingsScreen() {
           </View>
           <Ionicons name="checkmark-circle" color={colors.primary} size={22} />
         </View>
-        {(role === "sitter" || role === "pet-business") && !providerOperational
-          ? <View><Text style={styles.subtitle}>{role === "sitter"
-              ? "Pet Sitter workspace access begins after Admin approves your application."
-              : "Provider operations are unavailable until your application, verification, and activation are complete."}</Text>
+        {role === "sitter" && !providerOperational
+          ? <View><Text style={styles.subtitle}>Pet Sitter workspace access begins after Admin approves your application.</Text>
             <Pressable accessibilityRole="link" onPress={() => router.push("/providers/application" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>View provider application</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => { void refreshAccount(); }} style={styles.infoRow}><Text style={styles.retry}>Refresh account status</Text></Pressable>
           </View>
@@ -162,31 +158,10 @@ export function SettingsScreen() {
             </Pressable> : null}
           </>
         ) : role === "pet-business" ? (
-          <>
-            <Text style={styles.sectionTitle}>Your business</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push("/setup-profile")}
-              style={styles.infoRow}
-            >
-              <Ionicons
-                name="storefront-outline"
-                color={colors.primary}
-                size={23}
-              />
-              <View style={styles.rowCopy}>
-                <Text style={styles.rowTitle}>
-                  {hasCompleteBusinessProfile(business) ? "Edit establishment, location, services, and pictures" : "Complete your business profile"}
-                </Text>
-                <Text style={styles.rowDetail}>{business?.name}</Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                color={colors.primary}
-                size={20}
-              />
-            </Pressable>
-          </>
+          <View>
+            <Text style={styles.sectionTitle}>Business listings</Text>
+            <Text style={styles.subtitle}>Business listings are created and managed by Admin. Contact Admin to request a listing or visibility change.</Text>
+          </View>
         ) : <Pressable accessibilityRole="link" onPress={() => router.push("/admin" as import("expo-router").Href)} style={styles.infoRow}><Text style={styles.retry}>Open Admin workspace</Text></Pressable>}
 
         <Text style={styles.sectionTitle}>Your data</Text>

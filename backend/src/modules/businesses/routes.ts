@@ -3,18 +3,18 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
-import { enqueueForAccount, type EmailNotifications } from "../../infrastructure/emailNotifications.js";
 import { providerProfileLocked } from "../providers/profile.js";
 
 import { businessSchema, reviewSchema, type BusinessInput } from "./schema.js";
 
 type BusinessRow = {
-  account_id: string;
+  id: string;
   name: string;
   description: string;
   address: string;
   image_paths: string[] | null;
   logo_path: string | null;
+  image_owner_id: string;
   services: BusinessInput["services"];
 };
 
@@ -28,10 +28,10 @@ type ReviewRow = {
   created_at: Date | string;
 };
 
-const businessId = (accountId: string) => `business-${accountId}`;
+const businessId = (id: string) => `business-${id}`;
 const toBusiness = (row: BusinessRow) => ({
-  id: businessId(row.account_id),
-  ownerAccountId: row.account_id,
+  id: businessId(row.id),
+  ownerAccountId: row.id,
   name: row.name,
   description: row.description,
   address: row.address,
@@ -51,14 +51,14 @@ const toReview = (row: ReviewRow, viewerId: string) => ({
   createdAt: new Date(row.created_at).toISOString(),
 });
 
-const businessColumns = "account_id, name, description, address, image_paths, logo_path, services";
+const businessColumns = "id, name, description, address, image_paths, logo_path, image_owner_id, services";
 
-export function registerBusinessRoutes(app: Express, pool: pg.Pool, notifications: EmailNotifications) {
+export function registerBusinessRoutes(app: Express, pool: pg.Pool) {
   app.get("/v1/businesses", async (_request, response) => {
     const result = await pool.query<BusinessRow>(
-      `select ${businessColumns} from public.petsy_businesses
-       where public.petsy_provider_public_eligible(account_id)
-       order by updated_at desc, account_id`,
+      `select ${businessColumns} from public.petsy_admin_businesses
+       where is_public
+       order by updated_at desc, id`,
     );
     const businesses = result.rows.map(toBusiness);
     response.json({ businesses: response.locals.userId ? businesses : businesses.map((business) => ({
@@ -71,13 +71,18 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
   app.get("/v1/me/business", async (_request, response) => {
     const accountId = response.locals.userId as string;
     const result = await pool.query<BusinessRow>(
-      `select ${businessColumns} from public.petsy_businesses where account_id = $1`,
+      `select account_id as id, name, description, address, image_paths, logo_path,
+        account_id as image_owner_id, services from public.petsy_businesses where account_id = $1`,
       [accountId],
     );
     response.json({ business: result.rows[0] ? toBusiness(result.rows[0]) : null });
   });
 
   app.put("/v1/me/business", async (request, response) => {
+    if (response.locals.accountRole === "pet_business_owner") {
+      response.status(410).json({ error: "Business listings are managed by Admin." });
+      return;
+    }
     const parsed = businessSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(422).json({ error: "Complete the business profile" });
@@ -98,7 +103,10 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
       response.status(422).json({ error: "Business images must belong to your account." });
       return;
     }
-    const result = await pool.query<BusinessRow>(
+    const result = await pool.query<{
+      account_id: string; name: string; description: string; address: string;
+      image_paths: string[] | null; logo_path: string | null; services: BusinessInput["services"];
+    }>(
       `insert into public.petsy_businesses (account_id, name, description, address, image_paths, logo_path, services)
        select id, $2, $3, $4, $5::jsonb, $6, $7::jsonb from public.petsy_accounts
        where id = $1 and active_role = 'pet_business_owner'
@@ -107,7 +115,7 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
          image_paths = excluded.image_paths,
          logo_path = case when $8::boolean then excluded.logo_path else public.petsy_businesses.logo_path end,
          services = excluded.services, updated_at = now()
-       returning ${businessColumns}`,
+       returning account_id, name, description, address, image_paths, logo_path, services`,
       [accountId, business.name, business.description, business.address,
         JSON.stringify(business.imagePaths), business.logoPath ?? null, JSON.stringify(business.services),
         business.logoPath !== undefined],
@@ -116,15 +124,21 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
       response.status(403).json({ error: "A Pet Business Owner account is required to save this profile." });
       return;
     }
-    response.json({ business: toBusiness(result.rows[0]) });
+    response.json({ business: toBusiness({
+      ...result.rows[0],
+      id: result.rows[0].account_id,
+      image_owner_id: result.rows[0].account_id,
+    }) });
   });
 
   app.get("/v1/business-reviews", async (_request, response) => {
     const result = await pool.query<ReviewRow>(
-      `select id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at
-       from public.petsy_business_reviews
-       where public.petsy_provider_public_eligible(business_owner_id)
-       order by created_at desc, id`,
+      `select review.id, review.business_owner_id, review.reviewer_id, review.reviewer_name,
+        review.score, review.comment, review.created_at
+       from public.petsy_business_reviews review
+       join public.petsy_admin_businesses business on business.id = review.business_owner_id
+       where business.is_public
+       order by review.created_at desc, review.id`,
     );
     const viewerId = response.locals.userId as string;
     response.json({ reviews: result.rows.map((row) => toReview(row, viewerId)) });
@@ -143,55 +157,43 @@ export function registerBusinessRoutes(app: Express, pool: pg.Pool, notification
       return;
     }
     const reviewerId = response.locals.userId as string;
-    if (ownerId === reviewerId) {
-      response.status(403).json({ error: "You cannot review your own business." });
-      return;
-    }
     const saved = await inTransaction(pool, async (client) => {
       const result = await client.query<ReviewRow>(
         `insert into public.petsy_business_reviews
            (business_owner_id, reviewer_id, reviewer_name, score, comment)
-         select business.account_id, owner.account_id, owner.name, $3, $4
-         from public.petsy_businesses business
+         select business.id, owner.account_id, owner.name, $3, $4
+         from public.petsy_admin_businesses business
          join public.petsy_owner_profiles owner on owner.account_id = $2
          join public.petsy_accounts account on account.id = owner.account_id
-         where business.account_id = $1 and account.active_role = 'pet_owner'
-           and public.petsy_provider_public_eligible(business.account_id)
+         where business.id = $1 and business.is_public and account.active_role = 'pet_owner'
+           and business.id <> owner.account_id
          on conflict (business_owner_id, reviewer_id) do nothing
          returning id, business_owner_id, reviewer_id, reviewer_name, score, comment, created_at`,
         [ownerId, reviewerId, parsed.data.score, parsed.data.comment],
       );
-      if (result.rows[0]) {
-        await enqueueForAccount(client, notifications, ownerId, {
-          eventKey: `business-review:${result.rows[0].id}`,
-          subject: "You received a new Petsy business review",
-          heading: "A customer reviewed your business",
-          message: `${result.rows[0].reviewer_name} left a ${parsed.data.score}-star review.`,
-          buttonLabel: "Open business workspace",
-          path: "/business/home",
-        });
-      }
       return result.rows[0];
     });
     if (!saved) {
-      const state = await pool.query<{ business_exists: boolean; owner_ready: boolean; reviewed: boolean }>(
-        `select exists(select 1 from public.petsy_businesses where account_id = $1) as business_exists,
+      const state = await pool.query<{ business_exists: boolean; owner_ready: boolean; reviewed: boolean; self_review: boolean }>(
+        `select exists(select 1 from public.petsy_admin_businesses where id = $1 and is_public) as business_exists,
           exists(select 1 from public.petsy_owner_profiles owner
             join public.petsy_accounts account on account.id = owner.account_id
             where owner.account_id = $2 and account.active_role = 'pet_owner') as owner_ready,
           exists(select 1 from public.petsy_business_reviews
-            where business_owner_id = $1 and reviewer_id = $2) as reviewed`,
+            where business_owner_id = $1 and reviewer_id = $2) as reviewed,
+          exists(select 1 from public.petsy_admin_businesses
+            where id = $1 and id = $2) as self_review`,
         [ownerId, reviewerId],
       );
       const status = state.rows[0];
-      response.status(!status?.business_exists ? 404 : !status.owner_ready ? 403 : 409).json({
-        error: !status?.business_exists ? "Business unavailable"
+      response.status(status?.self_review ? 403 : !status?.business_exists ? 404 : !status.owner_ready ? 403 : 409).json({
+        error: status?.self_review ? "You cannot review your own business."
+          : !status?.business_exists ? "Business unavailable"
           : !status.owner_ready ? "Complete your owner profile before reviewing."
             : "You have already reviewed this business.",
       });
       return;
     }
-    await notifications.flush();
     response.status(201).json({ review: toReview(saved, reviewerId) });
   });
 }

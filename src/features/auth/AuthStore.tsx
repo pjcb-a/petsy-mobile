@@ -9,7 +9,7 @@ import type { Sitter } from "@/features/sitters/model";
 
 import { getAuthCallbackParams, getAuthRedirectUrl } from "./authRedirect";
 
-export type RegistrationKind = "pet_business_owner" | "pet_sitter";
+export type RegistrationKind = "pet_sitter";
 export type SitterClassification = Sitter["providerClassification"];
 
 type AuthValue = {

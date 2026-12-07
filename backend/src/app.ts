@@ -53,7 +53,7 @@ export function createApp({ config, pool, auth }: Dependencies) {
   registerProviderApplicationRoutes(app, pool);
   registerAdminRoutes(app, pool);
   registerOwnerRoutes(app, pool);
-  registerBusinessRoutes(app, pool, notifications);
+  registerBusinessRoutes(app, pool);
   registerBusinessInquiryRoutes(app, pool, notifications);
   registerSitterRoutes(app, pool);
   registerProviderCatalogRoutes(app, pool);

@@ -85,13 +85,10 @@ test("provider applications stay role-bound, lock reviews, and allow eligible ap
   try {
     assert.equal((await call(ids.owner, "/provider-application")).status, 403);
     assert.equal((await call(ids.owner, "/provider-application", "POST")).status, 403);
-    assert.equal((await call(ids.business, "/provider-application", "POST")).status, 201);
-    assert.equal((await call(ids.business, "/provider-application", "POST")).status, 200);
-    assert.equal(applications.size, 1);
-    assert.equal((await call(ids.business, "/provider-application/submit", "PUT")).status, 200);
-    assert.equal(applications.get(ids.business)?.application_status, "submitted");
-    assert.equal(applications.get(ids.business)?.submitted_information.name, "Example Business");
-    assert.equal((await call(ids.business, "/provider-application/submit", "PUT")).status, 409);
+    assert.equal((await call(ids.business, "/provider-application")).status, 403);
+    assert.equal((await call(ids.business, "/provider-application", "POST")).status, 403);
+    assert.equal((await call(ids.business, "/provider-application/submit", "PUT")).status, 403);
+    assert.equal(applications.size, 0);
 
     assert.equal((await call(ids.organization, "/provider-application", "POST")).status, 201);
     assert.equal((await call(ids.organization, "/provider-application/submit", "PUT")).status, 422);

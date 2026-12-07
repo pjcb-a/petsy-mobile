@@ -1,4 +1,4 @@
-import { Redirect, router, useLocalSearchParams, type Href } from "expo-router";
+import { Redirect, useLocalSearchParams, type Href } from "expo-router";
 import { ActivityIndicator, Text } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -8,7 +8,6 @@ import { useRole } from "@/features/roles/RoleStore";
 import { validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors } from "@/styles/global";
 
-import { BusinessProfileForm } from "@/features/businesses/BusinessProfileForm";
 import { ProviderApplicationScreen } from "@/features/providers/ProviderApplicationScreen";
 import { OwnerProfileForm } from "./OwnerProfileForm";
 import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
@@ -23,19 +22,17 @@ export function ProfileSetupScreen() {
     bookingServiceId?: string;
     inquiryBusinessId?: string;
   }>();
-  const { role, restricted, accountId, providerOperational, providerClassification, isReady: roleReady } = useRole();
+  const { role, restricted, providerOperational, providerClassification, isReady: roleReady } = useRole();
   const { user, isReady: authReady } = useAuth();
   const metadata = user?.user_metadata;
   const registeredName = typeof metadata?.full_name === "string" ? metadata.full_name : typeof metadata?.name === "string" ? metadata.name : "";
   const {
     owner,
     sitter,
-    business,
     isReady,
     error,
     saveOwner,
     saveSitter,
-    saveBusiness,
     retryLoad,
   } = useProfiles();
   if (!authReady || !user || !roleReady || !isReady) {
@@ -61,24 +58,9 @@ export function ProfileSetupScreen() {
   }
   if (!role || restricted) return <Redirect href="/choose-role" />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
+  if (role === "pet-business") return <Redirect href="/stores" />;
   if (role === "sitter" && providerClassification === "organization" && !providerOperational)
     return <ProviderApplicationScreen />;
-  if (
-    role === "pet-business" &&
-    business &&
-    business.ownerAccountId !== accountId
-  )
-    return (
-      <Screen>
-        <Text accessibilityRole="alert" style={{ color: colors.error }}>
-          This business belongs to another account.
-        </Text>
-        <PrimaryButton
-          label="Open Settings"
-          onPress={() => router.replace("/settings")}
-        />
-      </Screen>
-    );
   const petIndex = Number(petParam);
   const canEdit = hasCompleteOwnerProfile(owner);
   const mode =
@@ -113,12 +95,5 @@ export function ProfileSetupScreen() {
       save={saveSitter}
       afterSave={!providerOperational ? "/providers/application" as Href : undefined}
     />
-  ) : (
-    <BusinessProfileForm
-      key="business"
-      initial={business}
-      save={saveBusiness}
-      afterSave={!providerOperational ? "/providers/application" as Href : undefined}
-    />
-  );
+  ) : <Redirect href="/stores" />;
 }
