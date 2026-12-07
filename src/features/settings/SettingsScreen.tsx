@@ -53,7 +53,14 @@ export function SettingsScreen() {
     }
   }
 
-  if (!isReady || (!profilesReady && !profilesError))
+  if (!isReady)
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  if (role === "admin") return <Redirect href="/admin/settings" />;
+  if (!profilesReady && !profilesError)
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} />
@@ -91,9 +98,9 @@ export function SettingsScreen() {
           </Text>
         )}
         <View style={[styles.roleRow, styles.selectedRow]}>
-          <Ionicons name={role === "owner" ? "heart-outline" : role === "sitter" ? "paw-outline" : role === "admin" ? "shield-outline" : "storefront-outline"} color={colors.primary} size={24} />
+          <Ionicons name={role === "owner" ? "heart-outline" : role === "sitter" ? "paw-outline" : "storefront-outline"} color={colors.primary} size={24} />
           <View style={styles.rowCopy}>
-            <Text style={styles.rowTitle}>{role === "owner" ? "Pet owner" : role === "sitter" ? "Pet sitter" : role === "admin" ? "Admin" : "Pet business"}</Text>
+            <Text style={styles.rowTitle}>{role === "owner" ? "Pet owner" : role === "sitter" ? "Pet sitter" : "Pet business"}</Text>
             <Text style={styles.rowDetail}>This is your assigned account role.</Text>
           </View>
           <Ionicons name="checkmark-circle" color={colors.primary} size={22} />

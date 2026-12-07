@@ -15,7 +15,7 @@ export function WorkspaceNavigation() {
   const { width } = useWindowDimensions();
 
   if (!navigationMode) return null;
-  if (navigationMode === "admin" && pathname.startsWith("/admin") && width >= 900) return null;
+  if (navigationMode === "admin" && pathname.startsWith("/admin") && width >= 760) return null;
   const selected = navigationForPath(pathname, navigationMode);
   if (selected === undefined) return null;
 
