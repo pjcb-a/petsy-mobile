@@ -39,6 +39,7 @@ In the Supabase Dashboard **SQL Editor**, open each repository file below, copy 
 | 0028 | [Sitter approval visibility](../../../backend/migrations/0028_v2_sitter_approval_visibility.sql) | Separates sitter workspace approval from Admin-controlled public visibility. |
 | 0029 | [Admin-managed business listings](../../../backend/migrations/0029_admin_managed_business_listings.sql) | Imports existing business profiles and reviews, adds account-independent Admin listings and visibility audit, and disables public business signup. |
 | 0031 | [Provider application account cascade](../../../backend/migrations/0031_provider_application_account_cascade.sql) | Deletes provider applications when their applicant account is deleted. |
+| 0032 | [Direct sitter application decisions](../../../backend/migrations/0032_direct_sitter_application_decisions.sql) | Allows Admin direct approval/rejection of submitted Pet Sitter applications, matching the API route. |
 
 Manual SQL Editor execution changes the remote schema outside Supabase CLI migration history. If this project later adopts CLI `db push`, reconcile migration history first; do not assume these manually run files are tracked. See [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 
