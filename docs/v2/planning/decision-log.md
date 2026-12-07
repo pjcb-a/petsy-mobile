@@ -61,6 +61,13 @@ The [finalized account and provider state policy](../requirements/provider-statu
 - The user directed Phase 07 to **keep organization request actions unavailable** and implement only approved shared integration while O-01–O-04/O-08 remain unresolved. This does not approve Pet Nanny service rates, public availability, organization capacity, quotation/changed-price acceptance, cancellation, or response transitions.
 - Existing independent-sitter booking compatibility may use an owner-only authoritative fixed-rate estimate, selected add-ons with complete rules, and an immutable submitted snapshot. The existing status and schedule lifecycle remains in force only for that independent-sitter path. No new status or payment flow is approved.
 
+## Classification-based scheduling and quotation decision (2026-12-08)
+
+- **Approved for both provider classifications:** independent Pet Sitters use the existing availability-based calendar and validation. Organization Pet Sitters accept preferred dates/times as unreserved requests without publishing employee schedules; requests are subject to provider schedule confirmation.
+- Both classifications use the shared booking and versioned quotation flow. The provider can confirm or propose a schedule and issue an itemized quote; the Pet Owner must approve the latest quote and associated schedule before the provider accepts. A revised quote or schedule needs new approval. Existing booking status values remain authoritative.
+- A confirmed organization schedule is stored in the existing booking schedule entries. No employee calendars, staff assignment, or unsupported workforce capacity assumptions are added. Provider visibility controls new customer requests independently from approved workspace access.
+- **Supersedes** the Phase 07 direction to keep all organization requests unavailable, and the Phase 08B statement that organization requests remain gated. Pet Nanny-specific rates, aggregate capacity policy, cancellation rules, response timing, and commercial terms remain unresolved.
+
 ## Phase 07R.1 pricing ownership decision (2026-12-06)
 
 - **Approved:** authorized independent and organization Pet Sitters directly manage validated pricing for their own services through the same catalog. A valid persisted change becomes effective without an Admin pricing request, proposal, review, approval/rejection, correction, or publication step. Admin retains read-only pricing oversight and its separate provider application, verification, partnership, and suspension responsibilities.
@@ -88,12 +95,12 @@ These are **not approved requirements** and must not be inferred from the curren
 | ID | Decision still needed | Needed before |
 | --- | --- | --- |
 | O-01 | Pet Nanny advertised catalog is confirmed; resolve chart weight gaps, exact service billing units, duration/range rates, dog size surcharge amounts and units, add-on applicability, multi-pet/date calculations, quote acceptance, and payment boundary | Partner pricing implementation and customer copy |
-| O-02 | Aggregate availability and any public calendar promise | Partner discovery and request UI |
+| O-02 | Pet Nanny-specific availability wording or any stronger public schedule promise beyond requestable dates and preferred times subject to confirmation | Partner copy and discovery policy |
 | O-03 | Organization booking capacity and concurrency rules | Booking commit logic |
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
 | O-06 | Exact provider evidence and review standards; appeal/re-review details beyond approved transitions | Admin/onboarding implementation detail |
 | O-07 | Final authorized role resolution procedure for held legacy accounts; preservation and restriction are approved | Restoring those accounts' operational access |
-| O-08 | Pet Nanny response process and communications, without internal worker assignment | Partner booking release |
+| O-08 | Pet Nanny response timing and partner-specific communication wording; the shared quote and schedule approval lifecycle is approved | Partner service-level policy |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.
 

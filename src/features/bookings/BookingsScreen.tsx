@@ -55,7 +55,9 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
         Pets: {booking.pets.map((pet) => pet.name).filter(Boolean).join(", ") ||
           `${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
       </Text>
-      {priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
+      {booking.acceptedQuotation && booking.status !== "draft" ? <Text style={styles.dates}>
+        Accepted quotation: {formatPeso(booking.acceptedQuotation.totalCentavos / 100)}
+      </Text> : priceSummary && booking.status !== "draft" ? <Text style={styles.dates}>
         {booking.status === "pending" ? "Submitted estimate" : "Recorded amount"}: {formatPeso(priceSummary.total)}
       </Text> : null}
       {booking.pricingSnapshot?.totalCentavos === null ? <Text style={styles.meta}>Provider quotation required</Text> : null}

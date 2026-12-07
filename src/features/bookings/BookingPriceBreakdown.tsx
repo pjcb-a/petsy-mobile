@@ -6,8 +6,9 @@ import { colors, fontFamily, spacing } from "@/styles/global";
 
 export function BookingPriceBreakdown({ booking }: { booking: Booking }) {
   const snapshot = booking.pricingSnapshot;
-  if (!snapshot) return null;
+  if (!snapshot && !booking.acceptedQuotation) return null;
   return <View style={styles.wrap}>
+    {snapshot ? <>
     <Text style={styles.heading}>{booking.status === "pending" ? "Submitted estimate" :
       booking.status === "accepted" || booking.status === "completed" ? "Accepted booking · submitted price snapshot" :
         "Recorded price snapshot"}</Text>
@@ -27,13 +28,26 @@ export function BookingPriceBreakdown({ booking }: { booking: Booking }) {
       <Text style={styles.text}>{formatPeso(line.rateCentavos / 100)} × {line.quantityNumerator / line.quantityDenominator}
         {` ${line.basis.join(" + ")}`}</Text>
     </View>)}
-    <Text style={styles.total}>{booking.status === "pending" ? "Submitted estimate" : "Recorded amount"}: {snapshot.totalCentavos === null ? "Provider quotation required"
+    <Text style={styles.total}>{booking.status === "pending" ? "Submitted estimate" : "Initial estimate"}: {snapshot.totalCentavos === null ? "Provider quotation required"
       : formatPeso(snapshot.totalCentavos / 100)}</Text>
+    </> : null}
+    {booking.acceptedQuotation ? <View style={styles.acceptedQuote}>
+      <Text style={styles.heading}>Accepted quotation · version {booking.acceptedQuotation.version}</Text>
+      {booking.acceptedQuotation.lineItems.map((line, index) => <View key={`${booking.acceptedQuotation!.quoteId}-${index}`} style={styles.line}>
+        <View style={styles.lineTop}>
+          <Text style={styles.lineLabel}>{line.label}</Text>
+          <Text style={styles.lineAmount}>{formatPeso(line.amountCentavos / 100)}</Text>
+        </View>
+        {line.explanation ? <Text style={styles.text}>{line.explanation}</Text> : null}
+      </View>)}
+      <Text style={styles.total}>Accepted quotation total: {formatPeso(booking.acceptedQuotation.totalCentavos / 100)}</Text>
+    </View> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs, paddingTop: spacing.sm },
+  acceptedQuote: { gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
   heading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
   text: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13 },
   line: { gap: spacing.xs, paddingVertical: spacing.xs },

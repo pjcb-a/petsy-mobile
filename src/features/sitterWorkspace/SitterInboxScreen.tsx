@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FlatList,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -23,7 +24,7 @@ import {
 } from "@/features/bookings/bookingDates";
 import { formatBookingPets } from "@/features/bookings/bookingPets";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
-import { useBookings, type Booking } from "@/features/bookings/BookingStore";
+import { useBookings, type Booking, type BookingQuote } from "@/features/bookings/BookingStore";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
@@ -49,6 +50,22 @@ function IncomingCard({
   busy: boolean;
 }) {
   const priceSummary = bookingPriceSummary(booking);
+  const { getBookingQuotes, createBookingQuote } = useBookings();
+  const [quotes, setQuotes] = useState<BookingQuote[]>([]);
+  const [editingQuote, setEditingQuote] = useState(false);
+  const [quoteDates, setQuoteDates] = useState(booking.dates.join(", "));
+  const [quoteTime, setQuoteTime] = useState(booking.timePreference);
+  const [extraLabel, setExtraLabel] = useState("");
+  const [extraAmount, setExtraAmount] = useState("");
+  const [adjustmentKind, setAdjustmentKind] = useState<"custom" | "discount">("custom");
+  const [quoteNote, setQuoteNote] = useState("");
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteBusy, setQuoteBusy] = useState(false);
+  useEffect(() => {
+    if (isBackendConfigured) void getBookingQuotes(booking.id).then(setQuotes).catch(() => setQuotes([]));
+  }, [booking.id, getBookingQuotes]);
+  const latestQuote = quotes.at(-1);
+  const ownerApproved = latestQuote?.responses?.at(-1)?.action === "approved";
   const [confirming, setConfirming] = useState<"accepted" | "declined" | null>(
     null,
   );
@@ -93,9 +110,72 @@ function IncomingCard({
         Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
       </Text> : null}
       <BookingPriceBreakdown booking={booking} />
+      {booking.status === "pending" && isBackendConfigured ? <View style={styles.quoteBox}>
+        {latestQuote ? <>
+          <Text style={styles.quoteTitle}>Quotation v{latestQuote.version}: {formatPeso(latestQuote.totalCentavos / 100)}</Text>
+          <Text style={styles.detail}>{latestQuote.lineItems.map((item) => `${item.label} ${formatPeso(item.amountCentavos / 100)}`).join(" · ")}</Text>
+          <Text style={styles.detail}>{ownerApproved ? "Customer approved this quotation and schedule. Confirm the booking to proceed." : "Waiting for customer approval of the current quotation and schedule."}</Text>
+        </> : <Text style={styles.detail}>Prepare a schedule and itemized quotation for the customer to review.</Text>}
+        {editingQuote ? <>
+          <Text style={styles.label}>Proposed dates (YYYY-MM-DD, comma separated)</Text>
+          <TextInput accessibilityLabel="Proposed dates" value={quoteDates} onChangeText={setQuoteDates} style={styles.quoteInput} />
+          <Text style={styles.label}>Preferred time (HH:MM)</Text>
+          <TextInput accessibilityLabel="Proposed time" value={quoteTime} onChangeText={setQuoteTime} style={styles.quoteInput} />
+          <Pressable accessibilityRole="button" onPress={() => setAdjustmentKind((kind) => kind === "custom" ? "discount" : "custom")}>
+            <Text style={styles.label}>{adjustmentKind === "discount" ? "Discount adjustment · tap to switch" : "Additional charge or quoted item · tap to add discount"}</Text>
+          </Pressable>
+          <TextInput accessibilityLabel="Charge description" value={extraLabel} onChangeText={setExtraLabel} placeholder="Description (service, transport, Meet & Greet…)" style={styles.quoteInput} />
+          <TextInput accessibilityLabel="Charge amount" value={extraAmount} onChangeText={setExtraAmount} keyboardType="decimal-pad" placeholder="0.00" style={styles.quoteInput} />
+          <TextInput accessibilityLabel="Quotation explanation" value={quoteNote} onChangeText={setQuoteNote} placeholder="Explain schedule or price changes" multiline style={[styles.quoteInput, styles.quoteMultiline]} />
+          {quoteError ? <Text accessibilityRole="alert" style={styles.errorText}>{quoteError}</Text> : null}
+          <PrimaryButton label={quoteBusy ? "Sending quotation…" : "Send quotation"} busy={quoteBusy} disabled={quoteBusy}
+            onPress={() => {
+              const dates = quoteDates.split(",").map((date) => date.trim()).filter(Boolean);
+              const amount = Math.round(Number(extraAmount || "0") * 100);
+              const originalDateCount = Math.max(1, booking.pricingSnapshot?.dates.length ?? booking.dates.length);
+              const lineItems: BookingQuote["lineItems"] = (booking.pricingSnapshot?.lines ?? []).map((line) => ({
+                kind: line.kind === "size" ? "size" : line.kind === "add_on" ? "add_on" : "service",
+                label: line.label,
+                amountCentavos: (() => {
+                  const dateBased = line.basis.some((unit) => unit === "visit" || unit === "day" || unit === "night") ||
+                    (line.kind !== "add_on" && line.basis.includes("hour"));
+                  return dateBased ? Math.round(line.amountCentavos * dates.length / originalDateCount) : line.amountCentavos;
+                })(),
+                quantity: (() => {
+                  const dateBased = line.basis.some((unit) => unit === "visit" || unit === "day" || unit === "night") ||
+                    (line.kind !== "add_on" && line.basis.includes("hour"));
+                  return dateBased ? line.quantityNumerator / line.quantityDenominator * dates.length / originalDateCount :
+                    line.quantityNumerator / line.quantityDenominator;
+                })(),
+                unit: line.basis.join(" + "),
+              }));
+              if (!lineItems.length && !booking.pricingSnapshot && booking.servicePrice !== undefined) lineItems.push({ kind: "service",
+                label: `${booking.serviceName} · provider rate`, amountCentavos: Math.round(booking.servicePrice * 100) * dates.length,
+                quantity: dates.length, unit: booking.serviceUnit ?? "service" });
+              if (extraLabel.trim()) lineItems.push({ kind: adjustmentKind, label: extraLabel.trim(), amountCentavos: amount,
+                explanation: quoteNote.trim() || undefined });
+              const timePreferences = booking.timePreferences ? Object.fromEntries(dates.map((date) => [date, quoteTime])) : undefined;
+              setQuoteError(null);
+              setQuoteBusy(true);
+              void createBookingQuote(booking.id, { schedule: { dates, timePreference: quoteTime,
+                ...(timePreferences ? { timePreferences } : {}), ...(booking.overnightStay ? { checkOutTime: booking.checkOutTime } : {}),
+                durationMinutes: booking.serviceDurationMinutes ?? 60 }, lineItems, explanation: quoteNote.trim() })
+                .then((quote) => { setQuotes((current) => [...current, quote]); setEditingQuote(false); })
+                .catch((error: unknown) => setQuoteError(error instanceof Error ? error.message : "Quotation could not be sent."))
+                .finally(() => setQuoteBusy(false));
+            }} />
+          <Pressable accessibilityRole="button" onPress={() => setEditingQuote(false)}><Text style={styles.retryText}>Cancel</Text></Pressable>
+        </> : <Pressable accessibilityRole="button" onPress={() => setEditingQuote(true)} style={styles.quoteButton}>
+          <Text style={styles.quoteButtonText}>{latestQuote ? "Revise schedule or quotation" : "Prepare schedule and quotation"}</Text>
+        </Pressable>}
+      </View> : null}
       {booking.careNotes ? (
         <Text style={styles.detail}>Care notes: {booking.careNotes}</Text>
       ) : null}
+      {booking.schedulingFlexibility ? <Text style={styles.detail}>
+        Scheduling preference: {booking.schedulingFlexibility === "flexible" ? "Owner is flexible" : "Requested times preferred"}
+      </Text> : null}
+      {booking.schedulingInstructions ? <Text style={styles.detail}>Scheduling instructions: {booking.schedulingInstructions}</Text> : null}
       {booking.introPreferred ? (
         <Text style={styles.detail}>Owner prefers a meet-and-greet first.</Text>
       ) : null}
@@ -135,8 +215,9 @@ function IncomingCard({
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
+              disabled={isBackendConfigured && (!latestQuote || !ownerApproved)}
               onPress={() => setConfirming("accepted")}
-              style={styles.acceptButton}
+              style={[styles.acceptButton, isBackendConfigured && (!latestQuote || !ownerApproved) && { opacity: 0.45 }]}
             >
               <Text style={styles.acceptText}>Accept</Text>
             </Pressable>
@@ -525,6 +606,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   dates: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
+  quoteBox: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.primarySoft, borderRadius: radius.input },
+  quoteTitle: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
+  label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 12 },
+  quoteInput: { minHeight: 42, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input,
+    color: colors.text, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  quoteMultiline: { minHeight: 76, textAlignVertical: "top" },
+  quoteButton: { minHeight: 42, justifyContent: "center", alignItems: "center", borderRadius: radius.input,
+    backgroundColor: colors.surface, paddingHorizontal: spacing.md },
+  quoteButtonText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   detail: {
     color: colors.text,
     fontFamily: fontFamily.regular,

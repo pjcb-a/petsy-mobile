@@ -50,13 +50,17 @@ export function PetNannyLandingSection({
     <View style={styles.section}>
       <View style={[styles.intro, desktop && styles.introDesktop]}>
         <View style={styles.identity}>
-          <LandingViewportReveal nativeVisible={nativeVisible} variant="left" delay={80}>
-          <Image
-            source={require("../../../assets/branding/PetNanny_Logo.jpg")}
-            alt="Pet Nanny official logo"
-            contentFit="contain"
-            style={styles.logo}
-          />
+          <LandingViewportReveal
+            nativeVisible={nativeVisible}
+            variant="left"
+            delay={80}
+          >
+            <Image
+              source={require("../../../assets/branding/PetNanny_Logo.jpg")}
+              alt="Pet Nanny official logo"
+              contentFit="contain"
+              style={styles.logo}
+            />
           </LandingViewportReveal>
           <Text style={styles.eyebrow}>PRIMARY PET SITTING PARTNER</Text>
           {organization ? (
@@ -82,7 +86,7 @@ export function PetNannyLandingSection({
           )}
           <Text style={styles.description}>
             {organization?.experience ||
-              "Pet Nanny is Petsy’s primary pet sitting partner. Its Petsy profile and live services will appear after authorized activation."}
+              "Our official pet sitting service provider."}
           </Text>
           {organization ? (
             <Pressable
@@ -148,53 +152,63 @@ export function PetNannyLandingSection({
           </Text>
           {organization && catalog?.services.length ? (
             catalog.services.slice(0, 5).map((service, index) => (
-              <LandingViewportReveal key={service.id} nativeVisible={nativeVisible} variant="up" delay={80 + index * 65}>
-              <MotionPressable
-                accessibilityRole="button"
-                hoverScale={1.008}
-                accessibilityLabel={`View ${service.name} on ${organization.name}'s Petsy profile`}
-                onPress={() =>
-                  router.push({
-                    pathname: "/sitters/[id]",
-                    params: { id: organization.id },
-                  })
-                }
-                style={styles.serviceRow}
+              <LandingViewportReveal
+                key={service.id}
+                nativeVisible={nativeVisible}
+                variant="up"
+                delay={80 + index * 65}
               >
-                <Ionicons name="paw-outline" size={20} color={colors.primary} />
-                <View style={styles.serviceCopy}>
-                  <Text style={styles.serviceName}>{service.name}</Text>
-                  <Text style={styles.servicePrice}>
-                    {advertisedPriceText(service.advertisedPrice)}
-                    {service.advertisedBasis?.length
-                      ? ` / ${service.advertisedBasis.join(" + ")}`
-                      : ""}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="arrow-forward"
-                  size={17}
-                  color={colors.primary}
-                />
-              </MotionPressable>
-              </LandingViewportReveal>
-            ))
-          ) : (
-            <>
-              <Text style={styles.detail}>
-                {error ||
-                  "Pet Nanny’s live Petsy catalog is not published yet. These supplied service names are a preview, without live rates or booking actions."}
-              </Text>
-              {suppliedServiceNames.map((name, index) => (
-                <LandingViewportReveal key={name} nativeVisible={nativeVisible} variant="up" delay={80 + index * 65}>
-                <View style={styles.serviceRow}>
+                <MotionPressable
+                  accessibilityRole="button"
+                  hoverScale={1.008}
+                  accessibilityLabel={`View ${service.name} on ${organization.name}'s Petsy profile`}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/sitters/[id]",
+                      params: { id: organization.id },
+                    })
+                  }
+                  style={styles.serviceRow}
+                >
                   <Ionicons
                     name="paw-outline"
                     size={20}
                     color={colors.primary}
                   />
-                  <Text style={styles.serviceName}>{name}</Text>
-                </View>
+                  <View style={styles.serviceCopy}>
+                    <Text style={styles.serviceName}>{service.name}</Text>
+                    <Text style={styles.servicePrice}>
+                      {advertisedPriceText(service.advertisedPrice)}
+                      {service.advertisedBasis?.length
+                        ? ` / ${service.advertisedBasis.join(" + ")}`
+                        : ""}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name="arrow-forward"
+                    size={17}
+                    color={colors.primary}
+                  />
+                </MotionPressable>
+              </LandingViewportReveal>
+            ))
+          ) : (
+            <>
+              {suppliedServiceNames.map((name, index) => (
+                <LandingViewportReveal
+                  key={name}
+                  nativeVisible={nativeVisible}
+                  variant="up"
+                  delay={80 + index * 65}
+                >
+                  <View style={styles.serviceRow}>
+                    <Ionicons
+                      name="paw-outline"
+                      size={20}
+                      color={colors.primary}
+                    />
+                    <Text style={styles.serviceName}>{name}</Text>
+                  </View>
                 </LandingViewportReveal>
               ))}
             </>

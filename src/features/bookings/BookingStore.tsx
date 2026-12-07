@@ -78,6 +78,8 @@ export type BookingInput = {
   overnightStay?: boolean;
   checkOutTime?: string;
   timePreferences?: Record<string, string>;
+  schedulingFlexibility?: "specific" | "flexible";
+  schedulingInstructions?: string;
   timeEnd?: string;
   timeEnds?: Record<string, string>;
   timeOvernight?: boolean;
@@ -89,6 +91,13 @@ export type BookingInput = {
 };
 
 export type Booking = BookingInput & {
+  providerClassification?: "independent" | "organization";
+  scheduleConfirmed?: boolean;
+  quotationRequired?: boolean;
+  requestedSchedule?: { dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
+    checkOutTime?: string; schedulingFlexibility?: "specific" | "flexible" };
+  acceptedQuotation?: { quoteId: string; version: number; totalCentavos: number;
+    lineItems: BookingQuote["lineItems"] };
   pricingSnapshot?: import("./useCatalogEstimate").EstimateResult["snapshot"];
   id: string;
   createdAt: string;
@@ -106,6 +115,13 @@ export type Booking = BookingInput & {
   completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
 };
+
+export type BookingQuote = { id: string; version: number; schedule: {
+  dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
+  checkOutTime?: string; durationMinutes: number;
+}; lineItems: { kind: "service" | "size" | "additional_pet" | "transportation" | "meet_greet" | "add_on" | "custom" | "discount";
+  label: string; amountCentavos: number; quantity?: number; unit?: string; explanation?: string }[];
+  totalCentavos: number; explanation: string; responses?: { action: string; note: string; actorId: string }[] };
 
 // Local legacy records use the saved email. Server records use the verified account ID.
 export function isBookingOwner(
@@ -130,6 +146,9 @@ type BookingStoreValue = {
     id: string,
     status: "accepted" | "declined",
   ) => Promise<void>;
+  getBookingQuotes: (id: string) => Promise<BookingQuote[]>;
+  createBookingQuote: (id: string, quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => Promise<BookingQuote>;
+  respondToBookingQuote: (id: string, quoteId: string, action: "approved" | "declined" | "revision_requested", note?: string) => Promise<void>;
   cancelBooking: (id: string) => Promise<void>;
   completeBooking: (id: string) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
@@ -565,6 +584,28 @@ export function BookingProvider({ children }: PropsWithChildren) {
     [commit, storageKey, accountId],
   );
 
+  const getBookingQuotes = useCallback(async (id: string) => {
+    if (!isBackendConfigured) return [];
+    const result = await apiRequest<{ quotes: BookingQuote[]; responses: { quoteId: string; actorId: string; action: string; note: string }[] }>(`/v1/bookings/${id}/quotes`);
+    return result.quotes.map((quote) => ({ ...quote, responses: result.responses
+      .filter((item) => item.quoteId === quote.id)
+      .map((item) => ({ action: item.action, note: item.note, actorId: item.actorId })) }));
+  }, []);
+  const createBookingQuote = useCallback(async (id: string,
+    quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => {
+    const result = await apiRequest<{ quote: BookingQuote }>(`/v1/bookings/${id}/quotes`, {
+      method: "POST", body: JSON.stringify(quote),
+    });
+    return result.quote;
+  }, []);
+  const respondToBookingQuote = useCallback(async (id: string, quoteId: string,
+    action: "approved" | "declined" | "revision_requested", note = "") => {
+    await apiRequest(`/v1/bookings/${id}/quotes/${quoteId}/respond`, {
+      method: "POST", body: JSON.stringify({ action, note }),
+    });
+    await retryLoad();
+  }, [retryLoad]);
+
   const cancelBooking = useCallback(
     (id: string) =>
       commit(async () => {
@@ -697,6 +738,9 @@ export function BookingProvider({ children }: PropsWithChildren) {
       syncError,
       createBooking,
       respondToBooking,
+      getBookingQuotes,
+      createBookingQuote,
+      respondToBookingQuote,
       cancelBooking,
       completeBooking,
       deleteDraft,
@@ -712,6 +756,9 @@ export function BookingProvider({ children }: PropsWithChildren) {
       syncError,
       createBooking,
       respondToBooking,
+      getBookingQuotes,
+      createBookingQuote,
+      respondToBookingQuote,
       cancelBooking,
       completeBooking,
       deleteDraft,

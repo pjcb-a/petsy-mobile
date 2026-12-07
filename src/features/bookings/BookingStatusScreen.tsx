@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -24,7 +24,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { formatBookingDates } from "./bookingDates";
 import { formatBookingPets } from "./bookingPets";
 import { BookingStatusBadge } from "./BookingStatusBadge";
-import { isBookingOwner, useBookings } from "./BookingStore";
+import { isBookingOwner, useBookings, type BookingQuote } from "./BookingStore";
 
 export function BookingStatusScreen({
   bookingId,
@@ -34,12 +34,21 @@ export function BookingStatusScreen({
   const { showFeedback } = useFeedback();
   const { bookings, isReady, error, syncError, retryLoad, completeBooking } =
     useBookings();
+  const { getBookingQuotes, respondToBookingQuote } = useBookings();
   const { owner } = useProfiles();
   const { accountId } = useRole();
   const [completing, setCompleting] = useState(false);
   const completingRef = useRef(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<BookingQuote[]>([]);
+  const [quoteActionBusy, setQuoteActionBusy] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const booking = bookings.find((item) => item.id === bookingId);
+  useEffect(() => {
+    if (!bookingId || !isBackendConfigured) return;
+    void getBookingQuotes(bookingId).then(setQuotes).catch(() => setQuotes([]));
+  }, [bookingId, getBookingQuotes]);
+  const latestQuote = quotes.at(-1);
   const priceSummary = booking ? bookingPriceSummary(booking) : null;
   const isOwner = booking ? isBookingOwner(booking, owner?.email, accountId) : false;
 
@@ -134,6 +143,9 @@ export function BookingStatusScreen({
           ? bookingScheduleLines(booking).map((line, index) =>
               <Row key={`${booking.id}-${index}`} label={index === 0 ? booking.overnightStay ? "Stay times" : "Preferred times" : ""} value={line} />)
           : <Row label="Preferred time" value={formatBookingTime(booking)} /> : null}
+        {booking.providerClassification === "organization" && !booking.scheduleConfirmed ? <Text style={styles.statusExplanation}>
+          Requested dates and times are preferences. The organization will confirm a schedule before accepting care.
+        </Text> : null}
         <Row
           label="Pets"
           value={`${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
@@ -153,6 +165,31 @@ export function BookingStatusScreen({
           </>
         ) : null}
       </View>
+      {isOwner && latestQuote && booking.status === "pending" ? <View style={styles.card}>
+        <Text style={styles.detailLabel}>Provider quotation · version {latestQuote.version}</Text>
+        {latestQuote.schedule.dates.map((date) => <Row key={date} label={date}
+          value={latestQuote.schedule.timePreferences?.[date] ?? latestQuote.schedule.timePreference} />)}
+        {latestQuote.lineItems.map((line, index) => <Row key={`${latestQuote.id}-${index}`}
+          label={`${line.label}${line.explanation ? ` · ${line.explanation}` : ""}`}
+          value={formatPeso(line.amountCentavos / 100)} />)}
+        {latestQuote.explanation ? <Text style={styles.detail}>{latestQuote.explanation}</Text> : null}
+        <Row label="Final quotation" value={formatPeso(latestQuote.totalCentavos / 100)} />
+        {latestQuote.responses?.at(-1)?.action === "approved"
+          ? <Text style={styles.statusExplanation}>You approved this quotation and schedule. The provider will confirm the booking.</Text>
+          : <View style={styles.completionAction}>
+            {quoteError ? <Text accessibilityRole="alert" style={styles.error}>{quoteError}</Text> : null}
+            {(["approved", "revision_requested", "declined"] as const).map((action) => <PrimaryButton key={action}
+              label={action === "approved" ? "Approve quote and schedule" : action === "declined" ? "Decline quotation" : "Request revision"}
+              busy={quoteActionBusy} disabled={quoteActionBusy}
+              onPress={() => {
+                setQuoteActionBusy(true); setQuoteError(null);
+                void respondToBookingQuote(booking.id, latestQuote.id, action)
+                  .then(() => getBookingQuotes(booking.id).then(setQuotes))
+                  .catch((reason) => setQuoteError(reason instanceof Error ? reason.message : "Quotation response could not be saved."))
+                  .finally(() => setQuoteActionBusy(false));
+              }} />)}
+          </View>}
+      </View> : null}
       {booking.status === "accepted" ? (
         isOwner ? (
           <View style={styles.completionAction}>

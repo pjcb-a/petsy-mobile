@@ -17,6 +17,8 @@ export const bookingRequestSchema = z.object({
     .refine((dates) => dates.every((date) => date >= todayInManila())),
   timePreference: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   timePreferences: z.record(careDateSchema, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).optional(),
+  schedulingFlexibility: z.enum(["specific", "flexible"]).optional(),
+  schedulingInstructions: z.string().trim().max(1000).optional(),
   overnightStay: z.boolean().optional(),
   checkOutTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   careNotes: z.string().trim().max(1000),
@@ -25,6 +27,9 @@ export const bookingRequestSchema = z.object({
   if (request.timePreferences && (Object.keys(request.timePreferences).length !== request.dates.length ||
     request.dates.some((date) => !request.timePreferences?.[date])))
     context.addIssue({ code: "custom", path: ["timePreferences"], message: "Choose a time for every care date." });
+  if (!request.overnightStay && request.timePreferences &&
+      Object.keys(request.timePreferences).some((date) => !request.dates.includes(date)))
+    context.addIssue({ code: "custom", path: ["timePreferences"], message: "Times may only be selected for requested dates." });
   if (request.estimateId && !request.catalogServiceId)
     context.addIssue({ code: "custom", path: ["estimateId"], message: "An estimate needs a catalog service." });
   if (request.overnightStay && (request.serviceName !== "Overnight care" || !request.checkOutTime ||
@@ -55,6 +60,14 @@ export const sitterRatingSchema = z.object({
 
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 export type BookingDetails = BookingRequest & {
+  providerClassification?: "independent" | "organization";
+  quotationRequired?: boolean;
+  requestedSchedule?: { dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
+    checkOutTime?: string; schedulingFlexibility?: "specific" | "flexible" };
+  scheduleConfirmed?: boolean;
+  scheduleFlexibility?: "specific" | "flexible";
+  scheduleInstructions?: string;
+  acceptedQuotation?: { quoteId: string; version: number; totalCentavos: number; lineItems: unknown };
   pricingSnapshot?: unknown;
   sitterName: string;
   ownerName: string;
