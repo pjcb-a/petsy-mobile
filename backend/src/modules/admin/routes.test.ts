@@ -28,8 +28,10 @@ for (const providerClassification of ["independent", "organization"] as const) t
       launch_eligible: boolean; onboarding_completed_at: Date | null;
       authorized_approval_at: Date | null; approved_application_id: string | null;
     };
+  let activityQuery = "";
   const writes: { sql: string; values: unknown[] }[] = [];
   const query = async (sql: string, values: unknown[] = []): Promise<{ rows: Record<string, unknown>[] }> => {
+    if (sql.includes("select * from (")) activityQuery = sql;
     if (sql.includes("as pending_applications")) return { rows: [{ pending_applications: 1,
       approved_providers: 0, active_sitters: 0, active_businesses: 0,
       restricted_accounts: 0, suspended_providers: 0 }] };
@@ -78,6 +80,8 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.equal((await fetch(`${base}/dashboard`, { headers: { Authorization: `Bearer ${providerId}` } })).status, 403);
     const overview = await fetch(`${base}/dashboard`, { headers: { Authorization: `Bearer ${adminId}` } });
     assert.equal(overview.status, 200);
+    assert.match(activityQuery, /application\.applicant_id::text as target_id/);
+    assert.match(activityQuery, /audit\.account_id::text as target_id/);
     assert.equal((await overview.json() as { summary: { pending_applications: number } }).summary.pending_applications, 1);
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
@@ -101,6 +105,92 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[1] === adminId));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[5] === "Enabled public visibility"));
     assert.ok(writes.some((item) => item.sql.includes("provider_application_update")));
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("Admin creates public business listings and can only change their visibility", async () => {
+  const listingId = "44444444-4444-4444-8444-444444444444";
+  const adminBusiness = {
+    id: listingId,
+    name: "Paws and Co.",
+    description: "Pet grooming and supplies.",
+    address: "Naga City",
+    image_paths: [`${adminId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`],
+    logo_path: null,
+    services: [{ id: "grooming", name: "Grooming", category: "grooming-hygiene",
+      description: "Bath and coat care", imageUris: [], imagePaths: [] }],
+    image_owner_id: adminId,
+    is_public: true,
+  };
+  let isPublic = true;
+  let insertedImagePaths: unknown;
+  const writes: { sql: string; values: unknown[] }[] = [];
+  const query = async (sql: string, values: unknown[] = []) => {
+    if (sql.includes("select active_role, migration_resolution_required") && !sql.includes("for update"))
+      return { rows: [{ active_role: values[0] === adminId ? "admin" : "pet_owner", migration_resolution_required: false }] };
+    if (sql.includes("insert into public.petsy_admin_businesses")) {
+      insertedImagePaths = values[3];
+      return { rows: [adminBusiness] };
+    }
+    if (sql.includes("select is_public from public.petsy_admin_businesses"))
+      return { rows: [{ is_public: isPublic }] };
+    if (sql.includes("update public.petsy_admin_businesses set is_public")) {
+      isPublic = values[1] as boolean;
+      return { rows: [] };
+    }
+    if (/^\s*(insert|update)/i.test(sql)) writes.push({ sql, values });
+    return { rows: [] };
+  };
+  const client = { query, release() {} } as unknown as pg.PoolClient;
+  const pool = { query, connect: async () => client } as unknown as pg.Pool;
+  const auth = { auth: { getUser: async (token: string) => ({
+    data: { user: { id: token === "admin" ? adminId : providerId } },
+    error: null,
+  }) } } as unknown as SupabaseClient;
+  const server = createApp({ config, pool, auth }).listen(0);
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/admin/businesses`;
+  const input = {
+    name: adminBusiness.name,
+    description: adminBusiness.description,
+    address: adminBusiness.address,
+    imageUris: [],
+    imagePaths: [`${adminId}/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg`],
+    logoPath: null,
+    services: adminBusiness.services,
+  };
+  const request = (token: string, method: string, path = "", body?: unknown) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  try {
+    assert.equal((await request("provider", "POST", "", input)).status, 403);
+    assert.equal(writes.length, 0);
+    const created = await request("admin", "POST", "", input);
+    assert.equal(created.status, 201);
+    const profile = (await created.json() as { business: { id: string; isPublic: boolean } }).business;
+    assert.equal(profile.id, `business-${listingId}`);
+    assert.equal(profile.isPublic, true);
+    assert.equal(insertedImagePaths, JSON.stringify(input.imagePaths));
+    assert.ok(writes.some((write) =>
+      write.sql.includes("petsy_admin_business_audit") && write.values[1] === adminId,
+    ));
+
+    const hidden = await request("admin", "PUT", `/${profile.id}/visibility`, { isPublic: false });
+    assert.equal(hidden.status, 200);
+    assert.equal(isPublic, false);
+    assert.ok(writes.some((write) =>
+      write.sql.includes("petsy_admin_business_audit") && write.values[1] === adminId &&
+      write.values[3] === false,
+    ));
+    assert.equal(
+      (await request("admin", "PUT", `/${listingId}/visibility`, { isPublic: false })).status,
+      409,
+    );
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

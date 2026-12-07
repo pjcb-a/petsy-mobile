@@ -6,7 +6,6 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/features/auth/AuthStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { hasCompleteSitterProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { ProfileImageField } from "@/features/profiles/ProfileImage";
 import { pickProfileImage } from "@/features/profiles/pickProfileImage";
@@ -33,7 +32,7 @@ function normalizeOrganizationProfile(profile: OrganizationProfile): Organizatio
 export function ProviderApplicationScreen() {
   const { signOut } = useAuth();
   const { role, restricted, providerOperational, providerClassification, accountId, isReady, retryLoad: refreshRole } = useRole();
-  const { sitter, business, retryLoad: refreshProfiles } = useProfiles();
+  const { sitter, retryLoad: refreshProfiles } = useProfiles();
   const [record, setRecord] = useState<ApplicationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -44,7 +43,7 @@ export function ProviderApplicationScreen() {
   const [organizationImage, setOrganizationImage] = useState<string | null>(null);
   const [organizationImageChanged, setOrganizationImageChanged] = useState(false);
   const [pickingImage, setPickingImage] = useState(false);
-  const provider = role === "sitter" || role === "pet-business";
+  const provider = role === "sitter";
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
     try {
@@ -137,6 +136,11 @@ export function ProviderApplicationScreen() {
     finally { setBusy(false); }
   }
   if (!isReady) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
+  if (role === "pet-business") return <Screen><View style={styles.content}>
+    <Text style={styles.title}>Business listings are Admin-managed</Text>
+    <Text style={styles.body}>Business profile creation and visibility changes are handled by Admin.</Text>
+    <PrimaryButton label="Browse businesses" onPress={() => router.replace("/stores")} />
+  </View></Screen>;
   if (restricted || !provider) return <Screen><View style={styles.content}>
     <Text style={styles.title}>Provider application unavailable</Text>
     <Text style={styles.body}>This account cannot acquire another role here. If your account needs a role resolution, use the authorized account support process.</Text>
@@ -152,8 +156,7 @@ export function ProviderApplicationScreen() {
     JSON.stringify(organization) === JSON.stringify(normalizeOrganizationProfile(record.organizationProfile)));
   const independentFieldsValid = independent.name.trim().length >= 2 && independent.address.trim().length >= 5 &&
     independent.description.trim().length >= 20;
-  const profileComplete = role === "pet-business" ? hasCompleteBusinessProfile(business)
-    : organizationSitter ? organizationFieldsValid && organizationSaved
+  const profileComplete = organizationSitter ? organizationFieldsValid && organizationSaved
       : independentSitter ? independentFieldsValid && independentSaved : false;
   return <Screen><View style={styles.content}>
     <Pressable accessibilityRole="link" onPress={() => router.push("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.link}>Explore Petsy</Text></Pressable>
@@ -162,7 +165,7 @@ export function ProviderApplicationScreen() {
     <Text style={styles.body}>{role === "sitter"
       ? "Admin approval opens your Pet Sitter workspace. Public visibility is controlled separately."
       : "Your provider role is assigned to this account. Your application, verification, and activation are reviewed separately. A saved profile or approved application does not publish your listing by itself."}</Text>
-    {providerOperational ? <View style={styles.notice}><Text style={styles.body}>Your provider workspace is active.</Text><PrimaryButton label="Open workspace" onPress={() => router.replace(role === "sitter" ? "/sitters/home" : "/business/home")} /></View> : null}
+    {providerOperational ? <View style={styles.notice}><Text style={styles.body}>Your provider workspace is active.</Text><PrimaryButton label="Open workspace" onPress={() => router.replace("/sitters/home")} /></View> : null}
     {loading ? <ActivityIndicator color={colors.primary} /> : null}
     {error ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void refresh(); }} /></View> : null}
     {record ? <>
@@ -176,7 +179,7 @@ export function ProviderApplicationScreen() {
         {status === "rejected" ? <Text style={styles.body}>This application is closed. Reapplication is not available in the initial V2 lifecycle.</Text> : null}
       </View>
       <Pressable accessibilityRole="button" onPress={() => { void Promise.all([refresh(), refreshRole()]); }} style={styles.back}><Text style={styles.link}>Refresh application and activation status</Text></Pressable>
-      {role === "sitter" && !providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
+      {!providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
       {organizationEditable ? <View style={styles.card}>
         <Text style={styles.cardTitle}>{status === "approved" ? "Manage organization profile" : "Organization profile"}</Text>
         <Text style={styles.body}>Classification: Pet Sitting Organization. Complete your profile for Admin review; no documents are required in this pilot setup.</Text>
@@ -231,13 +234,8 @@ export function ProviderApplicationScreen() {
         <Text style={styles.body}>Your application is approved. Complete your services and availability before Admin can make your listing public.</Text>
         <PrimaryButton label="Set up services and availability" onPress={() => router.push("/setup-profile")} />
       </View> : null}
-      {editable && role === "pet-business" ? <View style={styles.card}>
-        <Text style={styles.cardTitle}>{profileComplete ? "Profile ready" : "Complete your profile"}</Text>
-        <Text style={styles.body}>Add your establishment, location, and services.</Text>
-        <PrimaryButton label={profileComplete ? "Edit profile" : "Set up profile"} onPress={() => router.push("/setup-profile")} />
-      </View> : null}
       {editable ? <PrimaryButton label={status === "changes_requested" ? "Resubmit application" : "Submit for Admin review"}
-        busy={busy} disabled={busy || !profileComplete || role === "sitter" && !providerClassification && !record.providerClassification}
+        busy={busy} disabled={busy || !profileComplete || !providerClassification && !record.providerClassification}
         onPress={() => { void submit(); }} /> : null}
       <Pressable accessibilityRole="link" onPress={() => router.push("/settings")} style={styles.back}><Text style={styles.link}>Account settings</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={() => { void signOut().then(() => router.replace("/")); }} style={styles.back}><Text style={styles.link}>Sign out</Text></Pressable>

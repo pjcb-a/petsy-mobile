@@ -138,7 +138,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] 08D.3: Pet Owner Home retains Sitters and Stores entry points and summarizes owned requests; Bookings shows selected pets, requested times, and recorded estimate or quotation labels. The existing pet form keeps optional positive kilogram weight, care details, image, and owner-scoped persistence.
 - [x] 08D.4: Pet Business Home derives service and review counts from saved records, shows the notification-backed inquiry count only when ready, and links to existing inquiry, profile/service, and eligible public profile views. Profile copy does not promise publication before approval.
 - [ ] 08D: Verify responsive Pet Sitter and Admin flows, image/profile persistence, booking history, direct pricing saves, availability, and status actions against a migrated staging backend and actual provider/Admin sessions.
-- [ ] 08D.3–08D.4: Verify owner and business profile edits, discovery, booking details, business inquiry count, public listing, notification navigation, and responsive layouts on Android, iOS, and web against a migrated staging backend.
+- [ ] 08D.3–08D.4 (historical): Verify owner profile edits, booking details, and responsive layouts on Android, iOS, and web against a migrated staging backend. Business profile editing and inquiries are superseded by the Admin-managed listing decision below.
 - [x] 08E: Existing role navigation remains data-driven on public pages; owner business inquiries retain the owner tab bar. Admin filters reset on section change without a render effect. Shared primary buttons, tabs, chips, and pricing basis options expose keyboard focus; the sign-in modal respects safe areas; pricing snapshot rows wrap into readable label, amount, and quantity lines. No obsolete pricing approval or role-switch action was found in the targeted UI search.
 - [ ] 08E: Verify narrow and desktop layouts, modal keyboard behavior, focus visibility, and all role workspaces on Android, iOS, and web with a migrated backend and representative accounts.
 
@@ -173,3 +173,11 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Migration `0027` separates organization public listing and image visibility from booking eligibility. Public discovery, catalog, and reviews use listing eligibility; new requests remain independent-only until organization policy is approved.
 - [x] Provider entry and recruitment offer public sitter registration and existing-account sign-in without invitation-only messaging.
 - [ ] Apply migration `0027` after `0026`; verify live signup, email confirmation, both setup forms, Admin review, activation, public images/catalog, independent booking, and denied organization booking with real accounts on web and devices.
+
+## Admin-managed business listings — decision 2026-12-07
+
+- [x] Admin's business section creates account-independent public listings using the existing business profile form; each creation is attributed to Admin.
+- [x] Migration `0029` imports existing business profiles and preserves their IDs and review history. Admin can only switch listing visibility between public and hidden; changes are audited.
+- [x] Public Pet Business Owner registration, legacy business profile writes, and customer inquiry/inbox actions are disabled. Public business profiles and existing customer reviews remain available; legacy account records are retained.
+- [ ] Apply migration `0029` after `0028`; verify profile import, image access, Admin creation/visibility, public discovery/reviews, and inquiry denial against a migrated staging backend.
+- [ ] Verify Admin creation and visibility states, public read-only business details, and retained review flow on Android, iOS, and web with real accounts.

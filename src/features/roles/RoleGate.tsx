@@ -8,7 +8,6 @@ import {
   View,
 } from "react-native";
 
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { useAuth } from "@/features/auth/AuthStore";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -49,7 +48,6 @@ function ReadyRoleGate({
   const { role, accountId, providerOperational, isReady, error: roleError, retryLoad: retryRole } = useRole();
   const {
     owner,
-    business,
     isReady: profilesReady,
     error: profileError,
     retryLoad,
@@ -69,10 +67,9 @@ function ReadyRoleGate({
   const continuingOwnerAction = forRole === "owner" && intent && hasMarketplaceIntent(intent);
   if (access === "choose-role") return <Redirect href={continuingOwnerAction ? { pathname: "/choose-role", params: intent } : "/choose-role"} />;
   if (access === "forbidden") return <ForbiddenState description={`This page requires a ${roleLabels[forRole]} account.`} />;
+  if (forRole === "pet-business") return <Redirect href="/stores" />;
   if (forRole === "sitter" && !providerOperational)
     return <Redirect href={"/providers/application" as import("expo-router").Href} />;
-  if (forRole === "pet-business" && !providerOperational)
-    return <ForbiddenState description="Provider operations require completed onboarding, approval, verification, and activation." />;
   if (forRole === "admin") return children;
   if (!profilesReady && !profileError) return <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>;
   if (profileError)
@@ -91,14 +88,10 @@ function ReadyRoleGate({
         </Pressable>
       </View>
     );
-  if (forRole === "pet-business" && business && business.ownerAccountId !== accountId)
-    return <ForbiddenState description="This business profile belongs to another account." />;
   if (
     forRole === "owner"
       ? requireComplete && !hasCompleteOwnerProfile(owner)
-      : forRole === "sitter"
-        ? false
-        : !hasCompleteBusinessProfile(business)
+      : false
   )
     return <Redirect href={continuingOwnerAction ? { pathname: "/setup-profile", params: intent } : "/setup-profile"} />;
   return children;

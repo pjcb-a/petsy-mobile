@@ -8,7 +8,7 @@ The finalized provisioning, non-destructive migration, provider defaults, status
 | --- | --- |
 | BR-01 | Each authenticated account has exactly one account role: Pet Owner, Pet Sitter, Pet Business Owner, or Admin. Visitors may browse without an account or role. |
 | BR-02 | Ordinary users cannot acquire another role or switch roles through self-service. Administrative provisioning and any exceptional correction require controlled authorization. |
-| BR-03 | Pet Sitters and Pet Business Owners have separate onboarding paths. Completing onboarding alone does not grant operational or public access; required authorization does. |
+| BR-03 | Pet Sitter onboarding requires Admin review before provider access. Business listings are account-independent, Admin-created, and publicly managed through visibility; no Pet Business Owner registration or business inquiry flow is offered. |
 | BR-04 | Petsy has a dedicated Admin role for oversight. Admin functionality is the highest-priority new feature after required foundations. |
 | BR-05 | The long-term marketplace is hybrid: independent sitters and pet sitting organizations may register through the shared Pet Sitter role. Registration does not authorize a provider listing or organization booking requests. |
 | BR-06 | Pet Nanny is the primary pet sitting partner for the initial V2 release, with one Pet Sitter account and one organization-type public provider profile. |
@@ -18,4 +18,4 @@ The finalized provisioning, non-destructive migration, provider defaults, status
 
 The release plan must resolve the operating questions listed in [decision log](../planning/decision-log.md) before promising price, availability, capacity, or cancellation behavior for Pet Nanny bookings.
 
-Public business and Pet Sitter applications are available through separate role-specific entry points. Independent and organization sitters share one registration architecture and select classification during onboarding. Pet Nanny uses the organization path. An existing account email is referred to account support instead of acquiring another role. See [provider statuses](provider-statuses.md) for the authoritative account and activation rules.
+Public Pet Sitter applications remain available through one registration path; applicants select independent or organization classification and Pet Nanny uses the organization path. Admin creates business profiles using the shared profile form; existing business profiles are imported into the Admin-managed directory. Customers can browse and review public businesses but cannot send inquiries. See [provider statuses](provider-statuses.md) for account and activation rules.

@@ -57,8 +57,8 @@ export function AuthForm({ initialMode = "signin", onAuthenticated, onModeChange
       <MotionPressable accessibilityRole="button" accessibilityState={{ selected: !creating }} onPress={() => { setCreating(false); onModeChange?.(false); setFeedback(null); }} style={[styles.tab, !creating && styles.activeTab]}><Text style={[styles.tabText, !creating && styles.activeTabText]}>Sign in</Text></MotionPressable>
       <MotionPressable accessibilityRole="button" accessibilityState={{ selected: creating }} onPress={() => { setCreating(true); onModeChange?.(true); setFeedback(null); }} style={[styles.tab, creating && styles.activeTab]}><Text style={[styles.tabText, creating && styles.activeTabText]}>Create account</Text></MotionPressable>
     </View>
-    <Text style={styles.title}>{creating ? registrationKind === "pet_sitter" ? "Create a Pet Sitter account" : registrationKind ? "Create a Pet Business account" : "Create your Petsy account" : "Welcome back"}</Text>
-    <Text style={styles.help}>{creating ? registrationKind === "pet_sitter" ? "Choose your provider type, verify your email, then complete an application for Admin review." : registrationKind ? "Register your business directly, then complete an application for Admin review." : "Create a Pet Owner account to request care and explore services." : "Sign in to continue your request or open your workspace."}</Text>
+    <Text style={styles.title}>{creating ? registrationKind === "pet_sitter" ? "Create a Pet Sitter account" : "Create your Petsy account" : "Welcome back"}</Text>
+    <Text style={styles.help}>{creating ? registrationKind === "pet_sitter" ? "Choose your provider type, verify your email, then complete an application for Admin review." : "Create a Pet Owner account to request care and explore services." : "Sign in to continue your request or open your workspace."}</Text>
     {!isReady ? <LoadingState label="Checking your session…" compact /> : null}
     {sessionError ? <Text accessibilityRole="alert" style={styles.error}>{sessionError}</Text> : null}
     <View style={styles.fields}>

@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/features/auth/AuthStore";
-import { hasCompleteBusinessProfile } from "@/features/businesses/model";
 import { hasCompleteOwnerProfile, useProfiles } from "@/features/profiles/ProfileStore";
 import { colors, fontFamily, spacing } from "@/styles/global";
 
@@ -16,7 +15,7 @@ export function AccountResolutionScreen() {
   const intent = validMarketplaceIntent(params);
   const { user, isReady: authReady, signOut } = useAuth();
   const { role, restricted, providerOperational, isReady, error, retryLoad } = useRole();
-  const { owner, business, isReady: profilesReady } = useProfiles();
+  const { owner, isReady: profilesReady } = useProfiles();
 
   if (!authReady || !isReady || role && role !== "admin" && !profilesReady)
     return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
@@ -36,10 +35,9 @@ export function AccountResolutionScreen() {
     : "/home"} />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
   if (role === "sitter") return <Redirect href={providerOperational ? "/sitters/home" : "/providers/application"} />;
-  if (role === "pet-business" && !hasCompleteBusinessProfile(business))
-    return <Redirect href="/setup-profile" />;
+  if (role === "pet-business") return <Redirect href="/stores" />;
   if (hasMarketplaceIntent(intent) || !providerOperational) return <Redirect href={"/providers/application" as Href} />;
-  return <Redirect href="/business/home" />;
+  return <Redirect href="/stores" />;
 }
 
 const styles = StyleSheet.create({

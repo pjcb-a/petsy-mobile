@@ -8,7 +8,7 @@ The following business decisions are approved for the V2 target. They do not mea
 | D-02 | Remove self-service role acquisition and ordinary role switching. |
 | D-03 | Keep unauthenticated public browsing. |
 | D-04 | Add a dedicated Admin role. |
-| D-05 | Separate Pet Sitter and Pet Business Owner onboarding. |
+| D-05 | Keep Pet Sitter onboarding role-specific; business listing creation is Admin-managed, not public provider onboarding. |
 | D-06 | Require onboarding completion and authorization before provider dashboard access or public listing. |
 | D-07 | Adopt a hybrid marketplace as the long-term architecture. |
 | D-08 | Make Pet Nanny the primary pet sitting partner for the initial V2 release. |
@@ -32,6 +32,7 @@ The [finalized account and provider state policy](../requirements/provider-statu
 ## Phase 05 launch decisions (2026-12-05)
 
 - Public customer registration creates one Pet Owner account. Public Pet Business Owner registration creates one business account and application without first creating an owner account.
+- Superseded by the Admin-managed business listing decision below: business profiles are not created through public Pet Business Owner registration.
 - Superseded by PS.1: public Pet Sitter applications were initially closed and Pet Nanny required trusted provisioning. This is retained only as implementation history.
 - A signup email already associated with a Petsy account is blocked from creating another role or identity; the person is directed to account support. No automatic role conversion, account splitting, or duplicate identity is approved.
 
@@ -103,3 +104,7 @@ Public independent and organization Pet Sitter signup is approved through one `p
 ## PS.3 pilot setup decision (2026-12-07)
 
 For the pilot, sitter applicants enter basic provider identity, location, description, and optional contact details without submitting verification documents, service rates, or availability during the application. An independent sitter must complete the existing service listing and availability before operational activation. Admin approval remains required and does not itself grant verification, partnership, operation, or public listing. Document types, secure upload, and retention are deferred; do not present them as current setup requirements.
+
+## Admin-managed business listing decision (2026-12-07)
+
+The user approved account-independent business listings created and managed by Admin using the existing business profile form. Import existing business profiles; new Admin-created listings begin public, and Admin management is limited to switching visibility between public and hidden. Keep customer reviews, but disable business inquiries and public Pet Business Owner registration. The listings do not need a Pet Business Owner account.

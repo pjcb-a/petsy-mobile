@@ -17,7 +17,7 @@ const config: BackendConfig = {
   port: 3001, corsOrigins: ["http://localhost:8082"],
 };
 
-test("business inquiries require an owner session and reach only the business inbox", async () => {
+test("business listings do not accept customer inquiries", async () => {
   const writes: unknown[][] = [];
   let handledAt: Date | null = null;
   const emailEvents: string[] = [];
@@ -69,20 +69,14 @@ test("business inquiries require an owner session and reach only the business in
   try {
     assert.equal((await post("invalid", { serviceId: "grooming", message: "Can you groom my dog?" })).status, 401);
     assert.equal((await post("business", { serviceId: "grooming", message: "Can you groom my dog?" })).status, 403);
-    assert.equal((await post("owner", { serviceId: "missing", message: "Can you groom my dog?" })).status, 404);
-    assert.equal((await post("owner", { serviceId: "grooming", message: "short" })).status, 422);
-    const sent = await post("owner", { serviceId: "grooming", message: "Can you groom my small dog next week?", senderId: businessOwnerId });
-    assert.equal(sent.status, 201);
-    assert.deepEqual(writes, [[businessOwnerId, ownerId, "grooming", "Grooming", "Can you groom my small dog next week?"]]);
-    assert.ok(emailEvents.includes(`inquiry:${row.id}:business`));
-    assert.ok(emailEvents.includes(`inquiry:${row.id}:owner`));
-    assert.equal((await sent.json() as { inquiry: { businessId: string } }).inquiry.businessId, businessId);
+    assert.equal((await post("owner", { serviceId: "grooming", message: "Can you groom my small dog next week?" })).status, 410);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(emailEvents, []);
 
     assert.equal((await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer owner" } })).status, 403);
     assert.equal((await fetch(`${base}/v1/me/owner/inquiries`, { headers: { Authorization: "Bearer business" } })).status, 403);
     const inbox = await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer business" } });
-    assert.equal(inbox.status, 200);
-    assert.equal((await inbox.json() as { inquiries: { senderEmail: string }[] }).inquiries[0].senderEmail, "nina@example.com");
+    assert.equal(inbox.status, 410);
     const sentList = await fetch(`${base}/v1/me/owner/inquiries`, { headers: { Authorization: "Bearer owner" } });
     assert.equal(sentList.status, 200);
     assert.equal((await sentList.json() as { inquiries: { businessName: string; senderEmail?: string }[] }).inquiries[0].businessName, "Paws and Co.");
@@ -90,11 +84,7 @@ test("business inquiries require an owner session and reach only the business in
       method: "PUT", headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal((await handle("owner")).status, 403);
-    const updated = await handle("business");
-    assert.equal(updated.status, 200);
-    assert.equal((await updated.json() as { pendingCount: number }).pendingCount, 0);
-    const handled = await fetch(`${base}/v1/me/business/inquiries`, { headers: { Authorization: "Bearer business" } });
-    assert.ok((await handled.json() as { inquiries: { handledAt: string }[] }).inquiries[0].handledAt);
+    assert.equal((await handle("business")).status, 410);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

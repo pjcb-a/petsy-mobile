@@ -44,7 +44,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
     try {
       if (!item.readAt) await markRead(item.id);
       if (item.kind === "provider_application_update") router.push("/settings");
-      else if (item.kind === "business_inquiry") router.push("/business/inquiries");
+      else if (item.kind === "business_inquiry") router.push("/stores");
       else if (item.kind === "booking_requested" || item.kind === "booking_cancelled" || item.kind === "booking_completed")
         router.push("/sitters/inbox");
       else router.push({ pathname: "/bookings/status/[id]", params: { id: item.referenceId } });

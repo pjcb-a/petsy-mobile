@@ -93,12 +93,12 @@ export function StoresScreen() {
             <Text style={styles.title}>Stores</Text>
             <Text style={styles.subtitle}>
               {!role
-                ? user ? "Browse pet businesses. Finish account setup when you want to send an inquiry." : "Browse pet businesses and services. Sign in only when you want to ask about a service."
+                ? "Browse Admin-managed business profiles and services."
                 : isBackendConfigured
-                ? "Browse business profiles and services shared by Petsy members."
+                ? "Browse Admin-managed business profiles and services."
                 : businesses.length
-                ? "Explore pet businesses and profiles created on this device."
-                : "Business profiles created on this device will appear here."}
+                ? "Explore Admin-managed business listings."
+                : "Business listings are managed by Admin."}
             </Text>
             {accountError ? <View style={styles.reviewError}><Text accessibilityRole="alert" style={styles.errorText}>{accountError}</Text></View> : null}
             {directoryError ? <View style={styles.reviewError}>
@@ -197,7 +197,7 @@ export function StoresScreen() {
             title={hasSearch ? "No matching businesses" : "No pet businesses yet"}
             description={hasSearch
               ? "Try another business name or service category."
-              : isBackendConfigured ? "No business has published a profile yet." : "Create a pet business profile to add your first listing."}
+              : isBackendConfigured ? "No public business listings are available yet." : "Business listings are managed by Admin."}
             actionLabel={hasSearch ? "Clear search" : visitor ? user ? "Finish account setup" : "Create an account" : undefined}
             onAction={hasSearch ? clearSearch : visitor ? () => router.push(user ? "/choose-role" : "/sign-up") : undefined}
           />

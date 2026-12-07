@@ -1,6 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -8,10 +7,9 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { RatingBadge } from "@/components/ui/RatingBadge";
 import { Screen } from "@/components/ui/Screen";
 import { isValidEmail } from "@/features/profiles/email";
-import { hasCompleteOwnerProfile, useProfiles } from "@/features/profiles/ProfileStore";
+import { useProfiles } from "@/features/profiles/ProfileStore";
 import { ProfileImage } from "@/features/profiles/ProfileImage";
 import { useAuth } from "@/features/auth/AuthStore";
-import { AuthPromptModal } from "@/features/auth/AuthPromptModal";
 import { useRole } from "@/features/roles/RoleStore";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 
@@ -25,7 +23,6 @@ import { useBusinesses } from "./useBusinesses";
 
 export function BusinessDetailsScreen({ businessId }: { businessId: string | undefined }) {
   const { user } = useAuth();
-  const [authOpen, setAuthOpen] = useState(false);
   const business = useBusinesses().find((item) => item.id === businessId);
   const { isReady: directoryReady, error: directoryError, retryLoad: retryDirectory } = useBusinessDirectory();
   const { reviews, isReady, error, retryLoad } = useBusinessReviews();
@@ -44,16 +41,6 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
   const rating = businessRatingSummary(reviews, business.id);
   const businessReviews = reviews.filter((review) => review.businessId === business.id);
   const reviewRestriction = businessReviewRestriction(business, accountId, businessReviews);
-
-  function startInquiry() {
-    if (!business) return;
-    if (!user) { setAuthOpen(true); return; }
-    const params = { inquiryBusinessId: business.id };
-    if (!role) router.push({ pathname: "/choose-role", params });
-    else if (role !== "owner") return;
-    else if (!hasCompleteOwnerProfile(owner)) router.push({ pathname: "/setup-profile", params });
-    else router.push({ pathname: "/stores/[id]/inquire", params: { id: business.id } });
-  }
 
   return <Screen>
     <Pressable accessibilityRole="button" onPress={returnToResults} style={styles.back}>
@@ -86,12 +73,6 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
       })}
     </View>
     <View style={styles.section}>
-      {business.ownerAccountId === accountId
-        ? <Text style={styles.note}>You cannot inquire with your own business.</Text>
-        : role && role !== "owner" ? <Text style={styles.note}>Inquiries require a separate Pet Owner account.</Text>
-        : <><PrimaryButton label="Ask about a service" onPress={startInquiry} /><Text style={styles.note}>Send a private inquiry. The business can reply using your profile email. This is not a booking or payment.</Text></>}
-    </View>
-    <View style={styles.section}>
       <Text style={styles.sectionTitle}>Ratings and reviews</Text>
       {error ? <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void retryLoad(); }} /></View>
         : !isReady ? <LoadingState label="Loading reviews…" compact />
@@ -110,14 +91,6 @@ export function BusinessDetailsScreen({ businessId }: { businessId: string | und
           </>}
     </View>
     <View style={{ height: layout.floatingNavClearance }} />
-    <AuthPromptModal
-      visible={authOpen}
-      intent={{ inquiryBusinessId: business.id }}
-      title="Continue your inquiry"
-      detail="Sign in or create an account to ask this business about its services."
-      onClose={() => setAuthOpen(false)}
-      onAuthenticated={() => { setAuthOpen(false); router.replace({ pathname: "/choose-role", params: { inquiryBusinessId: business.id } }); }}
-    />
   </Screen>;
 }
 

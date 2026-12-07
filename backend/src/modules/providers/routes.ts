@@ -12,7 +12,7 @@ type ApplicationRow = { id: string; application_status: ApplicationStatus; submi
 
 function providerRole(response: Response): ProviderRole | null {
   const role = response.locals.accountRole;
-  return role === "pet_sitter" || role === "pet_business_owner" ? role : null;
+  return role === "pet_sitter" ? role : null;
 }
 
 export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {

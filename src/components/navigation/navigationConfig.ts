@@ -58,9 +58,8 @@ export const navigationConfig = {
   },
   "pet-business": {
     items: [
-      { id: "dashboard", label: "Home", href: "/business/home", icon: "storefront-outline", activeIcon: "storefront", matches: (path) => path === "/business/home", access: "pet-business" },
+      { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
-      { id: "requests", label: "Requests", href: "/business/inquiries", icon: "mail-outline", activeIcon: "mail", matches: (path) => path === "/business/inquiries", access: "pet-business", badge: "pending-requests" },
       { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
     ],
   },

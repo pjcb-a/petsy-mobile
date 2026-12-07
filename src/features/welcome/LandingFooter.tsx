@@ -43,10 +43,9 @@ function FooterGroup({ title, children }: { title: string; children: ReactNode }
   </View>;
 }
 
-export function LandingFooter({ nativeVisible, petNanny, existingAccount, onBackToTop, onProviderOpportunities }: {
+export function LandingFooter({ nativeVisible, petNanny, onBackToTop, onProviderOpportunities }: {
   nativeVisible: boolean;
   petNanny: Sitter | null;
-  existingAccount: boolean;
   onBackToTop: () => void;
   onProviderOpportunities: () => void;
 }) {
@@ -72,7 +71,6 @@ export function LandingFooter({ nativeVisible, petNanny, existingAccount, onBack
             <FooterLink label="Become a Provider" onPress={() => goTo("/providers" as Href)} />
             <FooterLink label="Independent Pet Sitter" onPress={onProviderOpportunities} />
             <FooterLink label="Pet Sitting Organization" onPress={onProviderOpportunities} />
-            <FooterLink label="Pet Business Owner" onPress={() => goTo((existingAccount ? "/providers" : "/providers/business/register") as Href)} />
           </FooterGroup>
           <FooterGroup title="Support and Information">
             <FooterLink label="About Petsy" onPress={() => goTo("/about")} />
