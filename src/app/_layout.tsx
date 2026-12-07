@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFonts } from "expo-font";
-import { router, Stack, type Href } from "expo-router";
+import { router, Stack, type Href, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -86,6 +86,8 @@ function AccountWorkspace() {
 function WorkspaceStack() {
   const { user } = useAuth();
   const { accountId, role } = useRole();
+  const pathname = usePathname();
+  const { width } = useWindowDimensions();
   const workspaceKey = user && accountId && role ? `${user.id}:${accountId}:${role}` : null;
   const [openForWorkspace, setOpenForWorkspace] = useState<string | null>(null);
   const notificationsOpen = workspaceKey !== null && openForWorkspace === workspaceKey;
@@ -94,8 +96,12 @@ function WorkspaceStack() {
     <View style={{ flex: 1 }}>
       <Stack screenOptions={({ route }) => {
         const showUtilityHeader = hasUtilityHeader(user?.id, accountId, role, route.name);
+        const wideAdminWorkspace =
+          role === "admin" &&
+          pathname.startsWith("/admin") &&
+          width >= 1100;
         return {
-          headerShown: showUtilityHeader,
+          headerShown: showUtilityHeader && !wideAdminWorkspace,
           headerTitle: () => <PetsyLogo size={25} showWordmark />,
           headerLeft: () => null,
           headerRight: showUtilityHeader ? () => (
