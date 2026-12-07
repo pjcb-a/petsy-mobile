@@ -63,7 +63,9 @@ export function BookingFormScreen({
 
   if (!hasBookableSitter(sitter)) return <Screen>
     <Text style={styles.title}>Booking details unavailable</Text>
-    <Text style={styles.subtitle}>This provider has not completed bookable services and availability.</Text>
+    <Text style={styles.subtitle}>{sitter.providerClassification === "organization"
+      ? "This provider has not completed bookable services yet."
+      : "This provider has not completed bookable services and availability."}</Text>
     <Pressable accessibilityRole="button" onPress={() => router.dismissTo({ pathname: "/sitters/[id]", params: { id: sitter.id } })}
       style={styles.backButton}><Text style={styles.link}>Back to provider profile</Text></Pressable>
   </Screen>;

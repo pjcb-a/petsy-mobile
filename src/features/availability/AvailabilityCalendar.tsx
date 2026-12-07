@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -23,12 +24,22 @@ import { localIsoDate, readableDate, todayIso } from "./dates";
 import { TimeRangeEditor } from "./TimeRangeEditor";
 import { formatDatedTimeRange, type TimeRange } from "./timeSlots";
 
+function calendarDatesForBooking(booking: ReturnType<typeof useBookings>["bookings"][number]) {
+  if (booking.status === "pending" && !booking.scheduleConfirmed)
+    return booking.requestedSchedule?.dates ?? booking.dates;
+  return booking.scheduleEntries?.length
+    ? [...new Set(booking.scheduleEntries.map((entry) => entry.date))]
+    : booking.dates;
+}
+
 export function AvailabilityCalendar({
   sitterId,
   editable = false,
+  bookingManagement = false,
 }: {
   sitterId: string;
   editable?: boolean;
+  bookingManagement?: boolean;
 }) {
   const { showFeedback } = useFeedback();
   const [monthOffset, setMonthOffset] = useState(0);
@@ -55,7 +66,8 @@ export function AvailabilityCalendar({
     retryLoad: retryBookings,
   } = useBookings();
   const remoteSchedule = isBackendConfigured && sitterId !== CURRENT_SITTER_ID;
-  const ready = isReady && (remoteSchedule || bookingsReady);
+  const ready = bookingManagement ? bookingsReady : isReady && (remoteSchedule || bookingsReady);
+  const providerBookings = bookings.filter((booking) => booking.sitterId === sitterId);
   const now = new Date();
   const month = new Date(
     now.getFullYear(),
@@ -84,7 +96,21 @@ export function AvailabilityCalendar({
       ? firstRange
       : null;
 
-  if (ready) {
+  if (ready && bookingManagement) {
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = localIsoDate(new Date(month.getFullYear(), month.getMonth(), day, 12));
+      const onDate = providerBookings.filter((booking) => calendarDatesForBooking(booking).includes(date));
+      if (!onDate.length) continue;
+      const pending = onDate.some((booking) => booking.status === "pending");
+      const accepted = onDate.some((booking) => booking.status === "accepted");
+      markedDates[date] = {
+        selected: true,
+        selectedColor: date === focusedDate ? colors.primary : pending ? colors.warningSoft : accepted ? colors.successSoft : colors.surfaceMuted,
+        selectedTextColor: date === focusedDate ? colors.textOnPrimary : pending ? colors.warning : accepted ? colors.success : colors.textMuted,
+        accessibilityLabel: `${date}: ${pending ? "booking request" : accepted ? "confirmed reservation" : "booking history"}`,
+      };
+    }
+  } else if (ready) {
     for (let day = 1; day <= daysInMonth; day++) {
       const date = localIsoDate(
         new Date(month.getFullYear(), month.getMonth(), day, 12),
@@ -143,6 +169,54 @@ export function AvailabilityCalendar({
       setSelectedDates((current) => [...current, date].sort());
     }
     setActionError(null);
+  }
+
+  if (bookingManagement) {
+    const selectedBookings = providerBookings.filter((booking) => calendarDatesForBooking(booking).includes(focusedDate ?? ""));
+    return <View style={styles.container}>
+      {!bookingsReady ? <LoadingState label="Loading bookings…" compact /> : <>
+        {bookingsError ? <View style={styles.errorBox}>
+          <Text accessibilityRole="alert" style={styles.errorText}>Bookings could not be loaded.</Text>
+          <Pressable accessibilityRole="button" onPress={() => { void retryBookings(); }}>
+            <Text style={styles.retry}>Try again</Text>
+          </Pressable>
+        </View> : null}
+        <Calendar
+          initialDate={localIsoDate(month)}
+          markedDates={markedDates}
+          onDayPress={(day) => setFocusedDate(day.dateString)}
+          onMonthChange={(date) => {
+            setMonthOffset((date.year - now.getFullYear()) * 12 + date.month - now.getMonth() - 1);
+            setFocusedDate(null);
+          }}
+          disableAllTouchEventsForDisabledDays
+          hideExtraDays
+          theme={calendarTheme}
+        />
+        <View style={styles.legend}>
+          <View style={styles.legendItem}><View style={styles.blockedDot} /><Text style={styles.legendText}>Requests</Text></View>
+          <View style={styles.legendItem}><View style={styles.bookedDot} /><Text style={styles.legendText}>Confirmed</Text></View>
+          <View style={styles.legendItem}><View style={styles.historyDot} /><Text style={styles.legendText}>History</Text></View>
+          <Text style={styles.legendText}>Select a date to review requests and booking history.</Text>
+        </View>
+        {focusedDate ? <View style={styles.timeSection}>
+          <Text style={styles.editorTitle}>{readableDate(focusedDate)}</Text>
+          {selectedBookings.length ? selectedBookings.map((booking) => <View key={booking.id} style={styles.dateRow}>
+            <Text style={styles.editorTitle}>{booking.serviceName} · {booking.status}</Text>
+            <Text style={styles.note}>{booking.ownerName} · {booking.petDetails}</Text>
+            <Text style={styles.note}>{booking.status === "pending" && !booking.scheduleConfirmed ? "Requested time" : "Confirmed time"}: {booking.status === "pending" && !booking.scheduleConfirmed
+              ? booking.requestedSchedule?.timePreferences?.[focusedDate] ?? booking.requestedSchedule?.timePreference ?? booking.timePreference
+              : booking.scheduleEntries?.find((entry) => entry.date === focusedDate)?.startsAt.slice(11, 16) ?? booking.timePreference}</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/sitters/inbox")} style={styles.editButton}>
+              <Text style={styles.editButtonText}>Review in booking requests</Text>
+            </Pressable>
+          </View>) : <Text style={styles.note}>No booking activity on this date.</Text>}
+        </View> : <Text style={styles.note}>Choose a marked date to view its booking activity.</Text>}
+        {isBackendConfigured ? <Pressable accessibilityRole="button" onPress={() => { void retryBookings(); }} style={styles.editButton}>
+          <Text style={styles.editButtonText}>Refresh bookings</Text>
+        </Pressable> : null}
+      </>}
+    </View>;
   }
 
   function chooseWeek() {
@@ -385,6 +459,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.success,
   },
+  historyDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.surfaceMuted },
   legendText: {
     color: colors.textMuted,
     fontFamily: fontFamily.regular,

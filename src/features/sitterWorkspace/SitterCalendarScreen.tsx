@@ -56,20 +56,20 @@ function WeeklyPatternEditor({ profile, save }: {
 
 export function SitterCalendarScreen() {
   const safeAreaEdges = useScreenSafeAreaEdges();
-  const { activeSitterId } = useRole();
+  const { activeSitterId, providerClassification } = useRole();
+  const organization = providerClassification === "organization";
   const { sitter: profile, saveSitter } = useProfiles();
   const sitter = useSitters().find((item) => item.id === activeSitterId);
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>YOUR AVAILABILITY</Text>
-        <Text style={styles.title}>Set your open dates and times</Text>
-        <Text style={styles.subtitle}>
-          Editing {sitter?.name ?? "your profile"}. Your chosen dates and times
-          {isBackendConfigured ? " sync to your shared schedule." : " appear in booking requests."}
-        </Text>
-        <Text style={styles.subtitle}>Set recurring windows and date-specific changes below. Existing confirmed reservations remain recorded when availability changes.</Text>
-        <Pressable
+        <Text style={styles.eyebrow}>{organization ? "BOOKING MANAGEMENT" : "YOUR AVAILABILITY"}</Text>
+        <Text style={styles.title}>{organization ? "Booking calendar" : "Set your open dates and times"}</Text>
+        <Text style={styles.subtitle}>{organization
+          ? `Review ${sitter?.name ?? "your organization"} booking requests, requested schedules, confirmed reservations, and history. Customers' preferred times are not guaranteed until you confirm them.`
+          : `Editing ${sitter?.name ?? "your profile"}. Your chosen dates and times${isBackendConfigured ? " sync to your shared schedule." : " appear in booking requests."}`}</Text>
+        {!organization ? <Text style={styles.subtitle}>Set recurring windows and date-specific changes below. Existing confirmed reservations remain recorded when availability changes.</Text> : null}
+        {!organization ? <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/setup-profile")}
           style={styles.patternButton}
@@ -82,10 +82,10 @@ export function SitterCalendarScreen() {
                 ? "chosen dates"
                 : "schedule pattern"}
           </Text>
-        </Pressable>
-        {profile?.schedule.mode === "weekly" ? <WeeklyPatternEditor
+        </Pressable> : null}
+        {!organization && profile?.schedule.mode === "weekly" ? <WeeklyPatternEditor
           key={JSON.stringify(profile.schedule)} profile={profile} save={saveSitter} /> : null}
-        <AvailabilityCalendar sitterId={activeSitterId} editable />
+        <AvailabilityCalendar sitterId={activeSitterId} editable={!organization} bookingManagement={organization} />
       </ScrollView>
     </SafeAreaView>
   );

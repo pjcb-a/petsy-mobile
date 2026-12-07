@@ -47,8 +47,11 @@ export function SitterHomeScreen() {
   if (!sitter) return <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>Your Pet Sitter workspace</Text>
-      <Text style={styles.subtitle}>Complete your services and availability to prepare your listing.</Text>
-      <Action icon="calendar-outline" title="Complete sitter profile" detail="Set up services and available times"
+      <Text style={styles.subtitle}>{providerClassification === "organization"
+        ? "Complete your organization profile and services to prepare your listing. Customers will request dates for your team to confirm."
+        : "Complete your services and availability to prepare your listing."}</Text>
+      <Action icon="calendar-outline" title={providerClassification === "organization" ? "Complete organization profile" : "Complete sitter profile"}
+        detail={providerClassification === "organization" ? "Set up services and pricing" : "Set up services and available times"}
         onPress={() => router.push("/setup-profile")} />
       <Action icon="list-outline" title="Services & pricing" detail="Manage your provider catalog"
         onPress={() => router.push("/sitters/services")} />
@@ -218,8 +221,8 @@ export function SitterHomeScreen() {
         />
         <Action
           icon="calendar-outline"
-          title="Availability"
-          detail={schedule}
+          title={sitter.providerClassification === "organization" ? "Booking calendar" : "Availability"}
+          detail={sitter.providerClassification === "organization" ? "Requests, reservations, and history" : schedule}
           onPress={() => router.push("/sitters/calendar")}
         />
         <Text style={styles.localNote}>

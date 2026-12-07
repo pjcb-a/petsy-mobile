@@ -162,6 +162,7 @@ export function ProviderApplicationScreen() {
   const status = record?.application?.application_status ?? "draft";
   const editable = status === "draft" || status === "changes_requested";
   const organizationSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "organization";
+  const sitterClassification = providerClassification ?? record?.providerClassification;
   const independentSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "independent";
   const organizationEditable = organizationSitter && (editable || status === "approved" && providerOperational);
   const organizationFieldsValid = organization.name.trim().length >= 2 && organization.address.trim().length >= 5 && organization.description.trim().length >= 20;
@@ -187,7 +188,9 @@ export function ProviderApplicationScreen() {
         {record.latestReview?.reason ? <Text style={styles.body}>Admin feedback: {record.latestReview.reason}</Text> : null}
         {status === "submitted" || status === "under_review" ? <Text style={styles.body}>Your details are locked while an Admin reviews them. You will receive an update when a decision is recorded.</Text> : null}
         {status === "approved" ? <Text style={styles.body}>{role === "sitter"
-          ? "Approved. Open your workspace to complete services and availability. Admin can then make your listing public."
+          ? providerClassification === "organization"
+            ? "Approved. Open your workspace to complete your organization profile and services. Admin can then make your listing public. Customers request preferred dates for your team to confirm."
+            : "Approved. Open your workspace to complete services and availability. Admin can then make your listing public."
           : "Approved. Verification, operational activation, and launch eligibility must also be completed before public listing or provider operations."}</Text> : null}
         {status === "rejected" ? <Text style={styles.body}>This application is closed. Reapplication is not available in the initial V2 lifecycle.</Text> : null}
       </View>
@@ -258,10 +261,12 @@ export function ProviderApplicationScreen() {
         <Field title="Service coverage (optional)" value={independent.coverage} onChangeText={(coverage) => { setIndependent((current) => ({ ...current, coverage })); setIndependentSaved(false); }} />
         <PrimaryButton label="Save sitter details" busy={busy} disabled={busy} onPress={() => { void saveIndependent(); }} />
       </View> : null}
-      {role === "sitter" && status === "approved" && !hasCompleteSitterProfile(sitter) ? <View style={styles.card}>
+      {role === "sitter" && status === "approved" && !hasCompleteSitterProfile(sitter, sitterClassification === "organization" ? "organization" : "independent") ? <View style={styles.card}>
         <Text style={styles.cardTitle}>Prepare your service listing</Text>
-        <Text style={styles.body}>Your application is approved. Complete your services and availability before Admin can make your listing public.</Text>
-        <PrimaryButton label="Set up services and availability" onPress={() => router.push("/setup-profile")} />
+        <Text style={styles.body}>{providerClassification === "organization"
+          ? "Your application is approved. Complete your organization profile and services before Admin can make your listing public."
+          : "Your application is approved. Complete your services and availability before Admin can make your listing public."}</Text>
+        <PrimaryButton label={providerClassification === "organization" ? "Set up organization services" : "Set up services and availability"} onPress={() => router.push("/setup-profile")} />
       </View> : null}
       {editable ? <PrimaryButton label={status === "changes_requested" ? "Resubmit application" : "Submit for Admin review"}
         busy={busy} disabled={busy || !profileComplete || !providerClassification && !record.providerClassification}

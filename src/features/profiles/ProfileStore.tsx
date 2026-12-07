@@ -481,6 +481,7 @@ export function isSitterListing(value: unknown): value is SitterListing {
 
 export function hasCompleteSitterProfile(
   profile: SitterProfile | null,
+  providerClassification: "independent" | "organization" = "independent",
 ): boolean {
   if (
     !profile ||
@@ -498,6 +499,7 @@ export function hasCompleteSitterProfile(
     description.trim().length > 1000
   )
     return false;
+  if (providerClassification === "organization") return true;
   if (schedule.mode === "custom")
     return (
       schedule.dates.length > 0 &&
@@ -668,7 +670,7 @@ function removeLegacyPrefills(profiles: Profiles): Profiles {
 }
 
 export function ProfileProvider({ children }: PropsWithChildren) {
-  const { role, accountId } = useRole();
+  const { role, accountId, providerClassification } = useRole();
   const [profiles, setProfiles] = useState<Profiles>(empty);
   const [isReady, setIsReady] = useState(false);
   const [loadedAccountId, setLoadedAccountId] = useState<string | null>(null);
@@ -827,7 +829,8 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   const saveSitter = useCallback(async (sitter: SitterProfile) => {
     if (isBackendRequested) {
       if (!isBackendConfigured || !isReady || !accountId) throw new Error("Your account is still loading.");
-      if (role !== "sitter" || !hasCompleteSitterProfile(sitter))
+      if (role !== "sitter" || !hasCompleteSitterProfile(sitter,
+        providerClassification === "organization" ? "organization" : "independent"))
         throw new Error("Complete your sitter profile before saving.");
       let uploaded: string | null = null;
       let committed = false;
@@ -861,7 +864,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       return;
     }
     await save({ ...profiles, sitter });
-  }, [profiles, save, isReady, accountId, role]);
+  }, [profiles, save, isReady, accountId, role, providerClassification]);
   const saveBusiness = useCallback(
     async (input: BusinessProfileInput) => {
       if (

@@ -2,7 +2,7 @@ import type pg from "pg";
 import { z } from "zod";
 
 import { businessSchema } from "../businesses/schema.js";
-import { independentSitterApplicationSchema, sitterSchema } from "../sitters/schema.js";
+import { independentSitterApplicationSchema, parseSitterProfile } from "../sitters/schema.js";
 
 // Organization applications collect provider identity before the shared sitter
 // service listing and schedule are completed in the approved workspace.
@@ -66,7 +66,7 @@ export async function providerOperationalProfileComplete(client: pg.PoolClient, 
     "select profile, provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId]);
   const row = result.rows[0];
   return (row?.provider_classification === "organization" || row?.provider_classification === "independent") &&
-    sitterSchema.safeParse(row.profile).success;
+    parseSitterProfile(row.profile, row.provider_classification).success;
 }
 
 export async function providerSubmittedInformation(client: pg.PoolClient, accountId: string,

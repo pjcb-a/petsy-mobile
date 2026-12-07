@@ -126,7 +126,8 @@ export function SitterProfileForm({
     isDateClosed,
     setDateRanges,
   } = useAvailability();
-  if (!isReady)
+  const { providerClassification } = useRole();
+  if (!isReady && providerClassification !== "organization")
     return (
       <Screen>
         {availabilityError ? (
@@ -185,6 +186,7 @@ function ReadySitterProfileForm({
 }) {
   const { showFeedback } = useFeedback();
   const { providerClassification } = useRole();
+  const organization = providerClassification === "organization";
   const source = initial;
   const savedSchedule: Schedule = source?.schedule
     ? {
@@ -243,7 +245,7 @@ function ReadySitterProfileForm({
   const overnightDraft = services["Overnight care"];
   const hadLegacyOvernight = !!source?.listing?.services.some((service) =>
     service.name === "Overnight care" && !service.scheduling?.overnightAvailability);
-  const needsOvernightWindows = overnightDraft.enabled && (!hadLegacyOvernight ||
+  const needsOvernightWindows = !organization && overnightDraft.enabled && (!hadLegacyOvernight ||
     !!overnightDraft.overnightDays.length || !!overnightDraft.checkInStart ||
     !!overnightDraft.checkInEnd || !!overnightDraft.checkOutStart || !!overnightDraft.checkOutEnd);
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
@@ -358,20 +360,20 @@ function ReadySitterProfileForm({
     const validWindow = (start: string, end: string) =>
       /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && start < end;
-    if (needsOvernightWindows && (!overnightDraft.overnightDays.length ||
+    if (!organization && needsOvernightWindows && (!overnightDraft.overnightDays.length ||
       !validWindow(overnightDraft.checkInStart, overnightDraft.checkInEnd) ||
       !validWindow(overnightDraft.checkOutStart, overnightDraft.checkOutEnd)))
       nextErrors.overnightAvailability = "Choose overnight days and valid HH:MM check-in and check-out windows.";
-    if (schedule.mode === "none" && !(overnight && needsOvernightWindows &&
+    if (!organization && schedule.mode === "none" && !(overnight && needsOvernightWindows &&
       Object.entries(services).every(([name, draft]) => name === "Overnight care" || !draft.enabled)))
       nextErrors.schedule = "Choose dates or weekdays with available times.";
-    if (
+    if (!organization && (
       schedule.mode === "custom" &&
       (schedule.dates.length === 0 ||
         schedule.dates.some((date) => !schedule.dateRanges?.[date]))
-    )
+    ))
       nextErrors.schedule = "Choose dates and save a time range for each one.";
-    if (schedule.mode === "weekly" && !hasValidWeeklySchedule(schedule))
+    if (!organization && schedule.mode === "weekly" && !hasValidWeeklySchedule(schedule))
       nextErrors.schedule =
         "Choose available weekdays and save at least one non-overlapping window for each.";
 
@@ -399,13 +401,14 @@ function ReadySitterProfileForm({
       if (option.name !== "Overnight care") {
         if (durationText) scheduling.durationMinutes = duration;
         else delete scheduling.durationMinutes;
-      } else if (needsOvernightWindows) {
+      } else if (!organization && needsOvernightWindows) {
         scheduling.overnightAvailability = {
           weekdays: [...draft.overnightDays].sort(),
           checkIn: { start: draft.checkInStart, end: draft.checkInEnd },
           checkOut: { start: draft.checkOutStart, end: draft.checkOutEnd },
         };
       }
+      if (organization) delete scheduling.overnightAvailability;
       return {
         name: option.name,
         unit: option.unit,
@@ -446,10 +449,10 @@ function ReadySitterProfileForm({
         facebookUrl: facebookUrl.trim() || undefined,
         imageUri,
         photoPath,
-        schedule,
+        schedule: organization ? { ...emptySchedule, mode: "none" } : schedule,
         listing,
       });
-      if (schedule.mode === "custom" && !isBackendConfigured) {
+      if (!organization && schedule.mode === "custom" && !isBackendConfigured) {
         const groups = new Map<string, { range: TimeRange; dates: string[] }>();
         for (const date of schedule.dates) {
           const range = schedule.dateRanges?.[date];
@@ -462,7 +465,8 @@ function ReadySitterProfileForm({
         for (const group of groups.values())
           await setDateRanges(CURRENT_SITTER_ID, group.dates, group.range);
       }
-      showFeedback(afterSave ? "Sitter details saved for your application." : "Sitter listing and availability saved.");
+      showFeedback(afterSave ? "Sitter details saved for your application."
+        : organization ? "Organization listing and services saved." : "Sitter listing and availability saved.");
       router.replace(afterSave ?? "/sitters/home");
     } catch {
       setSaveError(
@@ -497,7 +501,9 @@ function ReadySitterProfileForm({
         {afterSave ? "These details remain private until your application is approved and Admin enables public visibility."
           : "These details appear in your card and help owners decide whether you are a good fit."}
       </Text>
-      {afterSave ? <Text style={styles.subtitle}>Complete your service listing and availability before Admin makes it public. No documents are required in this pilot setup.</Text> : null}
+      {afterSave ? <Text style={styles.subtitle}>{organization
+        ? "Complete your organization profile and services before Admin makes it public. Customers request preferred dates for your team to confirm."
+        : "Complete your service listing and availability before Admin makes it public. No documents are required in this pilot setup."}</Text> : null}
       {isBackendConfigured ? <Text style={styles.subtitle}>
         Your listing, calendar, and booking requests sync with your account.
       </Text> : null}
@@ -689,7 +695,7 @@ function ReadySitterProfileForm({
                       keyboardType="number-pad"
                       error={errors.longStayNights}
                     />
-                    <Text style={styles.help}>Choose the nights you offer care. These are separate from daytime working hours.</Text>
+                    {!organization ? <><Text style={styles.help}>Choose the nights you offer care. These are separate from daytime working hours.</Text>
                     <View style={styles.choiceRow}>
                       {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) =>
                         <Choice key={day} label={day} selected={draft.overnightDays.includes(index)}
@@ -708,7 +714,7 @@ function ReadySitterProfileForm({
                       onChange={(value) => changeService(option.name, { checkOutEnd: value })} placeholder="10:00" />
                     {hadLegacyOvernight && !needsOvernightWindows ? <Text style={styles.help}>
                       Existing overnight ranges remain available until you save separate windows.
-                    </Text> : null}
+                    </Text> : null}</> : <Text style={styles.help}>Customers can request overnight dates and preferred check-in times. Your organization confirms the schedule.</Text>}
                     {errors.overnightAvailability ? <Text accessibilityRole="alert" style={styles.error}>
                       {errors.overnightAvailability}
                     </Text> : null}
@@ -725,7 +731,7 @@ function ReadySitterProfileForm({
         )}
       </View>
 
-      <View style={styles.section}>
+      {!organization ? <View style={styles.section}>
         <SchedulePicker
           value={schedule}
           onChange={(next) => {
@@ -803,7 +809,10 @@ function ReadySitterProfileForm({
             {errors.schedule}
           </Text>
         )}
-      </View>
+      </View> : <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Scheduling</Text>
+        <Text style={styles.help}>You do not need to publish team availability. Customers request preferred dates and times, then your organization confirms or proposes a schedule.</Text>
+      </View>}
       {saveError && (
         <Text accessibilityRole="alert" style={styles.error}>
           {saveError}

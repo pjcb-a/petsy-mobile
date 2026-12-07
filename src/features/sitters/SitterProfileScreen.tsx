@@ -58,6 +58,7 @@ export function SitterProfileScreen({
   const rating = sitter ? isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id) : null;
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
   const canRequest = Boolean(sitter && hasBookableSitter(sitter) && (visitor || remoteListing));
+  const organization = sitter?.providerClassification === "organization";
   const legacyBookingAction = catalogReady && !catalogError &&
     !publicCatalog?.services.some((service) => sitter?.services.some((offered) => offered.name === service.name));
   const [authOpen, setAuthOpen] = useState(false);
@@ -247,11 +248,12 @@ export function SitterProfileScreen({
       {!hasBookableSitter(sitter) ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Request care from {sitter.name}</Text>
         <View style={styles.copyCard}><Text style={styles.body}>
-          This provider has not completed bookable services and availability.
+          {organization ? "This provider has not completed bookable services yet." : "This provider has not completed bookable services and availability."}
         </Text></View>
       </View> : visitor ? <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shared schedule</Text>
-        {isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
+        <Text style={styles.sectionTitle}>{organization ? "Schedule requests" : "Shared schedule"}</Text>
+        {organization ? <View style={styles.previewNote}><Text style={styles.body}>Choose preferred dates and times when requesting care. The organization will confirm the schedule.</Text></View>
+          : isBackendConfigured ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
         <View style={styles.previewNote}><Text style={styles.body}>{user ? "Finish account setup to request care." : "Sign in when you are ready to request care."}</Text></View>
       </View>{legacyBookingAction ? <View style={styles.cta}>
         <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`} onPress={() => {
@@ -260,18 +262,21 @@ export function SitterProfileScreen({
           else setAuthOpen(true);
         }} />
       </View> : null}</> : role !== "owner" ? <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shared schedule</Text>
-        {isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
+        <Text style={styles.sectionTitle}>{organization ? "Schedule requests" : "Shared schedule"}</Text>
+        {organization ? <View style={styles.previewNote}><Text style={styles.body}>Customer requested dates and times are preferences until the organization confirms them.</Text></View>
+          : isBackendConfigured && sitter.id !== CURRENT_SITTER_ID ? <AvailabilityCalendar sitterId={sitter.id} /> : null}
         <View style={styles.previewNote}><Text style={styles.body}>{sitter.id === CURRENT_SITTER_ID ? "You cannot request your own listing." : "Care requests require a separate Pet Owner account."}</Text></View>
       </View></> : remoteListing ? <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shared schedule</Text>
-        <AvailabilityCalendar sitterId={sitter.id} />
+        <Text style={styles.sectionTitle}>{organization ? "Schedule requests" : "Shared schedule"}</Text>
+        {organization ? <View style={styles.previewNote}><Text style={styles.body}>Choose preferred dates and times when requesting care. The organization will confirm the schedule.</Text></View>
+          : <AvailabilityCalendar sitterId={sitter.id} />}
       </View>{legacyBookingAction ? <View style={styles.cta}>
         <PrimaryButton label={`Request ${sitter.name.split(" ")[0]}`}
           onPress={() => router.push({ pathname: "/bookings/new/[id]", params: { id: sitter.id } })} />
       </View> : null}</> : <><View style={styles.section}>
-        <Text style={styles.sectionTitle}>Availability</Text>
-        <AvailabilityCalendar sitterId={sitter.id} />
+        <Text style={styles.sectionTitle}>{organization ? "Schedule requests" : "Availability"}</Text>
+        {organization ? <View style={styles.previewNote}><Text style={styles.body}>Choose preferred dates and times when requesting care. The organization will confirm the schedule.</Text></View>
+          : <AvailabilityCalendar sitterId={sitter.id} />}
       </View>
 
       {isBackendConfigured ? <Text style={styles.identityNote}>You cannot request your own listing.</Text> : legacyBookingAction ? <View style={styles.cta}>

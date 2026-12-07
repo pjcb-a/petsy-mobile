@@ -5,7 +5,7 @@ import { careDateSchema, saveDateOverrideSchema, saveDateRangesSchema, setDateCl
 import { inTransaction } from "../../infrastructure/db.js";
 import { providerProfileLocked, type OrganizationSitterInput } from "../providers/profile.js";
 import { providerCatalogSchema } from "../catalog/model.js";
-import { sitterDraftSchema, sitterSchema, type SitterInput } from "./schema.js";
+import { parseSitterProfile, sitterDraftSchema, type SitterInput } from "./schema.js";
 
 type SitterRow = { account_id: string; profile: SitterInput };
 type PublicSitterRow = { account_id: string; profile: SitterInput | OrganizationSitterInput;
@@ -45,10 +45,10 @@ const toSitter = (row: PublicSitterRow) => ({
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
   },
 });
-const bookingRelevant = (profile: SitterInput) => JSON.stringify({
-  schedule: profile.schedule,
+const bookingRelevant = (profile: SitterInput, classification: string | null | undefined) => JSON.stringify({
+  ...(classification === "organization" ? {} : { schedule: profile.schedule }),
   services: profile.listing.services.map((service) => [service.name,
-    service.scheduling?.overnightAvailability]),
+    classification === "organization" ? undefined : service.scheduling?.overnightAvailability]),
   maxPets: profile.listing.maxPets,
   maxPetsPlus: profile.listing.maxPetsPlus,
   longStayNights: profile.listing.longStayNights,
@@ -87,24 +87,26 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
   });
 
   app.put("/v1/me/sitter", async (request, response) => {
-    const parsed = sitterSchema.safeParse(request.body);
+    const accountId = response.locals.userId as string;
+    const classification = await pool.query<{ provider_classification: string | null }>(
+      "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
+    );
+    const providerClassification = classification.rows[0]?.provider_classification;
+    const parsed = parseSitterProfile(request.body, providerClassification);
     if (!parsed.success) {
-      response.status(422).json({ error: "Complete the sitter profile and availability pattern." });
+      response.status(422).json({ error: providerClassification === "organization"
+        ? "Complete the organization profile and services." : "Complete the sitter profile and availability pattern." });
       return;
     }
-    const accountId = response.locals.userId as string;
     if (await providerProfileLocked(pool, accountId)) {
       response.status(409).json({ error: "This profile is locked during application review." });
       return;
     }
-    const classification = await pool.query<{ provider_classification: string | null }>(
-      "select provider_classification from public.petsy_sitter_profiles where account_id = $1", [accountId],
-    );
-    if (classification.rows[0]?.provider_classification === "organization") {
+    if (providerClassification === "organization") {
       const access = await pool.query<{ eligible: boolean }>(
         "select public.petsy_provider_workspace_eligible($1) as eligible", [accountId]);
       if (!access.rows[0]?.eligible) {
-        response.status(403).json({ error: "Complete organization review before managing services and availability." });
+        response.status(403).json({ error: "Complete organization review before managing your profile and services." });
         return;
       }
     }
@@ -117,8 +119,9 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
         "select account_id, profile from public.petsy_sitter_profiles where account_id = $1 for update",
         [accountId],
       );
-      if (existing.rows[0] && sitterSchema.safeParse(existing.rows[0].profile).success &&
-        bookingRelevant(existing.rows[0].profile) !== bookingRelevant(parsed.data)) {
+      const parsedExisting = existing.rows[0] ? parseSitterProfile(existing.rows[0].profile, providerClassification) : null;
+      if (parsedExisting?.success && bookingRelevant(parsedExisting.data, providerClassification) !==
+        bookingRelevant(parsed.data, providerClassification)) {
         const occupied = await client.query(
           `select care_date from public.petsy_booking_occupancy
            where sitter_id = $1 and care_date >= $2::date limit 1`,
@@ -141,7 +144,9 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
     });
     if (result.status !== 200) {
       response.status(result.status).json({ error: result.status === 409
-        ? "Future accepted bookings must be completed or cancelled before changing services or availability."
+        ? providerClassification === "organization"
+          ? "Future accepted bookings must be completed or cancelled before changing booking-relevant services."
+          : "Future accepted bookings must be completed or cancelled before changing booking-relevant services or availability."
         : "A Pet Sitter account is required to save this profile." });
       return;
     }
@@ -163,7 +168,7 @@ export function registerSitterRoutes(app: Express, pool: pg.Pool) {
          sitter.updated_at desc, sitter.account_id`,
     );
     response.json({ sitters: result.rows.filter((row) =>
-      sitterSchema.safeParse(row.profile).success).map(toSitter) });
+      parseSitterProfile(row.profile, row.provider_classification).success).map(toSitter) });
   });
 
   app.get("/v1/sitter-availability", async (_request, response) => {
