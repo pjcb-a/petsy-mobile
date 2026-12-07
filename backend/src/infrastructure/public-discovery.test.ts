@@ -41,8 +41,8 @@ test("visitors can read listings while account and booking writes stay private",
     const publicBusinesses = await (await fetch(`${base}/v1/businesses`)).json() as {
       businesses: { imagePaths: string[] | null; services: { imagePaths: string[] | null }[] }[];
     };
-    assert.equal(publicBusinesses.businesses[0].imagePaths, null);
-    assert.equal(publicBusinesses.businesses[0].services[0].imagePaths, null);
+    assert.deepEqual(publicBusinesses.businesses[0].imagePaths, ["business-owner/photo.jpg"]);
+    assert.deepEqual(publicBusinesses.businesses[0].services[0].imagePaths, ["business-owner/service.jpg"]);
     const signedIn = await fetch(`${base}/v1/businesses`, { headers: { Authorization: "Bearer valid" } });
     assert.equal(signedIn.status, 200);
     const signedInBusinesses = await signedIn.json() as { businesses: { imagePaths: string[] }[] };

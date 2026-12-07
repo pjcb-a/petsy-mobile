@@ -38,11 +38,6 @@ export function BusinessDirectoryProvider({ children }: PropsWithChildren) {
       const result = accountId
         ? await apiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses")
         : await publicApiRequest<{ businesses: BusinessProfile[] }>("/v1/businesses");
-      if (!accountId) {
-        setRemote(await Promise.all(result.businesses.map(resolveBusinessLogo)));
-        setIsReady(true);
-        return;
-      }
       const resolved = await Promise.allSettled(result.businesses.map(resolveBusinessImages));
       setRemote(await Promise.all(result.businesses.map((item, index) =>
         resolved[index].status === "fulfilled" ? resolved[index].value ?? item : resolveBusinessLogo(item))));
