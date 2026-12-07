@@ -45,6 +45,7 @@ export const BusinessCard = memo(function BusinessCard({
           params: { id: business.id },
         })
       }
+      pressedScale={0.99}
       style={styles.card}
     >
       {business.imageUris[0] ? (
@@ -55,41 +56,35 @@ export const BusinessCard = memo(function BusinessCard({
             label={`${business.name} picture`}
           />
         </View>
-      ) : null}
-      <View style={styles.topRow}>
-        <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={52} />
-        <View style={styles.copy}>
-          <Text style={styles.type}>PET BUSINESS</Text>
-          <Text style={styles.name}>{business.name}</Text>
-          <View style={styles.location}>
-            <Ionicons
-              name="location-outline"
-              size={14}
-              color={colors.textMuted}
-            />
-            <Text numberOfLines={2} style={styles.locationText}>
-              {business.address}
-            </Text>
+      ) : <View style={styles.coverFallback}>
+        <Ionicons name="storefront-outline" size={34} color={colors.primary} />
+      </View>}
+      <View style={styles.cardBody}>
+        <View style={styles.topRow}>
+          <ProfileImage uri={business.logoUri} name={business.name} kind="business" size={64} />
+          <View style={styles.copy}>
+            <Text style={styles.type}>PET BUSINESS</Text>
+            <Text numberOfLines={2} style={styles.name}>{business.name}</Text>
+            <View style={styles.location}>
+              <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+              <Text numberOfLines={2} style={styles.locationText}>{business.address}</Text>
+            </View>
+          </View>
+          <View style={styles.openIcon}><Ionicons name="arrow-forward" size={17} color={colors.primary} /></View>
+        </View>
+        {categories.length ? <View style={styles.categories}>
+          {categories.slice(0, 2).map((category) => <Text key={category} numberOfLines={1} style={styles.category}>{category}</Text>)}
+          {categories.length > 2 ? <Text style={styles.moreCategories}>+{categories.length - 2}</Text> : null}
+        </View> : <Text style={styles.summary}>Pet services</Text>}
+        <View style={styles.footer}>
+          <RatingBadge rating={rating} isReady={isReady} error={error}
+            subject={`${business.name} rating`} emptyLabel="No reviews yet" />
+          <View style={styles.serviceCount}>
+            <Text style={styles.serviceCountText}>{business.services.length} {business.services.length === 1 ? "service" : "services"}</Text>
+            <Text style={styles.viewText}>View profile</Text>
           </View>
         </View>
-        <Ionicons name="arrow-forward" size={19} color={colors.primary} />
-      </View>
-      <Text numberOfLines={2} style={styles.summary}>
-        {categories.length ? categories.join(" · ") : "Categories not set"}
-      </Text>
-      {savedNames.length ? (
-        <Text numberOfLines={2} style={styles.summary}>
-          Services: {savedNames.join(" · ")}
-        </Text>
-      ) : null}
-      <View style={styles.badges}>
-        <RatingBadge
-          rating={rating}
-          isReady={isReady}
-          error={error}
-          subject={`${business.name} rating`}
-          emptyLabel="No reviews yet"
-        />
+        {savedNames.length ? <Text numberOfLines={1} style={styles.savedNames}>{savedNames.join(" · ")}</Text> : null}
       </View>
     </MotionPressable>
   );
@@ -98,14 +93,15 @@ export const BusinessCard = memo(function BusinessCard({
 const styles = StyleSheet.create({
   card: {
     width: "100%",
-    gap: spacing.md,
-    padding: spacing.lg,
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
   },
-  cover: { width: "100%", height: 150 },
+  cover: { width: "100%", height: 156, backgroundColor: colors.surfaceMuted },
+  coverFallback: { width: "100%", height: 156, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
+  cardBody: { gap: spacing.md, padding: spacing.lg },
   topRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   copy: { flex: 1, minWidth: 0, gap: spacing.xs },
   type: {
@@ -115,6 +111,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.7,
   },
   name: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  openIcon: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
   location: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   locationText: {
     flex: 1,
@@ -128,5 +125,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  categories: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
+  category: { maxWidth: "80%", overflow: "hidden", color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  moreCategories: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 11 },
+  footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
+  serviceCount: { alignItems: "flex-end", gap: 2 },
+  serviceCountText: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11 },
+  viewText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
+  savedNames: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11 },
 });

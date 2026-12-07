@@ -28,7 +28,7 @@ export function SettingsScreen() {
   }>();
   const intent = validMarketplaceIntent({ bookingSitterId, inquiryBusinessId });
   const { signOut } = useAuth();
-  const { role, restricted, providerOperational, isReady, error, retryLoad: refreshAccount } = useRole();
+  const { role, restricted, providerOperational, providerClassification, isReady, error, retryLoad: refreshAccount } = useRole();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const {
@@ -129,7 +129,9 @@ export function SettingsScreen() {
               />
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>
-                  {hasCompleteSitterProfile(sitter) ? "Edit sitter details and availability" : "Complete your sitter profile"}
+                  {hasCompleteSitterProfile(sitter, providerClassification === "organization" ? "organization" : "independent")
+                    ? providerClassification === "organization" ? "Edit organization profile and services" : "Edit sitter details and availability"
+                    : "Complete your sitter profile"}
                 </Text>
                 <Text style={styles.rowDetail}>{sitter?.name}</Text>
               </View>
@@ -139,7 +141,7 @@ export function SettingsScreen() {
                 size={20}
               />
             </Pressable>
-            {providerOperational && hasCompleteSitterProfile(sitter) ? <Pressable
+            {providerOperational && hasCompleteSitterProfile(sitter, providerClassification === "organization" ? "organization" : "independent") ? <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/sitters/calendar")}
               style={styles.infoRow}
@@ -151,10 +153,10 @@ export function SettingsScreen() {
               />
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>
-                  Manage available dates and times
+                  {providerClassification === "organization" ? "Booking calendar" : "Manage available dates and times"}
                 </Text>
                 <Text style={styles.rowDetail}>
-                  Set the times owners can request
+                  {providerClassification === "organization" ? "Requests, reservations, and history" : "Set the times owners can request"}
                 </Text>
               </View>
               <Ionicons

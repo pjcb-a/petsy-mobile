@@ -360,10 +360,10 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     ? serverSlotsLoaded && !serverSlots.loading && !serverSlots.error : availabilityReady;
   useEffect(() => {
     if (!isBackendConfigured) {
-      void retryAvailability();
+      if (!organizationRequests) void retryAvailability();
       void retryLoad();
     }
-  }, [retryAvailability, retryLoad]);
+  }, [organizationRequests, retryAvailability, retryLoad]);
   useEffect(() => {
     if (!isBackendConfigured || monthCorrected.current || monthNavigated ||
       !serverSlotsLoaded || serverSlots.loading) return;
@@ -488,7 +488,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     setIsSaving(true);
     const submittedSelection = selectionKey;
     const [availabilityLoaded, bookingsLoaded, freshServerResponse] = await Promise.all([
-      isBackendConfigured ? Promise.resolve(true) : retryAvailability(),
+      isBackendConfigured || organizationRequests ? Promise.resolve(true) : retryAvailability(),
       retryLoad(),
       isBackendConfigured && selectedDates.length
         && !organizationRequests
@@ -1342,21 +1342,21 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
             </Pressable>
           </View>
         )}
-        {(isBackendConfigured ? serverSlots.error || stayError : availabilityError) && (
+        {(isBackendConfigured ? serverSlots.error || stayError : !organizationRequests && availabilityError) && (
           <View style={styles.storageError}>
-            <ErrorText message={isBackendConfigured ? serverSlots.error ?? stayError ?? undefined : availabilityError ?? undefined} />
+            <ErrorText message={isBackendConfigured ? serverSlots.error ?? stayError ?? undefined : organizationRequests ? undefined : availabilityError ?? undefined} />
             <Pressable
               accessibilityRole="button"
               onPress={() => {
                 if (isBackendConfigured) {
                   serverSlots.retry();
                   serverStay.retry();
-                }
-                else void retryAvailability();
+                } else if (!organizationRequests) void retryAvailability();
+                else void retryLoad();
               }}
               style={styles.retryButton}
             >
-              <Text style={styles.retryText}>Retry availability</Text>
+              <Text style={styles.retryText}>{organizationRequests ? "Retry bookings" : "Retry availability"}</Text>
             </Pressable>
           </View>
         )}

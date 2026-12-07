@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { sitterSchema, serviceSchedulingSchema } from "./schema.js";
+import { parseSitterProfile, sitterSchema, serviceSchedulingSchema } from "./schema.js";
 import { datedWindowMapSchema, weeklyWindowMapSchema } from "./availability-schema.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
 
@@ -66,6 +66,17 @@ test("overnight-only profiles use independent check-in and check-out windows", (
     ...overnight, scheduling: { overnightAvailability: { ...overnight.scheduling.overnightAvailability,
       weekdays: [1, 1] } },
   }] } }).success, false);
+});
+
+test("organization profiles do not require published date or overnight availability", () => {
+  const profile = { ...validSitter,
+    schedule: { mode: "none", dates: [], weekdays: [] },
+    listing: { ...validSitter.listing, longStayNights: 3, services: [{
+      name: "Overnight care", description: "Stay with pets overnight", price: 1200, unit: "night",
+    }] },
+  };
+  assert.equal(parseSitterProfile(profile, "organization").success, true);
+  assert.equal(parseSitterProfile(profile, "independent").success, false);
 });
 
 test("sitter weekly schedule accepts multiple windows and rejects empty or overlapping available days", () => {

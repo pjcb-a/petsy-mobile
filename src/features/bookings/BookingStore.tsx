@@ -348,6 +348,7 @@ function migrateDrafts(raw: string | null): Booking[] {
 function normalizeStoredBookings(
   bookings: Booking[],
   sitter: SitterProfile | null,
+  providerClassification: "independent" | "organization" | null,
 ): Booking[] {
   const oldListingIds = new Set([
     "mika-reyes",
@@ -364,7 +365,7 @@ function normalizeStoredBookings(
     "omar-velasco",
   ]);
   const localSitterName =
-    hasCompleteSitterProfile(sitter) && sitter
+    hasCompleteSitterProfile(sitter, providerClassification === "organization" ? "organization" : "independent") && sitter
       ? sitter.name.trim().toLowerCase()
       : null;
   return bookings.flatMap((booking): Booking[] => {
@@ -389,7 +390,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
   const { owner, sitter } = useProfiles();
   const { retryLoad: retryAvailability } = useAvailability();
   const { retryLoad: retrySitters } = useSitterDirectory();
-  const { accountId, role, providerOperational } = useRole();
+  const { accountId, role, providerOperational, providerClassification } = useRole();
   const canLoadBookings = role === "owner" || role === "sitter" && providerOperational;
   const storageKey = deviceStorageKey(STORAGE_KEY, accountId);
   const ownerEmail = owner?.email;
@@ -436,6 +437,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
               )
             : parseBookings(stored),
           sitter,
+          providerClassification,
         );
         const serialized = JSON.stringify(loaded);
         if (stored !== serialized)
@@ -462,7 +464,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
         return false;
       }
     },
-    [sitter, storageKey, accountId, canLoadBookings],
+    [sitter, storageKey, accountId, canLoadBookings, providerClassification],
   );
 
   useEffect(() => {

@@ -41,6 +41,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       [laterDate]: { start: "08:00", end: "17:00", overnight: false },
     },
   } };
+  let bookingProfile: unknown = profile;
   type Row = {
     id: string; owner_id: string; sitter_id: string; status: string;
     details: Record<string, unknown>; created_at: Date; completed_at: Date | null; revision: string;
@@ -135,10 +136,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: values[0] === sitterId &&
         (classification === "independent" || !sql.includes("provider_classification = 'independent'")) &&
         (visible || !sql.includes("petsy_provider_public_eligible"))
-        ? [{ profile, provider_classification: classification }] : [] };
+        ? [{ profile: bookingProfile, provider_classification: classification }] : [] };
     if (sql.includes("select sitter.profile from public.petsy_sitter_profiles sitter"))
       return { rows: values[0] === sitterId &&
-        (visible || !sql.includes("petsy_provider_public_eligible")) ? [{ profile }] : [] };
+        (visible || !sql.includes("petsy_provider_public_eligible")) ? [{ profile: bookingProfile }] : [] };
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("where account_id = $1"))
       return { rows: values[0] === sitterId ? [sql.includes("provider_classification")
         ? { profile, provider_classification: classification } : { profile }] : [] };
@@ -341,12 +342,14 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call("/v1/bookings", "owner1", "POST", { ...input,
       catalogServiceId: "00000000-0000-4000-8000-000000000001" })).status, 409);
     classification = "organization";
+    bookingProfile = { ...profile, schedule: { mode: "none", dates: [], weekdays: [] } };
     const first = await call("/v1/bookings", "owner1", "POST", {
       ...input, selectedPetIndices: [1], petCount: 99, pets: [{ name: "Forged" }],
       servicePrice: 1, serviceDurationMinutes: 1440,
     });
     assert.equal(first.status, 201);
     classification = "independent";
+    bookingProfile = profile;
     const firstBooking = (await first.json() as { booking: { id: string; ownerName: string; ownerContact: string; petCount: number;
       servicePrice: number; serviceUnit: string; serviceDurationMinutes: number;
       providerClassification: string; quotationRequired: boolean; requestedSchedule: { dates: string[] };

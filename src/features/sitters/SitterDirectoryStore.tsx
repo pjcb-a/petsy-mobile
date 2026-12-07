@@ -46,7 +46,7 @@ function toListing(item: SavedProvider): Sitter | null {
     const organization = profile as OrganizationProfile;
     const services = Array.isArray(organization.services)
       ? organization.services.filter((service) => typeof service.name === "string" && typeof service.description === "string") : [];
-    const full = hasCompleteSitterProfile(organization as SitterProfile)
+    const full = hasCompleteSitterProfile(organization as SitterProfile, "organization")
       ? (organization as SitterProfile).listing : null;
     return { id, providerClassification, verificationStatus, partnershipStatus, advertisedRate,
       websiteUrl: organization.websiteUrl, facebookUrl: organization.facebookUrl,
@@ -141,7 +141,7 @@ export function SitterDirectoryProvider({ children }: PropsWithChildren) {
     const ownServerId = accountId ? `sitter-${accountId}` : null;
     const ownMetadata = remote.find((item) => item.id === ownServerId);
     const own = providerOperational && (providerClassification === "independent" || providerClassification === "organization") &&
-      sitter && hasCompleteSitterProfile(sitter)
+      sitter && hasCompleteSitterProfile(sitter, providerClassification)
       ? toListing({ id: CURRENT_SITTER_ID, profile: sitter, providerClassification,
         verificationStatus: ownMetadata?.verificationStatus, partnershipStatus: ownMetadata?.partnershipStatus }) : null;
     if (!accountId) return remote.map(toListing).filter((item): item is Sitter => item !== null);

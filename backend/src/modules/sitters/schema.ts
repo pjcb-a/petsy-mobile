@@ -119,7 +119,7 @@ export const independentSitterApplicationSchema = sitterDraftSchema.extend({
   description: z.string().trim().min(20).max(1000),
 });
 
-export const sitterSchema = z.object({
+const sitterProfileShape = {
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
   description: z.string().trim().min(20).max(1000),
@@ -131,7 +131,13 @@ export const sitterSchema = z.object({
   facebookUrl: z.string().trim().url().startsWith("https://").optional(),
   schedule,
   listing,
-}).superRefine((value, context) => {
+};
+
+const sitterProfileSchema = z.object(sitterProfileShape);
+
+export const organizationSitterSchema = sitterProfileSchema;
+
+export const sitterSchema = sitterProfileSchema.superRefine((value, context) => {
   if (value.schedule.mode === "none" &&
     (value.listing.services.length !== 1 ||
       value.listing.services[0].name !== "Overnight care" ||
@@ -140,3 +146,9 @@ export const sitterSchema = z.object({
 });
 
 export type SitterInput = z.infer<typeof sitterSchema>;
+
+export function parseSitterProfile(value: unknown, providerClassification: string | null | undefined) {
+  return providerClassification === "organization"
+    ? organizationSitterSchema.safeParse(value)
+    : sitterSchema.safeParse(value);
+}

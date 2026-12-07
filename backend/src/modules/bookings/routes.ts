@@ -8,7 +8,7 @@ import {
   enqueueForAccount,
   type EmailNotifications,
 } from "../../infrastructure/emailNotifications.js";
-import { sitterSchema, type SitterInput } from "../sitters/schema.js";
+import { parseSitterProfile, type SitterInput } from "../sitters/schema.js";
 import {
   bookableSlotsForDate,
   bookingRequestSchema,
@@ -321,14 +321,14 @@ export function registerBookingRoutes(
       parsed.data;
     const accountId = sitterId.slice("sitter-".length);
     const sitter = await pool.query<SitterRow>(
-      `select sitter.profile from public.petsy_sitter_profiles sitter
+      `select sitter.profile, sitter.provider_classification from public.petsy_sitter_profiles sitter
        join public.petsy_accounts account on account.id = sitter.account_id
          and account.active_role = 'pet_sitter' and not account.migration_resolution_required
        where sitter.account_id = $1 and sitter.provider_classification in ('independent', 'organization')
          and public.petsy_provider_public_eligible(sitter.account_id)`,
       [accountId],
     );
-    const parsedProfile = sitterSchema.safeParse(sitter.rows[0]?.profile);
+    const parsedProfile = parseSitterProfile(sitter.rows[0]?.profile, sitter.rows[0]?.provider_classification);
     if (!parsedProfile.success) {
       response.status(404).json({ error: "Sitter unavailable." });
       return;
@@ -609,10 +609,10 @@ export function registerBookingRoutes(
           [sitterId],
         );
         if (!sitter.rows[0]) throw new BookingError(404, "Sitter unavailable.");
-        const parsedProfile = sitterSchema.safeParse(sitter.rows[0].profile);
+        const organization = sitter.rows[0].provider_classification === "organization";
+        const parsedProfile = parseSitterProfile(sitter.rows[0].profile, sitter.rows[0].provider_classification);
         if (!parsedProfile.success) throw new BookingError(404, "Sitter unavailable.");
         const profile = parsedProfile.data;
-        const organization = sitter.rows[0].provider_classification === "organization";
         let catalogVersion: number | null = null;
         let catalogBaseRate: number | null = null;
         const catalogRows = await client.query<{ catalog: unknown }>(

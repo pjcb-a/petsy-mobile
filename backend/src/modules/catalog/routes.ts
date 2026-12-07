@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
 import { legacyBookableCatalogService, providerCatalogSchema, providerMaySetSizePolicies, type ProviderCatalog } from "./model.js";
-import { sitterSchema } from "../sitters/schema.js";
+import { parseSitterProfile } from "../sitters/schema.js";
 
 const saveRequest = z.object({
   expectedVersion: z.number().int().nonnegative(),
@@ -59,7 +59,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
     if (!parsed.success || parsed.data.providerId !== providerId.data) {
       response.status(503).json({ error: "Provider catalog needs review." }); return;
     }
-    const legacy = sitterSchema.safeParse(row.profile);
+    const legacy = parseSitterProfile(row.profile, row.provider_classification);
     const services = parsed.data.services.filter((service) => service.active).map((service) => ({
       id: service.id, name: service.name, description: service.description,
       imagePaths: service.imagePaths, petTypes: service.petTypes,

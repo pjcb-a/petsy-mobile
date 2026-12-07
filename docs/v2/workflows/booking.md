@@ -14,11 +14,13 @@ Independent and organization-type Pet Sitters use one owner booking flow, one pr
 ## Organization provider
 
 1. Public discovery and new request access require Admin public visibility; workspace access remains controlled by account approval.
-2. The owner selects one or more future dates and preferred times, optionally selects scheduling flexibility, and may add scheduling instructions. The calendar labels dates requestable, and times are preferences subject to provider confirmation. No employee schedule is required and no pending request reserves a time.
+2. The organization does not publish weekly hours, open dates, windows, overrides, or available slots. In the customer form, the owner adds individual/multiple future dates or selects a consecutive range; ranges expand into the service's existing date entries. The owner selects preferred time(s), optionally selects scheduling flexibility, and may add instructions. Times are preferences subject to provider confirmation. No pending request reserves a time.
 3. The backend validates the provider's active service, date format and range, service duration, pet capacity, and applicable request constraints. The organization receives the request in its shared provider inbox.
 4. The authorized organization representative coordinates the requested schedule externally and sends a versioned quotation containing the confirmed or proposed dates/times, duration, and itemized provider-owned charges. A proposed change does not overwrite the original `requestedSchedule`.
 5. The Pet Owner approves, declines, or requests a revision for that quote version and associated schedule. Later quote versions require a new approval.
 6. The provider accepts only after approval. The backend validates dates and applicable service/capacity constraints, records confirmed schedule entries, and applies the existing accepted booking status. Petsy does not infer employee-level availability or aggregate workforce capacity.
+
+Organization representatives use the existing calendar as a booking monitor for incoming requests, requested dates and preferred times, confirmed reservations, and history. They coordinate team availability outside Petsy, then confirm or propose schedules and quote through the existing inbox workflow. The customer-facing organization profile does not display availability slots as promises.
 
 ## Shared safeguards
 
