@@ -4,9 +4,11 @@ Approved 2026-12-05. This is the authoritative value, transition, default, and e
 
 ## Account and provider identity
 
-Account role: `pet_owner | pet_sitter | pet_business_owner | admin`. Visitor is unauthenticated. Each new account receives exactly one role at creation. Public customer signup assigns `pet_owner`; dedicated provider registration assigns its provider role at creation, subject to launch policy; Admin and Pet Nanny are provisioned through restricted, authorized processes. No ordinary role switching or self-assignment of Admin. A provider role alone grants neither dashboard nor public listing access.
+Account role: `pet_owner | pet_sitter | pet_business_owner | admin`. Visitor is unauthenticated. Each new account receives exactly one role at creation. Public customer signup assigns `pet_owner`; dedicated provider registration assigns its provider role at creation. Admin is provisioned through a restricted, authorized process. No ordinary role switching or self-assignment of Admin. A provider role alone grants neither dashboard nor public listing access.
 
-Initial V2 registration policy: public Pet Business Owner signup is open; public Pet Sitter applications are closed. A trusted operator provisions the Pet Nanny Pet Sitter identity and classification, and an authorized Admin records its subsequent decisions. An email already belonging to a Petsy account cannot register for a second role; direct the person to account support. Future independent sitter registration requires a separate launch decision.
+Approved PS.1 registration policy: public Pet Business Owner and Pet Sitter signup are open. Independent and organization applicants select their classification in one shared Pet Sitter signup/onboarding flow; both receive `pet_sitter`. Onboarding creates a draft application on first entry; provider status starts inactive, unverified, and non-partner. Pet Nanny registers through that same organization flow. Authorized Admin provisioning remains available but is optional. An email already belonging to a Petsy account cannot register for a second role; direct the person to account support. Signup never grants operational or public listing eligibility without the existing Admin review and activation gates.
+
+Pilot PS.3 setup collects provider profile and contact information without document uploads or a document checklist. Admin review remains mandatory. Classification is assigned at registration and is not editable through ordinary profile settings; any later correction requires authorized account management.
 
 Sitter provider type: `independent | organization`. It is explicitly selected or assigned and is independent of role and all statuses. Pet Nanny is one `pet_sitter` account and one organization profile. No Pet Nanny employee identity or assignment entity belongs in Petsy.
 
@@ -57,3 +59,5 @@ Values: `inactive | active | suspended`. New provider: `inactive`. Authorized tr
 ## Central eligibility rule
 
 An operational, public, bookable provider needs: valid fixed role; no account restriction; completed onboarding; approved application or recorded equivalent authorized approval; `verified` verification; `active` operational status; complete public profile; and approved launch eligibility. Partnership is independent and optional. If a condition fails, deny dashboard operation, public listing, and new bookings immediately. Preserve historical access only through authorized workflows. Pet Nanny reaches `organization / approved / verified / active_partner / active` only after recorded provisioning and decisions; its name never substitutes for these checks.
+
+For the pilot, organization public listing and active catalog presentation may pass these account and profile gates without implying booking eligibility. Organization requests remain unavailable until O-01–O-04/O-08 are approved. Independent sitter booking retains its full listing, schedule, capacity, and pricing checks.

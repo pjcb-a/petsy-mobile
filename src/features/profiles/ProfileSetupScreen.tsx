@@ -9,6 +9,7 @@ import { validMarketplaceIntent } from "@/features/roles/marketplaceIntent";
 import { colors } from "@/styles/global";
 
 import { BusinessProfileForm } from "@/features/businesses/BusinessProfileForm";
+import { ProviderApplicationScreen } from "@/features/providers/ProviderApplicationScreen";
 import { OwnerProfileForm } from "./OwnerProfileForm";
 import { hasCompleteOwnerProfile, useProfiles } from "./ProfileStore";
 import { SitterProfileForm } from "./SitterProfileForm";
@@ -61,7 +62,7 @@ export function ProfileSetupScreen() {
   if (!role || restricted) return <Redirect href="/choose-role" />;
   if (role === "admin") return <Redirect href={"/admin" as Href} />;
   if (role === "sitter" && providerClassification === "organization")
-    return <Redirect href={"/providers/application" as Href} />;
+    return <ProviderApplicationScreen />;
   if (
     role === "pet-business" &&
     business &&

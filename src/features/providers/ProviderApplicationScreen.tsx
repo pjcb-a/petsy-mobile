@@ -17,8 +17,10 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 type Application = { id: string; application_status: string; submitted_at: string | null };
 type OrganizationProfile = { name: string; address: string; description: string;
+  representativeName?: string; contactEmail?: string; contactPhone?: string;
   websiteUrl?: string; facebookUrl?: string;
-  coverage?: string; photoPath?: string | null; services?: { name: string; description: string }[] };
+  coverage?: string; petTypes?: string[]; photoPath?: string | null;
+  services?: { name: string; description: string }[] };
 type ApplicationResponse = { application: Application | null; providerClassification: string | null;
   organizationProfile: OrganizationProfile | null;
   latestReview: { decision: string; reason: string | null; reviewed_at: string } | null };
@@ -37,6 +39,8 @@ export function ProviderApplicationScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [organization, setOrganization] = useState<OrganizationProfile>({ name: "", address: "", description: "" });
+  const [independent, setIndependent] = useState({ name: "", address: "", description: "", contactEmail: "", contactPhone: "", coverage: "" });
+  const [independentSaved, setIndependentSaved] = useState(false);
   const [organizationImage, setOrganizationImage] = useState<string | null>(null);
   const [organizationImageChanged, setOrganizationImageChanged] = useState(false);
   const [pickingImage, setPickingImage] = useState(false);
@@ -50,6 +54,15 @@ export function ProviderApplicationScreen() {
         next = await apiRequest<ApplicationResponse>("/v1/me/provider-application");
       }
       setRecord(next);
+      const isIndependent = next.providerClassification === "independent" || providerClassification === "independent";
+      const profile = isIndependent ? await apiRequest<{ sitter: { name?: string; address?: string; description?: string;
+        contactEmail?: string; contactPhone?: string; coverage?: string } | null }>("/v1/me/sitter") : null;
+      if (profile) {
+        setIndependent({ name: profile.sitter?.name ?? "", address: profile.sitter?.address ?? "",
+          description: profile.sitter?.description ?? "", contactEmail: profile.sitter?.contactEmail ?? "",
+          contactPhone: profile.sitter?.contactPhone ?? "", coverage: profile.sitter?.coverage ?? "" });
+        setIndependentSaved(true);
+      }
       if (next.organizationProfile) {
         setOrganization(normalizeOrganizationProfile(next.organizationProfile));
         setOrganizationImage(next.organizationProfile.photoPath
@@ -58,7 +71,7 @@ export function ProviderApplicationScreen() {
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load your application."); }
     finally { setLoading(false); }
-  }, []);
+  }, [providerClassification]);
   useEffect(() => {
     if (!isReady || !provider || restricted) return;
     const timer = setTimeout(() => { void refresh(); }, 0);
@@ -75,12 +88,19 @@ export function ProviderApplicationScreen() {
       if (organizationImageChanged && organizationImage && accountId)
         uploaded = await uploadProviderProfileImage("sitter", accountId, organizationImage);
       const previous = record?.organizationProfile?.photoPath;
-      await apiRequest("/v1/me/provider-organization", { method: "PUT", body: JSON.stringify({
-        ...organization,
+      const profile = { ...organization,
+        name: organization.name.trim() || undefined,
+        address: organization.address.trim() || undefined,
+        description: organization.description.trim() || undefined,
+        representativeName: organization.representativeName?.trim() || undefined,
+        contactEmail: organization.contactEmail?.trim() || undefined,
+        contactPhone: organization.contactPhone?.trim() || undefined,
+        coverage: organization.coverage?.trim() || undefined,
         websiteUrl: organization.websiteUrl?.trim() || undefined,
         facebookUrl: organization.facebookUrl?.trim() || undefined,
         photoPath: uploaded ?? (organizationImageChanged ? null : organization.photoPath ?? null),
-      }) });
+      };
+      await apiRequest("/v1/me/provider-organization", { method: "PUT", body: JSON.stringify(profile) });
       committed = true;
       if (organizationImageChanged && previous && previous !== uploaded)
         await removeProviderProfileImages([previous]).catch(() => undefined);
@@ -89,6 +109,15 @@ export function ProviderApplicationScreen() {
       if (uploaded && !committed) await removeProviderProfileImages([uploaded]).catch(() => undefined);
       setError(cause instanceof Error ? cause.message : "Could not save organization details.");
     }
+    finally { setBusy(false); }
+  }
+  async function saveIndependent() {
+    setBusy(true); setError(null);
+    try {
+      await apiRequest("/v1/me/sitter/draft", { method: "PUT", body: JSON.stringify(independent) });
+      setIndependentSaved(true);
+      await Promise.all([refresh(), refreshProfiles()]);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save sitter details."); }
     finally { setBusy(false); }
   }
   async function chooseOrganizationImage() {
@@ -116,13 +145,16 @@ export function ProviderApplicationScreen() {
   const status = record?.application?.application_status ?? "draft";
   const editable = status === "draft" || status === "changes_requested";
   const organizationSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "organization";
+  const independentSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "independent";
   const organizationEditable = organizationSitter && (editable || status === "approved" && providerOperational);
   const organizationFieldsValid = organization.name.trim().length >= 2 && organization.address.trim().length >= 5 && organization.description.trim().length >= 20;
   const organizationSaved = Boolean(record?.organizationProfile && !organizationImageChanged &&
     JSON.stringify(organization) === JSON.stringify(normalizeOrganizationProfile(record.organizationProfile)));
+  const independentFieldsValid = independent.name.trim().length >= 2 && independent.address.trim().length >= 5 &&
+    independent.description.trim().length >= 20;
   const profileComplete = role === "pet-business" ? hasCompleteBusinessProfile(business)
     : organizationSitter ? organizationFieldsValid && organizationSaved
-      : hasCompleteSitterProfile(sitter);
+      : independentSitter ? independentFieldsValid && independentSaved : false;
   return <Screen><View style={styles.content}>
     <Pressable accessibilityRole="link" onPress={() => router.push("/")} style={styles.back}><Ionicons name="arrow-back" size={18} color={colors.primary} /><Text style={styles.link}>Explore Petsy</Text></Pressable>
     <Text style={styles.eyebrow}>PROVIDER ONBOARDING</Text>
@@ -143,13 +175,24 @@ export function ProviderApplicationScreen() {
       {role === "sitter" && !providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
       {organizationEditable ? <View style={styles.card}>
         <Text style={styles.cardTitle}>{status === "approved" ? "Manage organization profile" : "Organization profile"}</Text>
+        <Text style={styles.body}>Classification: Pet Sitting Organization. Complete your profile for Admin review; no documents are required in this pilot setup.</Text>
         <Text style={styles.body}>{status === "approved"
           ? "Update your public provider details here. Your approved application and Admin-managed statuses remain unchanged. Manage current prices in Services & pricing."
           : "Describe the organization itself. Individual sitter names, employee lists, prices, and workforce schedules are not requested here."}</Text>
         <Field title="Organization name" value={organization.name} onChangeText={(name) => setOrganization((current) => ({ ...current, name }))} />
+        <Field title="Authorized representative (optional)" value={organization.representativeName ?? ""} onChangeText={(representativeName) => setOrganization((current) => ({ ...current, representativeName }))} />
+        <Field title="Contact email (optional)" value={organization.contactEmail ?? ""} onChangeText={(contactEmail) => setOrganization((current) => ({ ...current, contactEmail }))} />
+        <Field title="Contact phone (optional)" value={organization.contactPhone ?? ""} onChangeText={(contactPhone) => setOrganization((current) => ({ ...current, contactPhone }))} />
         <Field title="Organization address" value={organization.address} onChangeText={(address) => setOrganization((current) => ({ ...current, address }))} />
         <Field title="About the organization" value={organization.description} onChangeText={(description) => setOrganization((current) => ({ ...current, description }))} multiline />
         <Field title="Service coverage or location" value={organization.coverage ?? ""} onChangeText={(coverage) => setOrganization((current) => ({ ...current, coverage }))} />
+        <Text style={styles.label}>Pets your organization supports</Text>
+        {(["Dogs", "Cats", "Other animals"] as const).map((type) => <Pressable key={type} accessibilityRole="checkbox"
+          accessibilityState={{ checked: organization.petTypes?.includes(type) ?? false }} style={styles.back}
+          onPress={() => setOrganization((current) => ({ ...current, petTypes: current.petTypes?.includes(type)
+            ? current.petTypes.filter((item) => item !== type) : [...(current.petTypes ?? []), type] }))}>
+          <Text style={styles.link}>{organization.petTypes?.includes(type) ? "✓ " : "○ "}{type}</Text>
+        </Pressable>)}
         <Field title="Website (optional, https://)" value={organization.websiteUrl ?? ""} onChangeText={(websiteUrl) => setOrganization((current) => ({ ...current, websiteUrl }))} />
         <Field title="Facebook page (optional, https://)" value={organization.facebookUrl ?? ""} onChangeText={(facebookUrl) => setOrganization((current) => ({ ...current, facebookUrl }))} />
         <ProfileImageField label="Organization logo or image" uri={organizationImage} name={organization.name}
@@ -166,11 +209,27 @@ export function ProviderApplicationScreen() {
         </View>)}
         <Pressable accessibilityRole="button" disabled={(organization.services?.length ?? 0) >= 12} onPress={() => setOrganization((current) => ({ ...current,
           services: [...(current.services ?? []), { name: "", description: "" }] }))} style={styles.back}><Text style={styles.link}>Add service</Text></Pressable>
-        <PrimaryButton label="Save organization details" busy={busy} disabled={busy || !organizationFieldsValid} onPress={() => { void saveOrganization(); }} />
+        <PrimaryButton label={organizationFieldsValid ? "Save organization details" : "Save draft details"} busy={busy} disabled={busy} onPress={() => { void saveOrganization(); }} />
       </View> : null}
-      {editable && (role === "pet-business" || (providerClassification ?? record.providerClassification) === "independent") ? <View style={styles.card}>
+      {editable && independentSitter ? <View style={styles.card}>
+        <Text style={styles.cardTitle}>Independent Pet Sitter profile</Text>
+        <Text style={styles.body}>Tell Admin about your care service. No documents, rates, or availability are needed to submit this pilot application. You can prepare the full listing before activation.</Text>
+        <Field title="Your name" value={independent.name} onChangeText={(name) => { setIndependent((current) => ({ ...current, name })); setIndependentSaved(false); }} />
+        <Field title="Service location" value={independent.address} onChangeText={(address) => { setIndependent((current) => ({ ...current, address })); setIndependentSaved(false); }} />
+        <Field title="About your pet care" value={independent.description} multiline onChangeText={(description) => { setIndependent((current) => ({ ...current, description })); setIndependentSaved(false); }} />
+        <Field title="Contact email (optional)" value={independent.contactEmail} onChangeText={(contactEmail) => { setIndependent((current) => ({ ...current, contactEmail })); setIndependentSaved(false); }} />
+        <Field title="Contact phone (optional)" value={independent.contactPhone} onChangeText={(contactPhone) => { setIndependent((current) => ({ ...current, contactPhone })); setIndependentSaved(false); }} />
+        <Field title="Service coverage (optional)" value={independent.coverage} onChangeText={(coverage) => { setIndependent((current) => ({ ...current, coverage })); setIndependentSaved(false); }} />
+        <PrimaryButton label="Save sitter details" busy={busy} disabled={busy} onPress={() => { void saveIndependent(); }} />
+      </View> : null}
+      {role === "sitter" && status === "approved" && independentSitter && !hasCompleteSitterProfile(sitter) ? <View style={styles.card}>
+        <Text style={styles.cardTitle}>Prepare your service listing</Text>
+        <Text style={styles.body}>Your application is approved. Complete your services and availability before Admin can activate your workspace.</Text>
+        <PrimaryButton label="Set up services and availability" onPress={() => router.push("/setup-profile")} />
+      </View> : null}
+      {editable && role === "pet-business" ? <View style={styles.card}>
         <Text style={styles.cardTitle}>{profileComplete ? "Profile ready" : "Complete your profile"}</Text>
-        <Text style={styles.body}>{role === "sitter" ? "Add your independent sitter details and availability." : "Add your establishment, location, and services."}</Text>
+        <Text style={styles.body}>Add your establishment, location, and services.</Text>
         <PrimaryButton label={profileComplete ? "Edit profile" : "Set up profile"} onPress={() => router.push("/setup-profile")} />
       </View> : null}
       {editable ? <PrimaryButton label={status === "changes_requested" ? "Resubmit application" : "Submit for Admin review"}

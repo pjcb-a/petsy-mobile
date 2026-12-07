@@ -50,7 +50,7 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
          and account.active_role = 'pet_sitter' and not account.migration_resolution_required
        join lateral (select catalog from public.petsy_provider_catalog_versions
          where provider_id = sitter.account_id order by version desc limit 1) version on true
-       where sitter.account_id = $1 and public.petsy_provider_public_eligible(sitter.account_id)`,
+       where sitter.account_id = $1 and public.petsy_provider_listing_eligible(sitter.account_id)`,
       [providerId.data],
     );
     const row = result.rows[0];
@@ -71,7 +71,8 @@ export function registerProviderCatalogRoutes(app: Express, pool: pg.Pool) {
       sizeSurcharges: service.sizeSurcharges,
       additionalPetFee: service.additionalPetFee ?? { state: "unconfigured" },
       sizeFeeMayApply: service.sizeSurcharges.some((fee) => fee.state === "configured"),
-      bookingAvailable: Boolean(legacy?.success && legacyBookableCatalogService(service, legacy.data)),
+      bookingAvailable: Boolean(row.provider_classification === "independent" && legacy?.success &&
+        legacyBookableCatalogService(service, legacy.data)),
     }));
     const visibleIds = new Set(services.map((service) => service.id));
     const addOns = parsed.data.addOns.filter((addOn) => addOn.active &&

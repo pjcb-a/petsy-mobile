@@ -57,7 +57,8 @@ export function createAccountAccess(pool: pg.Pool): RequestHandler {
         return;
       }
       if (requiresProviderOperation(request.method, request.path, role)) {
-        const eligibilityFunction = role === "pet_sitter" && request.path.startsWith("/me/sitter/catalog")
+        const eligibilityFunction = role === "pet_sitter" &&
+          !request.path.startsWith("/me/sitter/availability")
           ? "petsy_provider_workspace_eligible" : "petsy_provider_public_eligible";
         const status = await pool.query<{ eligible: boolean }>(
           `select public.${eligibilityFunction}($1) as eligible`, [userId],

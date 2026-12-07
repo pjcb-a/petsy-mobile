@@ -5,8 +5,12 @@ import { AppState, Platform } from "react-native";
 
 import { backendConfigurationError, isBackendConfigured } from "@/lib/backendConfig";
 import { getSupabase } from "@/lib/supabase";
+import type { Sitter } from "@/features/sitters/model";
 
 import { getAuthCallbackParams, getAuthRedirectUrl } from "./authRedirect";
+
+export type RegistrationKind = "pet_business_owner" | "pet_sitter";
+export type SitterClassification = Sitter["providerClassification"];
 
 type AuthValue = {
   user: User | null;
@@ -14,7 +18,7 @@ type AuthValue = {
   error: string | null;
   sessionIssue: "invalid" | "unavailable" | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string, registrationKind?: "pet_business_owner") => Promise<boolean>;
+  signUp: (email: string, password: string, name: string, registrationKind?: RegistrationKind, providerType?: SitterClassification) => Promise<boolean>;
   handleAuthCallback: (url: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -91,12 +95,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setSessionIssue(null);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, name: string, registrationKind?: "pet_business_owner") => {
+  const signUp = useCallback(async (email: string, password: string, name: string, registrationKind?: RegistrationKind, providerType?: SitterClassification) => {
+    if (registrationKind === "pet_sitter" && !providerType)
+      throw new Error("Select an independent or organization Pet Sitter account.");
     const { data, error: signUpError } = await getSupabase().auth.signUp({
       email,
       password,
       options: { emailRedirectTo: getAuthRedirectUrl(), data: {
         full_name: name.trim(), ...(registrationKind ? { petsy_registration_kind: registrationKind } : {}),
+        ...(registrationKind === "pet_sitter" ? { petsy_provider_type: providerType } : {}),
       } },
     });
     if (signUpError) {

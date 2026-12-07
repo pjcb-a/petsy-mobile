@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
 import { canTransitionApplication, type ApplicationStatus } from "./model.js";
-import { organizationSitterSchema, providerProfileComplete, providerSubmittedInformation } from "./profile.js";
+import { organizationSitterDraftSchema, organizationSitterSchema, providerProfileComplete, providerSubmittedInformation } from "./profile.js";
 
 type ProviderRole = "pet_sitter" | "pet_business_owner";
 type ApplicationRow = { id: string; application_status: ApplicationStatus; submitted_information: Record<string, unknown>;
@@ -60,10 +60,10 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
     if (providerRole(response) !== "pet_sitter") {
       response.status(403).json({ error: "A Pet Sitter account is required." }); return;
     }
-    const parsed = organizationSitterSchema.safeParse(request.body);
-    if (!parsed.success) { response.status(422).json({ error: "Complete the organization name, address, and description." }); return; }
+    const draft = organizationSitterDraftSchema.safeParse(request.body);
+    if (!draft.success) { response.status(422).json({ error: "Review the organization details and try again." }); return; }
     const accountId = response.locals.userId as string;
-    if (parsed.data.photoPath && !parsed.data.photoPath.startsWith(`sitter/${accountId}/`)) {
+    if (draft.data.photoPath && !draft.data.photoPath.startsWith(`sitter/${accountId}/`)) {
       response.status(422).json({ error: "The organization image must belong to this account." }); return;
     }
     const result = await inTransaction(pool, async (client) => {
@@ -72,6 +72,8 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
       );
       const status = application.rows[0]?.application_status;
       if (!status || !["draft", "changes_requested", "approved"].includes(status)) return 409;
+      const parsed = status === "approved" ? organizationSitterSchema.safeParse(request.body) : draft;
+      if (!parsed.success) return 422;
       if (status === "approved") {
         const eligibility = await client.query<{ eligible: boolean }>(
           "select public.petsy_provider_workspace_eligible($1) as eligible", [accountId]);
@@ -83,8 +85,9 @@ export function registerProviderApplicationRoutes(app: Express, pool: pg.Pool) {
       [accountId, JSON.stringify(parsed.data)]);
       return saved.rows[0] ? 200 : 403;
     });
-    response.status(result).json(result === 200 ? { organizationProfile: parsed.data } : {
+    response.status(result).json(result === 200 ? { organizationProfile: draft.data } : {
       error: result === 409 ? "This application cannot be edited now." :
+        result === 422 ? "Complete the organization details before saving." :
         "An active organization Pet Sitter account is required to edit this profile.",
     });
   });
