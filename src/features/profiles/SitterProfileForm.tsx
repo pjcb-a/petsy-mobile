@@ -255,7 +255,10 @@ function ReadySitterProfileForm({
     draftServices(source ?? null),
   );
   const [addOns, setAddOns] = useState<CatalogAddOnDisplay[]>(() =>
-    catalogAddOnOptions.map((option) => ({ ...option, enabled: false, price: "" })),
+    catalogAddOnOptions.map((option) => {
+      const saved = source?.listing?.addOns?.find((addOn) => addOn.name === option.name);
+      return { ...option, enabled: Boolean(saved), price: saved ? String(saved.price) : "" };
+    }),
   );
   const overnightDraft = services["Overnight-Pet Sitting"];
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
@@ -421,6 +424,14 @@ function ReadySitterProfileForm({
         ...(Object.keys(scheduling).length ? { scheduling } : {}),
       };
     });
+    const configuredAddOns = addOns.filter((addOn) => addOn.enabled).flatMap((addOn) => {
+      const price = Number(addOn.price);
+      if (!Number.isInteger(price) || price < 1 || price > 100000) {
+        nextErrors[`addOn-${addOn.name}`] = "Enter a whole-peso rate from ₱1 to ₱100,000.";
+        return [];
+      }
+      return [{ name: addOn.name as "Medication care" | "Pet taxi (within Daet)" | "Overtime (per hour)", price }];
+    });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     const listing = {
@@ -433,6 +444,7 @@ function ReadySitterProfileForm({
       longStayNights: 0,
       introAvailable,
       services: configured,
+      addOns: configuredAddOns,
     };
     if (!isSitterListing(listing)) {
       setSaveError("Please review your listing details and try again.");
@@ -740,6 +752,7 @@ function ReadySitterProfileForm({
               })}
               placeholder="Enter your rate"
               keyboardType="number-pad"
+              error={errors[`addOn-${addOn.name}`]}
             /> : null}
           </View>
         ))}

@@ -30,7 +30,7 @@ import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
 import { ratingSummary } from "@/features/bookings/ratings";
 import { useRole } from "@/features/roles/RoleStore";
-import { exceedsKnownCapacity, formatPeso } from "@/features/sitters/model";
+import { exceedsKnownCapacity, formatPeso, serviceDurationLabel } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { useSitters } from "@/features/sitters/useSitters";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
@@ -82,6 +82,17 @@ function IncomingCard({
         <BookingStatusBadge status={booking.status} />
       </View>
       <Text style={styles.dates}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
+      {booking.servicePrice !== undefined && booking.serviceUnit ? <Text style={styles.detail}>
+        Provider listed rate: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
+      </Text> : null}
+      {booking.serviceDurationMinutes ? <Text style={styles.detail}>
+        Requested service duration: {serviceDurationLabel(booking.serviceDurationMinutes)}
+      </Text> : null}
+      {booking.requestedAddOns?.length ? <View style={styles.infoBox}>
+        <Text style={styles.infoText}>Owner requested extras (listed rates; confirm final charges in the quotation):{"\n"}
+          {booking.requestedAddOns.map((addOn) => `${addOn.name} · ${formatPeso(addOn.price)}`).join("\n")}
+        </Text>
+      </View> : null}
       {booking.status === "cancelled" ? (
         <Text style={styles.detail}>The owner cancelled this request.</Text>
       ) : null}
@@ -149,7 +160,7 @@ function IncomingCard({
                 })(),
                 unit: line.basis.join(" + "),
               }));
-              if (!lineItems.length && !booking.pricingSnapshot && booking.servicePrice !== undefined) lineItems.push({ kind: "service",
+              if (!lineItems.length && !booking.pricingSnapshot && booking.servicePrice !== undefined && booking.serviceUnit !== "pet") lineItems.push({ kind: "service",
                 label: `${booking.serviceName} · provider rate`, amountCentavos: Math.round(booking.servicePrice * 100) * dates.length,
                 quantity: dates.length, unit: booking.serviceUnit ?? "service" });
               if (extraLabel.trim()) lineItems.push({ kind: adjustmentKind, label: extraLabel.trim(), amountCentavos: amount,

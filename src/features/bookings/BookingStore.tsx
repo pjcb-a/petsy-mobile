@@ -13,6 +13,7 @@ import { isPetGender, isPetType } from "@/features/profiles/petOptions";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
 import { useSitterDirectory } from "@/features/sitters/SitterDirectoryStore";
+import type { SitterAddOn } from "@/features/sitters/model";
 import { apiRequest } from "@/lib/api";
 import { deviceStorageKey, isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -70,6 +71,7 @@ export type BookingInput = {
   serviceName: string;
   catalogServiceId?: string;
   estimateId?: string;
+  requestedAddOns?: SitterAddOn[];
   petCount: number;
   pets: BookingPet[];
   selectedPetIndices?: number[];
@@ -96,7 +98,7 @@ export type Booking = BookingInput & {
   scheduleConfirmed?: boolean;
   quotationRequired?: boolean;
   requestedSchedule?: { dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
-    checkOutTime?: string; schedulingFlexibility?: "specific" | "flexible" };
+    checkOutTime?: string; durationMinutes?: number; schedulingFlexibility?: "specific" | "flexible" };
   acceptedQuotation?: { quoteId: string; version: number; totalCentavos: number;
     lineItems: BookingQuote["lineItems"] };
   pricingSnapshot?: import("./useCatalogEstimate").EstimateResult["snapshot"];
@@ -110,7 +112,7 @@ export type Booking = BookingInput & {
     serviceName: string;
     durationMinutes: number;
     rateAmount: number;
-    rateUnit: "visit" | "walk" | "night";
+    rateUnit: "pet" | "visit" | "walk" | "night";
   }[];
   ownerAccountId?: string;
   completedAt?: string;
@@ -256,7 +258,14 @@ function isStoredBooking(
     (item.servicePrice === undefined ||
       (Number.isInteger(item.servicePrice) && Number(item.servicePrice) >= 1)) &&
     (item.serviceUnit === undefined ||
-      item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
+      item.serviceUnit === "pet" || item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
+    (item.requestedAddOns === undefined || (Array.isArray(item.requestedAddOns) &&
+      item.requestedAddOns.length <= 3 && item.requestedAddOns.every((addOn) =>
+        !!addOn && typeof addOn === "object" &&
+        ["Medication care", "Pet taxi (within Daet)", "Overtime (per hour)"].includes(String((addOn as Record<string, unknown>).name)) &&
+        Number.isInteger((addOn as Record<string, unknown>).price) &&
+        Number((addOn as Record<string, unknown>).price) >= 1 && Number((addOn as Record<string, unknown>).price) <= 100000) &&
+      new Set(item.requestedAddOns.map((addOn) => (addOn as Record<string, unknown>).name)).size === item.requestedAddOns.length)) &&
     (item.serviceDurationMinutes === undefined ||
       (Number.isInteger(item.serviceDurationMinutes) && Number(item.serviceDurationMinutes) >= 1 && Number(item.serviceDurationMinutes) <= 1440)) &&
     typeof item.careNotes === "string" &&

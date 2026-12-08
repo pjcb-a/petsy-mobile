@@ -20,7 +20,7 @@ import { useRole } from "@/features/roles/RoleStore";
 
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
-import { capacityLabel, experienceLabel, formatPeso, hasBookableSitter, serviceDurationMinutes } from "./model";
+import { capacityLabel, experienceLabel, formatPeso, hasBookableSitter, serviceDurationLabel, serviceDurationMinutes } from "./model";
 import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
@@ -59,6 +59,8 @@ export function SitterProfileScreen({
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
   const canRequest = Boolean(sitter && hasBookableSitter(sitter) && (visitor || remoteListing));
   const organization = sitter?.providerClassification === "organization";
+  const profileAddOns = sitter?.providerClassification === "organization"
+    ? sitter.bookingDetails?.addOns ?? [] : sitter?.addOns ?? [];
   const legacyBookingAction = catalogReady && !catalogError &&
     !publicCatalog?.services.some((service) => sitter?.services.some((offered) => offered.name === service.name));
   const [authOpen, setAuthOpen] = useState(false);
@@ -230,9 +232,12 @@ export function SitterProfileScreen({
                 <Text style={styles.serviceDescription}>
                   {service.description}
                 </Text>
-                {"price" in service && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
-                  {serviceDurationMinutes(service)}-minute appointment
-                </Text> : null}
+                {"price" in service && service.name === "Overnight-Pet Sitting" && service.scheduling?.durationOptions?.length ?
+                  <Text style={styles.serviceDescription}>
+                    Duration options: {service.scheduling.durationOptions.map(serviceDurationLabel).join(" or ")}
+                  </Text> : "price" in service && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
+                    {serviceDurationMinutes(service)}-minute appointment
+                  </Text> : null}
               </View>
               {"price" in service ? <Text style={styles.servicePrice}>
                 {formatPeso(service.price)}
@@ -242,6 +247,15 @@ export function SitterProfileScreen({
           ))}
         </View>
       </View>}
+
+      {profileAddOns.length ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Available extras</Text>
+        <View style={styles.copyCard}>
+          {profileAddOns.map((addOn) => <Text key={addOn.name} style={styles.serviceDescription}>
+            {addOn.name} · {formatPeso(addOn.price)} listed rate; final charge is confirmed in the provider quotation.
+          </Text>)}
+        </View>
+      </View> : null}
 
       <SitterReviews providerId={publicProviderId} />
 

@@ -13,11 +13,12 @@ import { MotionReveal } from "@/components/ui/MotionReveal";
 import { Screen } from "@/components/ui/Screen";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
-import { formatPeso } from "@/features/sitters/model";
+import { formatPeso, serviceDurationLabel } from "@/features/sitters/model";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
+import { BookingPriceBreakdown } from "./BookingPriceBreakdown";
 import { useBookings } from "./BookingStore";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
@@ -77,9 +78,16 @@ export function BookingReceiptScreen({
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Text style={styles.body}>
           Listed rate when requested: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
         </Text> : null}
-        {priceSummary ? <Text style={styles.body}>
+        {priceSummary && !booking.pricingSnapshot ? <Text style={styles.body}>
           Estimated total for {priceSummary.appointments} {booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}: {formatPeso(priceSummary.total)}
         </Text> : null}
+        {booking.serviceDurationMinutes ? <Text style={styles.body}>
+          Requested service duration: {serviceDurationLabel(booking.serviceDurationMinutes)}
+        </Text> : null}
+        <BookingPriceBreakdown booking={booking} />
+        {booking.requestedAddOns?.map((addOn) => <Text key={addOn.name} style={styles.body}>
+          Requested extra: {addOn.name} · {formatPeso(addOn.price)} listed rate; final charge by provider quotation.
+        </Text>)}
         <Text style={styles.body}>{formatBookingDates(booking.dates, booking.overnightStay)}</Text>
         {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
           ? bookingScheduleLines(booking).map((line, index) =>

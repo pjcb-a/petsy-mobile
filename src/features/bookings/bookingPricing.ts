@@ -1,7 +1,7 @@
 import type { Booking } from "./BookingStore";
 
 export function bookingPriceSummary(booking: Pick<Booking,
-  "dates" | "servicePrice" | "scheduleEntries" | "pricingSnapshot">): { appointments: number; total: number } | null {
+  "dates" | "servicePrice" | "serviceUnit" | "scheduleEntries" | "pricingSnapshot">): { appointments: number; total: number } | null {
   if (booking.pricingSnapshot?.totalCentavos !== null &&
       booking.pricingSnapshot?.totalCentavos !== undefined)
     return { appointments: booking.dates.length,
@@ -15,6 +15,7 @@ export function bookingPriceSummary(booking: Pick<Booking,
     return { appointments: entries.length,
       total: entries.reduce((sum, entry) => sum + entry.rateAmount, 0) };
   }
+  if (booking.serviceUnit === "pet") return null;
   return booking.servicePrice === undefined || !booking.dates.length ? null
     : { appointments: booking.dates.length, total: booking.servicePrice * booking.dates.length };
 }

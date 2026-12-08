@@ -19,6 +19,11 @@ export type CareService = {
   };
 };
 
+export type SitterAddOn = {
+  name: "Medication care" | "Pet taxi (within Daet)" | "Overtime (per hour)";
+  price: number;
+};
+
 export function serviceDurationMinutes(service: CareService | undefined): number {
   const duration = service?.scheduling?.durationMinutes;
   return typeof duration === "number" && Number.isInteger(duration) && duration > 0 && duration <= 1440
@@ -53,13 +58,14 @@ export type IndependentSitter = ProviderIdentity & {
   longStayNights: number;
   introAvailable: boolean;
   services: CareService[];
+  addOns?: SitterAddOn[];
 };
 
 export type OrganizationSitter = ProviderIdentity & {
   providerClassification: "organization";
   petTypes?: string[];
   services: { name: string; description: string }[];
-  bookingDetails?: Pick<IndependentSitter, "experienceYears" | "careApproach" | "maxPets" | "longStayNights" | "introAvailable" | "services" | "petTypes"> &
+  bookingDetails?: Pick<IndependentSitter, "experienceYears" | "careApproach" | "maxPets" | "longStayNights" | "introAvailable" | "services" | "petTypes" | "addOns"> &
     Pick<IndependentSitter, "experienceYearsPlus" | "maxPetsPlus">;
 };
 
@@ -84,6 +90,14 @@ export function hasOrganizationProviderProfile(value: unknown): boolean {
 
 export function formatPeso(amount: number) {
   return `₱${amount.toLocaleString("en-PH")}`;
+}
+
+export function serviceDurationLabel(minutes: number): string {
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  }
+  return `${minutes} minutes`;
 }
 
 export function experienceLabel(

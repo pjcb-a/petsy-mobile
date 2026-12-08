@@ -54,10 +54,7 @@ export function BookingDateCalendar({
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [requestSelectionMode, setRequestSelectionMode] = useState<"multiple" | "range">("multiple");
-  const [requestCalendarOpen, setRequestCalendarOpen] = useState(false);
   const [requestRangeStart, setRequestRangeStart] = useState<string | null>(null);
-  const [pendingRequestDates, setPendingRequestDates] = useState<string[]>([]);
-  const [pendingRequestDate, setPendingRequestDate] = useState("");
   const today = minimumDate ?? todayIso();
   const [year, month] = visibleMonth.split("-").map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -80,7 +77,7 @@ export function BookingDateCalendar({
       (serviceName === "Overnight care" && isDateOccupied(sitterId, followingDate(date))) ||
       hasBookingDateConflict(bookings, sitterId, date, serviceName === "Overnight care"));
     const blocked = !requestMode && isBlocked(sitterId, date);
-    const requestSelected = selectedDates.includes(date) || pendingRequestDates.includes(date) || pendingRequestDate === date;
+    const requestSelected = selectedDates.includes(date) || requestRangeStart === date;
     const selected = (requestMode ? requestSelected : selectedDates.includes(date)) &&
       (requestMode || !availabilityLoading) && !past && !booked && !blocked;
     const status = requestMode ? "requestable" : availabilityLoading ? "checking availability"
@@ -126,26 +123,30 @@ export function BookingDateCalendar({
       if (serviceName === "Overnight care" || requestSelectionMode === "range") {
         if (!requestRangeStart) {
           setRequestRangeStart(date);
-          setPendingRequestDates([date]);
           return;
         }
         if (date < requestRangeStart) {
           setRequestRangeStart(date);
-          setPendingRequestDates([date]);
           return;
         }
         const range = datesInRange(requestRangeStart, date);
-        if (new Set([...selectedDates, ...range]).size > maxDates) {
+        const nextDates = serviceName === "Overnight care"
+          ? range : [...new Set([...selectedDates, ...range])].sort();
+        if (nextDates.length > maxDates) {
           setSelectionError(`Choose up to ${maxDates} requested dates.`);
           return;
         }
-        setPendingRequestDates(range);
+        onChange(nextDates);
         setRequestRangeStart(null);
-        setRequestCalendarOpen(false);
         return;
       }
-      setPendingRequestDate(date);
-      setRequestCalendarOpen(false);
+      if (selectedDates.includes(date)) {
+        onChange(selectedDates.filter((selected) => selected !== date));
+      } else if (selectedDates.length >= maxDates) {
+        setSelectionError(`Choose up to ${maxDates} requested dates.`);
+      } else {
+        onChange([...selectedDates, date].sort());
+      }
       return;
     }
     const current = invalidSelection ? [] : selectedDates;
@@ -179,21 +180,6 @@ export function BookingDateCalendar({
     }
   }
 
-  function addRequestedDates() {
-    if (!pendingRequestDates.length && !pendingRequestDate) return;
-    const dates = pendingRequestDates.length ? pendingRequestDates : [pendingRequestDate];
-    const next = [...new Set([...selectedDates, ...dates])].sort();
-    if (next.length > maxDates) {
-      setSelectionError(`Choose up to ${maxDates} requested dates.`);
-      return;
-    }
-    onChange(next);
-    setPendingRequestDates([]);
-    setPendingRequestDate("");
-    setRequestRangeStart(null);
-    setSelectionError(null);
-  }
-
   return (
     <View style={styles.wrapper}>
       <Text style={styles.modeLabel}>{requestMode ? "Preferred dates" : "Care dates"}</Text>
@@ -205,32 +191,14 @@ export function BookingDateCalendar({
       {requestMode && serviceName !== "Overnight care" ? <View style={styles.requestModes}>
         {(["multiple", "range"] as const).map((mode) => <Pressable key={mode}
           accessibilityRole="button" accessibilityState={{ selected: requestSelectionMode === mode }}
-          onPress={() => { setRequestSelectionMode(mode); setRequestRangeStart(null); setPendingRequestDates([]); setPendingRequestDate(""); setSelectionError(null); }}
+          onPress={() => { setRequestSelectionMode(mode); setRequestRangeStart(null); setSelectionError(null); }}
           style={[styles.requestMode, requestSelectionMode === mode && styles.requestModeSelected]}>
           <Text style={[styles.requestModeText, requestSelectionMode === mode && styles.requestModeTextSelected]}>
             {mode === "multiple" ? "Single / Multiple Dates" : "Consecutive Days (Range)"}
           </Text>
         </Pressable>)}
       </View> : null}
-      {requestMode ? <View style={styles.requestDateRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose preferred date"
-          accessibilityState={{ expanded: requestCalendarOpen }} onPress={() => setRequestCalendarOpen((open) => !open)}
-          style={styles.requestDateField}>
-          <Text style={pendingRequestDates.length > 1 ? styles.requestDateValue : styles.requestDatePlaceholder}>
-            {pendingRequestDates.length > 1
-              ? `${formatShortDate(pendingRequestDates[0])} – ${formatShortDate(pendingRequestDates.at(-1)!)}`
-              : pendingRequestDates[0] || pendingRequestDate
-                ? formatShortDate(pendingRequestDates[0] || pendingRequestDate)
-                : requestSelectionMode === "range" || serviceName === "Overnight care" ? "Select date range…" : "dd/mm/yyyy"}
-          </Text>
-          <Ionicons name="calendar-outline" color={colors.textMuted} size={18} />
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={addRequestedDates}
-          disabled={!pendingRequestDates.length && !pendingRequestDate} style={styles.addDateButton}>
-          <Text style={styles.addDateText}>{pendingRequestDates.length > 1 ? "+ Add Dates" : "+ Add Date"}</Text>
-        </Pressable>
-      </View> : null}
-      {(!requestMode || requestCalendarOpen) ? <Calendar
+      <Calendar
         initialDate={visibleMonth}
         firstDay={1}
         minDate={today}
@@ -246,7 +214,10 @@ export function BookingDateCalendar({
         enableSwipeMonths
         hideExtraDays
         theme={calendarTheme}
-      /> : null}
+      />
+      {requestRangeStart ? <Text style={styles.help} accessibilityLiveRegion="polite">
+        Starting {formatShortDate(requestRangeStart)}. Choose an end date to complete the range.
+      </Text> : null}
       {requestMode && serviceName === "Overnight care" ? <Text style={styles.help}>Choose the first and last care night. Check-out is the following day.</Text> : null}
       {requestMode && selectedDates.length ? <View style={styles.selectedDateList}>
         {selectedDates.map((date) => <View key={date} style={styles.selectedDateChip}>
@@ -279,13 +250,16 @@ export function BookingDateCalendar({
       <View style={styles.dateSummary}>
         <Text accessibilityLiveRegion="polite" style={styles.summaryText}>
           <Text style={styles.summaryLabel}>Care dates: </Text>
-          {selectedDates.length > 0 ? formatBookingDates(selectedDates, serviceName === "Overnight care") : "None selected"}
+          {selectedDates.length > 0 ? formatBookingDates(selectedDates, serviceName === "Overnight care")
+            : requestRangeStart ? `Starting ${formatShortDate(requestRangeStart)} · choose an end date`
+              : "None selected"}
         </Text>
-        {selectedDates.length > 0 ? (
+        {selectedDates.length > 0 || requestRangeStart ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               onChange([]);
+              setRequestRangeStart(null);
               setSelectionError(null);
             }}
             style={styles.resetButton}
@@ -318,14 +292,6 @@ const styles = StyleSheet.create({
   requestModeSelected: { backgroundColor: colors.primary },
   requestModeText: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 11, textAlign: "center" },
   requestModeTextSelected: { color: colors.textOnPrimary },
-  requestDateRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  requestDateField: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input, paddingHorizontal: spacing.md, backgroundColor: colors.surface },
-  requestDatePlaceholder: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14 },
-  requestDateValue: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
-  addDateButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.md, borderRadius: radius.input,
-    borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primary },
-  addDateText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 12 },
   selectedDateList: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   selectedDateChip: { minHeight: 32, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm,
     borderRadius: radius.pill, backgroundColor: colors.primarySoft },

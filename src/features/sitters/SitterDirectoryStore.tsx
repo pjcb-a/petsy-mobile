@@ -61,7 +61,7 @@ function toListing(item: SavedProvider): Sitter | null {
         experienceYears: full.experienceYears, experienceYearsPlus: full.experienceYearsPlus,
         careApproach: full.careApproach, maxPets: full.maxPets, maxPetsPlus: full.maxPetsPlus,
         longStayNights: full.longStayNights, introAvailable: full.introAvailable,
-        petTypes: full.petTypes, services: full.services,
+        petTypes: full.petTypes, services: full.services, addOns: full.addOns,
       } } : {}) };
   }
   if (providerClassification !== "independent" || !hasCompleteSitterProfile(profile as SitterProfile)) return null;
@@ -88,6 +88,7 @@ function toListing(item: SavedProvider): Sitter | null {
     longStayNights: listing.longStayNights,
     introAvailable: listing.introAvailable,
     services: listing.services,
+    addOns: listing.addOns,
   };
 }
 

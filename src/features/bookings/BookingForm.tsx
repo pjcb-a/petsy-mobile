@@ -40,13 +40,18 @@ import {
 import { isValidEmail } from "@/features/profiles/email";
 import { petAgeRange } from "@/features/profiles/petAge";
 import { combinedPetNotes } from "@/features/profiles/petNotes";
+import { isValidWeightKg } from "@/features/profiles/petWeight";
 import {
   capacityLabel,
   exceedsKnownCapacity,
   formatPeso,
+  serviceDurationLabel,
   serviceDurationMinutes,
   type CareBookingSitter,
 } from "@/features/sitters/model";
+import { advertisedPriceText, type SizePolicy } from "@/features/sitterWorkspace/catalogTypes";
+import type { PublicAddOn, PublicCatalogService } from "@/features/sitters/PublicProviderCatalog";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import {
   colors,
   fontFamily,
@@ -58,13 +63,19 @@ import {
 
 import { BookingDateCalendar } from "./BookingDateCalendar";
 import { useServerSlots, useServerStayOptions, type ServerSlot } from "./useServerSlots";
-import { isBackendConfigured } from "@/lib/backendConfig";
 import { useCatalogEstimate, useEstimatePets, previewCatalogEstimate, saveCatalogEstimate,
   pricingReviewKey } from "./useCatalogEstimate";
 import type { EstimateInput, EstimateResult } from "./useCatalogEstimate";
-import type { PublicAddOn, PublicCatalogService } from "@/features/sitters/PublicProviderCatalog";
-import { advertisedPriceText, type SizePolicy } from "@/features/sitterWorkspace/catalogTypes";
-import { isValidWeightKg } from "@/features/profiles/petWeight";
+
+function durationOptionMinutes(option: { value: number; unit: string }): number {
+  switch (option.unit) {
+    case "minute": return option.value;
+    case "hour": return option.value * 60;
+    case "day":
+    case "night": return option.value * 1440;
+    default: return -1;
+  }
+}
 
 function catalogPetSize(petType: string | null | undefined, weightKg: number | null | undefined,
   sizeCategory: string | null | undefined,
@@ -262,13 +273,22 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     initialServiceName ?? sitter.services[0]?.name ?? "",
   );
   const selectedService = sitter.services.find((service) => service.name === serviceName);
-  const durationMinutes = serviceDurationMinutes(selectedService);
+  const durationChoices = useMemo(() => catalogService?.durationOptions.length
+    ? catalogService.durationOptions.map((option) => ({ minutes: durationOptionMinutes(option), option }))
+    : (selectedService?.scheduling?.durationOptions ?? []).map((minutes) => ({ minutes, option: null })),
+  [catalogService, selectedService]);
+  const [durationChoiceMinutes, setDurationChoiceMinutes] = useState<number | null>(null);
+  const durationMinutes = durationChoices.find((choice) => choice.minutes === durationChoiceMinutes)?.minutes ??
+    durationChoices[0]?.minutes ?? serviceDurationMinutes(selectedService);
+  const durationOption = catalogService?.durationOptions.find((option) =>
+    durationOptionMinutes(option) === durationMinutes) ?? null;
   const catalogEnabled = Boolean(isBackendConfigured && catalogServiceId && catalogService &&
     serviceName === initialServiceName && serviceName !== "Overnight care");
   const managedWithoutSelection = isBackendConfigured && !catalogEnabled &&
     catalogManagedNames.includes(serviceName);
   const estimatePets = useEstimatePets(catalogEnabled);
   const [addOnQuantities, setAddOnQuantities] = useState<Record<string, number>>({});
+  const [selectedProfileAddOnNames, setSelectedProfileAddOnNames] = useState<string[]>([]);
   const applicableAddOns = catalogAddOns.filter((addOn) => addOn.serviceIds.includes(catalogServiceId ?? ""));
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
@@ -288,9 +308,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const [careNotes, setCareNotes] = useState("");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
   const petRows = activePetIndices.map((index) => estimatePets.pets.find((pet) => pet.position === index));
-  const durationOption = catalogService?.durationOptions.find((option) =>
-    (option.unit === "minute" ? option.value : option.unit === "hour" ? option.value * 60 : -1)
-      === durationMinutes);
   const estimateInput: EstimateInput | null = catalogEnabled && catalogServiceId &&
     selectedDates.length && petRows.length && petRows.every(Boolean) &&
     (!catalogService?.durationOptions.length || durationOption) ? {
@@ -316,7 +333,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const savingRef = useRef(false);
   const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
     selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes,
-    introPreferred, addOnQuantities });
+    introPreferred, addOnQuantities, durationChoiceMinutes, selectedProfileAddOnNames });
   const selectionKeyRef = useRef(selectionKey);
   useEffect(() => { selectionKeyRef.current = selectionKey; }, [selectionKey]);
   const serverSlots = useServerSlots({ sitterId: sitter.id, serviceName,
@@ -354,7 +371,12 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const stayOptions = isBackendConfigured ? serverStay.options : localStayOptions;
   const stayLoading = isBackendConfigured && serverStay.loading;
   const stayError = isBackendConfigured ? serverStay.error : null;
-  const displayedService = isBackendConfigured ? serverSlots.service : selectedService;
+  const displayedService = isBackendConfigured && !organizationRequests ? serverSlots.service : selectedService;
+  const selectedDurationPrice = durationOption && catalogService
+    ? catalogService.durationPrices.find((price) => price.duration.value === durationOption.value &&
+      price.duration.unit === durationOption.unit) : undefined;
+  const displayedCatalogPrice = selectedDurationPrice?.advertisedPrice ?? catalogService?.advertisedPrice;
+  const displayedCatalogBasis = selectedDurationPrice?.advertisedBasis ?? catalogService?.advertisedBasis;
   const serverSlotsLoaded = Object.keys(serverSlots.slots).length > 0;
   const bookingAvailabilityReady = organizationRequests ? isReady : isBackendConfigured
     ? serverSlotsLoaded && !serverSlots.loading && !serverSlots.error : availabilityReady;
@@ -580,6 +602,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       ownerContact: ownerEmail,
       serviceName,
       ...(catalogServiceId && serviceName === initialServiceName ? { catalogServiceId } : {}),
+      requestedAddOns: (sitter.addOns ?? []).filter((addOn) => selectedProfileAddOnNames.includes(addOn.name)),
       petCount,
       pets,
       selectedPetIndices: activePetIndices,
@@ -596,7 +619,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       servicePrice: isBackendConfigured ? freshServerResponse?.service.price : selectedService?.price,
       serviceUnit: isBackendConfigured ? freshServerResponse?.service.unit : selectedService?.unit,
       serviceDurationMinutes: serviceName === "Overnight care" ? undefined
-        : isBackendConfigured ? freshServerResponse?.service.durationMinutes : durationMinutes,
+        : organizationRequests || catalogEnabled ? durationMinutes
+          : isBackendConfigured ? freshServerResponse?.service.durationMinutes : durationMinutes,
       careNotes: careNotes.trim(),
       introPreferred,
     };
@@ -606,6 +630,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       (booking.status === "pending" || booking.status === "accepted") &&
       booking.sitterId === input.sitterId &&
       booking.serviceName === input.serviceName &&
+      booking.serviceDurationMinutes === input.serviceDurationMinutes &&
+      JSON.stringify(booking.requestedAddOns ?? []) === JSON.stringify(input.requestedAddOns ?? []) &&
       booking.timePreference === input.timePreference &&
       booking.checkOutTime === input.checkOutTime &&
       JSON.stringify(booking.timePreferences ?? {}) === JSON.stringify(input.timePreferences ?? {}) &&
@@ -788,12 +814,24 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           )}
           {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             {formatPeso(displayedService.price)} /{displayedService.unit}
-            {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
-              ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
+            {durationChoices.length ? ` · ${serviceDurationLabel(durationMinutes)} service` :
+              serviceName !== "Overnight care" ? ` · ${isBackendConfigured && !organizationRequests
+                ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
           </Text> : null}
+          {durationChoices.length ? <View style={styles.field}>
+            <Text style={styles.label}>Service duration</Text>
+            <View style={styles.modeRow}>
+              {durationChoices.map((choice) => <Pressable key={choice.minutes}
+                accessibilityRole="button" accessibilityState={{ selected: durationMinutes === choice.minutes }}
+                onPress={() => { setDurationChoiceMinutes(choice.minutes); clearError("serviceName"); }}
+                style={[styles.modeButton, durationMinutes === choice.minutes && styles.modeButtonSelected]}>
+                <Text style={styles.modeText}>{serviceDurationLabel(choice.minutes)}</Text>
+              </Pressable>)}
+            </View>
+          </View> : null}
           {catalogEnabled && catalogService ? <Text style={styles.helper}>
-            Current advertised rate: {advertisedPriceText(catalogService.advertisedPrice)}
-            {catalogService.advertisedBasis ? ` / ${catalogService.advertisedBasis.join(" + ")}` : ""}
+            Current advertised rate: {advertisedPriceText(displayedCatalogPrice ?? null)}
+            {displayedCatalogBasis ? ` / ${displayedCatalogBasis.join(" + ")}` : ""}
           </Text> : null}
           {managedWithoutSelection ? <Text style={styles.helper}>
             Choose this service from the provider&apos;s current catalog to review its effective pricing.
@@ -1177,6 +1215,23 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           />
           <ErrorText message={errors.careNotes} />
         </View>
+        {sitter.addOns?.length ? <View style={styles.field}>
+          <Text style={styles.label}>Available extras</Text>
+          <Text style={styles.helper}>Selected extras are included in your request. The provider confirms the final charge in their quotation.</Text>
+          {sitter.addOns.map((addOn) => {
+            const checked = selectedProfileAddOnNames.includes(addOn.name);
+            return <Pressable key={addOn.name} accessibilityRole="checkbox"
+              accessibilityState={{ checked }} onPress={() => setSelectedProfileAddOnNames((current) =>
+                checked ? current.filter((name) => name !== addOn.name) : [...current, addOn.name])}
+              style={styles.introRow}>
+              <Ionicons name={checked ? "checkbox" : "square-outline"} size={22} color={colors.primary} />
+              <View style={styles.introCopy}>
+                <Text style={styles.introTitle}>{addOn.name}</Text>
+                <Text style={styles.helper}>Provider listed rate: {formatPeso(addOn.price)} · final pricing by quotation</Text>
+              </View>
+            </Pressable>;
+          })}
+        </View> : null}
         {sitter.introAvailable && (
           <Pressable
             accessibilityLabel="I would like a meet-and-greet first"
@@ -1250,13 +1305,15 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           <Text style={styles.helper}>Service: {serviceName || "Choose a service"}</Text>
           <Text style={styles.helper}>Pets: {selectedPets.length ? selectedPets.map((pet) => pet.name).join(", ") : "Select a pet above"}</Text>
           <Text style={styles.helper}>Care dates: {selectedDates.length}</Text>
-          {serviceName !== "Overnight care" && displayedService ?
-            <Text style={styles.helper}>Appointment duration: {isBackendConfigured
+          {durationChoices.length ? <Text style={styles.helper}>Service duration: {serviceDurationLabel(durationMinutes)}</Text> : null}
+          {selectedProfileAddOnNames.length ? <Text style={styles.helper}>Requested extras: {selectedProfileAddOnNames.join(", ")}</Text> : null}
+          {serviceName !== "Overnight care" && displayedService && !durationChoices.length ?
+            <Text style={styles.helper}>Appointment duration: {isBackendConfigured && !organizationRequests
               ? serverSlots.service?.durationMinutes : durationMinutes} minutes</Text> : null}
           {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
           </Text> : null}
-          {!isBackendConfigured && !catalogEnabled && displayedService && selectedDates.length ? <Text style={styles.helper}>
+          {!isBackendConfigured && !catalogEnabled && displayedService && displayedService.unit !== "pet" && selectedDates.length ? <Text style={styles.helper}>
             On-device demo estimate for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}. This is not a server-validated price.
           </Text> : null}
           {isBackendConfigured && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>

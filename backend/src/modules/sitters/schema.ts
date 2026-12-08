@@ -95,9 +95,14 @@ const listing = z.object({
   longStayNights: z.number().int().min(0).max(60),
   introAvailable: z.boolean(),
   services: z.array(service).min(1).max(5),
+  addOns: z.array(z.object({
+    name: z.enum(["Medication care", "Pet taxi (within Daet)", "Overtime (per hour)"]),
+    price: z.number().int().min(1).max(100000),
+  })).max(3).optional(),
 }).superRefine((value, context) => {
   if (new Set(value.petTypes).size !== value.petTypes.length ||
-      new Set(value.services.map((item) => item.name)).size !== value.services.length)
+      new Set(value.services.map((item) => item.name)).size !== value.services.length ||
+      new Set((value.addOns ?? []).map((item) => item.name)).size !== (value.addOns ?? []).length)
     context.addIssue({ code: "custom", message: "Listing choices must be unique." });
   if (value.experienceYearsPlus && value.experienceYears !== 5 ||
       value.maxPetsPlus && value.maxPets !== 5)

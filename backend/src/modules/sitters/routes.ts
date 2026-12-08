@@ -49,6 +49,7 @@ const bookingRelevant = (profile: SitterInput, classification: string | null | u
   ...(classification === "organization" ? {} : { schedule: profile.schedule }),
   services: profile.listing.services.map((service) => [service.name,
     classification === "organization" ? undefined : service.scheduling?.overnightAvailability]),
+  addOns: profile.listing.addOns ?? [],
   maxPets: profile.listing.maxPets,
   maxPetsPlus: profile.listing.maxPetsPlus,
   longStayNights: profile.listing.longStayNights,

@@ -112,6 +112,15 @@ function selectedDurationMinutes(details: BookingDetails) {
     : duration.unit === "hour" ? duration.value * 60
       : duration.unit === "day" ? duration.value * 1440 : undefined;
 }
+function durationOptionMinutes(option: { value: number; unit: string }) {
+  switch (option.unit) {
+    case "minute": return option.value;
+    case "hour": return option.value * 60;
+    case "day":
+    case "night": return option.value * 1440;
+    default: return -1;
+  }
+}
 const reservationsSql = `select entry.booking_id::text as booking_id, entry.starts_at, entry.ends_at, entry.service_name,
   coalesce((booking.details->>'petCount')::integer, 1) as pet_count
   from public.petsy_booking_schedule_entries entry
@@ -671,11 +680,18 @@ export function registerBookingRoutes(
             throw new BookingError(409, "The price estimate changed. Refresh it before requesting care.");
           const bookedService = profile.listing.services.find((item) => item.name === input.serviceName)!;
           const duration = parsedEstimate.data.duration;
-          const durationMinutes = duration?.unit === "hour" ? duration.value * 60
-            : duration?.unit === "minute" ? duration.value : null;
+          const durationMinutes = duration ? durationOptionMinutes(duration) : null;
+          const catalogService = catalog.success ? catalog.data.services.find((item) =>
+            item.id === input.catalogServiceId && item.name === input.serviceName) : undefined;
+          const acceptedDurations = new Set([
+            configuredServiceDuration(bookedService),
+            ...(bookedService.scheduling?.durationOptions ?? []),
+            ...(catalogService?.durationOptions.map(durationOptionMinutes) ?? []),
+          ].filter((value): value is number => typeof value === "number"));
           if (input.overnightStay ||
               parsedEstimate.data.visitsPerDate !== null && parsedEstimate.data.visitsPerDate !== 1 ||
-              duration && durationMinutes !== configuredServiceDuration(bookedService))
+              duration && !acceptedDurations.has(durationMinutes!) ||
+              input.serviceDurationMinutes !== undefined && durationMinutes !== input.serviceDurationMinutes)
             throw new BookingError(409, "The estimate quantity does not match this request.");
           const selectedRows = await client.query<{ id: string; position: number; profile: { weightKg?: number | null; sizeCategory?: string | null } }>(
             `select id, position, profile from public.petsy_pets
@@ -693,6 +709,23 @@ export function registerBookingRoutes(
         const service = profile.listing.services.find(
           (item) => item.name === input.serviceName,
         )!;
+        const catalogService = input.catalogServiceId && catalog.success
+          ? catalog.data.services.find((item) => item.id === input.catalogServiceId && item.name === input.serviceName)
+          : undefined;
+        const allowedDurations = new Set([
+          configuredServiceDuration(service),
+          ...(service.scheduling?.durationOptions ?? []),
+          ...(catalogService?.durationOptions.map(durationOptionMinutes) ?? []),
+        ].filter((value): value is number => typeof value === "number"));
+        if (input.serviceDurationMinutes !== undefined && !allowedDurations.has(input.serviceDurationMinutes))
+          throw new BookingError(409, "This service duration changed. Return to the provider profile and choose again.");
+        const serviceDuration = input.serviceDurationMinutes ??
+          (pricingSnapshot?.duration ? durationOptionMinutes(pricingSnapshot.duration) : configuredServiceDuration(service));
+        const requestedAddOns = input.requestedAddOns ?? [];
+        const listedAddOns = profile.listing.addOns ?? [];
+        if (requestedAddOns.some((requested) => !listedAddOns.some((listed) =>
+          listed.name === requested.name && listed.price === requested.price)))
+          throw new BookingError(409, "A requested extra's listed rate changed. Refresh the provider profile and try again.");
         let checked: ReturnType<typeof validateBookingAgainstSitter>;
         if (organization) {
           if (!service || dates.some((date) => date < manilaClock().today))
@@ -702,7 +735,7 @@ export function registerBookingRoutes(
           if (input.serviceName === "Overnight care" && dates.length > 1 &&
             [...dates].sort().some((date, index, sorted) => index > 0 && followingDate(sorted[index - 1]) !== date))
             throw new BookingError(422, "Choose consecutive requested dates for overnight care.");
-          if (service.scheduling?.durationMinutes && service.scheduling.durationMinutes < 1)
+          if (serviceDuration !== undefined && serviceDuration < 1)
             throw new BookingError(422, "This service has an invalid duration.");
           checked = { occupied: [] };
         } else {
@@ -721,6 +754,8 @@ export function registerBookingRoutes(
              and coalesce(details->'selectedPetIndices', '[]'::jsonb) = $6::jsonb
              and coalesce(details->'timePreferences', '{}'::jsonb) = $7::jsonb
              and coalesce(details->>'checkOutTime', '') = $8
+             and coalesce(details->>'serviceDurationMinutes', '') = $9
+             and coalesce(details->'requestedAddOns', '[]'::jsonb) = $10::jsonb
            limit 1`,
           [
             userId,
@@ -731,6 +766,8 @@ export function registerBookingRoutes(
             JSON.stringify(input.selectedPetIndices ?? []),
             JSON.stringify(input.timePreferences ?? {}),
             input.checkOutTime ?? "",
+            serviceDuration?.toString() ?? "",
+            JSON.stringify(requestedAddOns),
           ],
         );
         if (duplicate.rows.length)
@@ -746,6 +783,7 @@ export function registerBookingRoutes(
           requestedSchedule: { dates, timePreference: primaryTime,
             ...(input.timePreferences ? { timePreferences: input.timePreferences } : {}),
             ...(input.checkOutTime ? { checkOutTime: input.checkOutTime } : {}),
+            ...(serviceDuration ? { durationMinutes: serviceDuration } : {}),
             ...(input.schedulingFlexibility ? { schedulingFlexibility: input.schedulingFlexibility } : {}) },
           scheduleConfirmed: false,
           timePreference: primaryTime,
@@ -756,10 +794,11 @@ export function registerBookingRoutes(
           petCount: pets.length,
           pets,
           ...(pricingSnapshot ? { pricingSnapshot } : {}),
+          requestedAddOns: requestedAddOns.map(({ name }) => listedAddOns.find((item) => item.name === name)!),
           petDetails: pets.map((pet) => String(pet.name ?? "")).join(" · "),
           servicePrice: catalogBaseRate ?? service.price,
           serviceUnit: service.unit,
-          serviceDurationMinutes: configuredServiceDuration(service),
+          serviceDurationMinutes: serviceDuration,
           ...(typeof checked === "string" ? {} : {
             timeEnd: checked.timeEnd, timeEnds: checked.timeEnds, timeOvernight: checked.timeOvernight,
           }),

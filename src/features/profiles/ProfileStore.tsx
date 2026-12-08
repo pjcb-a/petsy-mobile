@@ -14,7 +14,7 @@ import { removeBusinessImages, resolveBusinessImages, uploadBusinessImage } from
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest } from "@/lib/api";
 import { isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
-import type { CareService } from "@/features/sitters/model";
+import type { CareService, SitterAddOn } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -89,6 +89,7 @@ export type SitterListing = {
   longStayNights: number;
   introAvailable: boolean;
   services: CareService[];
+  addOns?: SitterAddOn[];
 };
 export type SitterProfile = {
   name: string;
@@ -426,6 +427,14 @@ export function isSitterListing(value: unknown): value is SitterListing {
     item.services.length < 1 ||
     item.services.length > 5
   )
+    return false;
+  if (item.addOns !== undefined && (!Array.isArray(item.addOns) || item.addOns.length > 3 ||
+    !item.addOns.every((value) => value && typeof value === "object" &&
+      ["Medication care", "Pet taxi (within Daet)", "Overtime (per hour)"].includes(String((value as Record<string, unknown>).name)) &&
+      Number.isInteger((value as Record<string, unknown>).price) &&
+      Number((value as Record<string, unknown>).price) >= 1 &&
+      Number((value as Record<string, unknown>).price) <= 100000) ||
+    new Set(item.addOns.map((value) => (value as Record<string, unknown>).name)).size !== item.addOns.length))
     return false;
   const names = new Set<string>();
   for (const service of item.services) {

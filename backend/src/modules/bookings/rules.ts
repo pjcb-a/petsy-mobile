@@ -7,9 +7,15 @@ const todayInManila = () => new Date().toLocaleDateString("sv-SE", { timeZone: "
 
 export const bookingRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
-  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care", "Dog Walking & Outings",
+    "Vet Runs & Grooming Companion", "Overnight-Pet Sitting", "Stay-in Pet Sitting", "Wedding Pet Handler"]),
   catalogServiceId: z.uuid().optional(),
   estimateId: z.uuid().optional(),
+  serviceDurationMinutes: z.number().int().min(1).max(1440).optional(),
+  requestedAddOns: z.array(z.object({
+    name: z.enum(["Medication care", "Pet taxi (within Daet)", "Overtime (per hour)" ]),
+    price: z.number().int().min(1).max(100000),
+  })).max(3).optional(),
   selectedPetIndices: z.array(z.number().int().min(0).max(19)).min(1).max(20)
     .refine((indices) => new Set(indices).size === indices.length).optional(),
   dates: z.array(careDateSchema).min(1).max(60)
@@ -32,6 +38,8 @@ export const bookingRequestSchema = z.object({
     context.addIssue({ code: "custom", path: ["timePreferences"], message: "Times may only be selected for requested dates." });
   if (request.estimateId && !request.catalogServiceId)
     context.addIssue({ code: "custom", path: ["estimateId"], message: "An estimate needs a catalog service." });
+  if (request.requestedAddOns && new Set(request.requestedAddOns.map((addOn) => addOn.name)).size !== request.requestedAddOns.length)
+    context.addIssue({ code: "custom", path: ["requestedAddOns"], message: "Choose each extra only once." });
   if (request.overnightStay && (request.serviceName !== "Overnight care" || !request.checkOutTime ||
     request.timePreferences || [...request.dates].sort().some((date, index, dates) =>
       index > 0 && followingDate(dates[index - 1]) !== date)))
@@ -39,7 +47,8 @@ export const bookingRequestSchema = z.object({
 });
 export const slotRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
-  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care", "Dog Walking & Outings",
+    "Vet Runs & Grooming Companion", "Overnight-Pet Sitting", "Stay-in Pet Sitting", "Wedding Pet Handler"]),
   dates: z.array(careDateSchema).min(1).max(120)
     .refine((dates) => new Set(dates).size === dates.length),
   petCount: z.number().int().min(1).max(20),
@@ -63,7 +72,7 @@ export type BookingDetails = BookingRequest & {
   providerClassification?: "independent" | "organization";
   quotationRequired?: boolean;
   requestedSchedule?: { dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
-    checkOutTime?: string; schedulingFlexibility?: "specific" | "flexible" };
+    checkOutTime?: string; durationMinutes?: number; schedulingFlexibility?: "specific" | "flexible" };
   scheduleConfirmed?: boolean;
   scheduleFlexibility?: "specific" | "flexible";
   scheduleInstructions?: string;
