@@ -648,7 +648,6 @@ function ReadySitterProfileForm({
         <Field label="GCash number" value={paymentInfo.gcashNumber} onChange={(value) => setPaymentInfo((current) => ({ ...current, gcashNumber: value }))} placeholder="Mobile number" keyboardType="phone-pad" />
         <Field label="GCash account name" value={paymentInfo.gcashAccountName} onChange={(value) => setPaymentInfo((current) => ({ ...current, gcashAccountName: value }))} placeholder="Account holder name" />
         <Field label="Deposit instructions" value={paymentInfo.depositInstruction} onChange={(value) => setPaymentInfo((current) => ({ ...current, depositInstruction: value }))} placeholder="Deposit amount and due date" multiline />
-        <Field label="Final balance instructions" value={paymentInfo.finalBalanceInstruction} onChange={(value) => setPaymentInfo((current) => ({ ...current, finalBalanceInstruction: value }))} placeholder="When the remaining balance is due" multiline />
       </View> : null}
 
       <View style={styles.section}>
