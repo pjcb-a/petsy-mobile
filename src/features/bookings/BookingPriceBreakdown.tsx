@@ -4,8 +4,8 @@ import type { Booking } from "./BookingStore";
 import { formatPeso } from "@/features/sitters/model";
 import { colors, fontFamily, spacing } from "@/styles/global";
 
-export function BookingPriceBreakdown({ booking }: { booking: Booking }) {
-  const snapshot = booking.pricingSnapshot;
+export function BookingPriceBreakdown({ booking, confirmedOnly = false }: { booking: Booking; confirmedOnly?: boolean }) {
+  const snapshot = confirmedOnly ? undefined : booking.pricingSnapshot;
   if (!snapshot && !booking.acceptedQuotation) return null;
   return <View style={styles.wrap}>
     {snapshot ? <>
@@ -36,7 +36,7 @@ export function BookingPriceBreakdown({ booking }: { booking: Booking }) {
       {booking.acceptedQuotation.lineItems.map((line, index) => <View key={`${booking.acceptedQuotation!.quoteId}-${index}`} style={styles.line}>
         <View style={styles.lineTop}>
           <Text style={styles.lineLabel}>{line.label}</Text>
-          <Text style={styles.lineAmount}>{formatPeso(line.amountCentavos / 100)}</Text>
+        <Text style={styles.lineAmount}>{line.kind === "discount" ? "−" : ""}{formatPeso(line.amountCentavos / 100)}</Text>
         </View>
         {line.explanation ? <Text style={styles.text}>{line.explanation}</Text> : null}
       </View>)}

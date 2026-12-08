@@ -53,6 +53,7 @@ const units = {
   "Dog Walking & Outings": "pet", "Vet Runs & Grooming Companion": "visit",
   "Overnight-Pet Sitting": "night", "Stay-in Pet Sitting": "pet", "Wedding Pet Handler": "visit",
 } as const;
+export const sitterServiceNameSchema = z.enum(Object.keys(units) as (keyof typeof units)[]);
 const dayWindow = z.object({ start: clock, end: clock })
   .refine((value) => minutes(value.end) > minutes(value.start));
 export const overnightAvailabilitySchema = z.object({
@@ -73,8 +74,7 @@ export const serviceSchedulingSchema = z.object({
 export type ServiceScheduling = z.infer<typeof serviceSchedulingSchema>;
 
 const service = z.object({
-  name: z.enum(["Drop-in visits", "Dog walking", "Overnight care", "Dog Walking & Outings",
-    "Vet Runs & Grooming Companion", "Overnight-Pet Sitting", "Stay-in Pet Sitting", "Wedding Pet Handler"]),
+  name: sitterServiceNameSchema,
   description: z.string().trim().max(120),
   price: z.number().int().min(1).max(100000),
   unit: z.enum(["pet", "visit", "walk", "night"]),

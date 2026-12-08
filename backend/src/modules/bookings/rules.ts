@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 import { careDateSchema, timeRangeSchema } from "../sitters/availability-schema.js";
-import type { SitterInput } from "../sitters/schema.js";
+import { sitterServiceNameSchema, type SitterInput } from "../sitters/schema.js";
 
 const todayInManila = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Manila" });
 
 export const bookingRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
-  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  serviceName: sitterServiceNameSchema,
   catalogServiceId: z.uuid().optional(),
   estimateId: z.uuid().optional(),
   selectedPetIndices: z.array(z.number().int().min(0).max(19)).min(1).max(20)
@@ -39,7 +39,7 @@ export const bookingRequestSchema = z.object({
 });
 export const slotRequestSchema = z.object({
   sitterId: z.string().regex(/^sitter-[0-9a-f-]{36}$/).refine((value) => z.uuid().safeParse(value.slice(7)).success),
-  serviceName: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
+  serviceName: sitterServiceNameSchema,
   dates: z.array(careDateSchema).min(1).max(120)
     .refine((dates) => new Set(dates).size === dates.length),
   petCount: z.number().int().min(1).max(20),

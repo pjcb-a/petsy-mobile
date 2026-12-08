@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
@@ -131,13 +132,16 @@ export function ServicesScreen() {
     <View style={styles.content}>
       <Text style={styles.eyebrow}>PET SITTER WORKSPACE</Text>
       <Text style={styles.title}>Services & pricing</Text>
-      <Text style={styles.help}>Manage your provider catalog directly. Valid saved prices take effect for eligible listings and new estimates. Existing bookings keep their recorded prices.</Text>
+      <Text style={styles.help}>Manage the services Pet Owners can request and the prices used for new estimates. Existing bookings keep their recorded prices.</Text>
       {error ? <View style={styles.errorCard}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
         <Pressable accessibilityRole="button" onPress={() => { void load(); }}><Text style={styles.link}>Retry</Text></Pressable>
       </View> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
       {catalog ? <>
-        <Text style={styles.version}>Catalog version {catalog.version || "not saved"}</Text>
+        <View style={styles.catalogMeta}>
+          <Text style={styles.version}>Catalog version {catalog.version || "not saved"}</Text>
+          <Text style={styles.directPricing}>Direct provider pricing</Text>
+        </View>
         {pending ? <View style={styles.card}>
           <Text style={styles.heading}>Review pricing changes</Text>
           <Text style={styles.help}>Confirm this version to save it directly. Public visibility still requires provider and service eligibility.</Text>
@@ -180,17 +184,24 @@ export function ServicesScreen() {
           <Pressable accessibilityRole="button" disabled={busy} onPress={revisePending}>
             <Text style={styles.link}>Back to edit</Text></Pressable>
         </View> : null}
-        {existingServices.length ? <View style={styles.card}>
-          <Text style={styles.heading}>Existing profile services</Text>
-          <Text style={styles.help}>These belong to the current provider profile. Existing booking requests use the legacy sitter service configuration until V2 booking rules are approved.</Text>
-          {existingServices.map((service, index) => <View key={`${service.name}:${index}`}>
-            <Text style={styles.cardTitle}>{service.name}</Text>
+        {existingServices.length ? <View style={styles.legacyCard}>
+          <View style={styles.legacyHeading}>
+            <Ionicons name="information-circle-outline" size={20} color={colors.textMuted} />
+            <Text style={styles.legacyTitle}>Current profile services</Text>
+          </View>
+          <Text style={styles.help}>These are from your existing profile. Existing booking requests continue to use this setup.</Text>
+          {existingServices.map((service, index) => <View key={`${service.name}:${index}`} style={styles.legacyService}>
+            <View style={styles.between}>
+              <Text style={styles.cardTitle}>{service.name}</Text>
+              {typeof service.price === "number" ? <Text style={styles.legacyPrice}>
+                {formatPeso(service.price)} / {service.unit}</Text> : null}
+            </View>
             <Text style={styles.help}>{service.description}</Text>
-            {typeof service.price === "number" ? <Text style={styles.help}>
-              {formatPeso(service.price)} / {service.unit}</Text> : null}
           </View>)}
           {providerClassification === "independent" ? <Pressable accessibilityRole="button"
-            onPress={() => router.push("/setup-profile")}><Text style={styles.link}>Edit current booking services</Text></Pressable> : null}
+            onPress={() => router.push("/setup-profile")} style={styles.secondaryLink}>
+            <Text style={styles.link}>Edit current booking services</Text>
+          </Pressable> : null}
         </View> : null}
         {!pending && editing?.kind === "service" ? <ServiceEditor key={editing.item.id}
           initial={editing.item}
@@ -205,10 +216,22 @@ export function ServicesScreen() {
             ? catalog.addOns.map((existing) => existing.id === item.id ? item : existing)
             : [...catalog.addOns, item] })} /> : null}
         {!editing && !pending ? <>
-          <View style={styles.between}><Text style={styles.heading}>Service offerings</Text>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void beginService(); }}>
-              <Text style={styles.link}>Add service</Text></Pressable></View>
-          {!catalog.services.length ? <Text style={styles.help}>No services in this catalog yet.</Text> : null}
+          <View style={styles.between}><View style={styles.sectionTitleCopy}>
+            <Text style={styles.heading}>Service offerings</Text>
+            <Text style={styles.help}>Add and price the care services you provide.</Text>
+          </View>
+            {catalog.services.length ? <Pressable accessibilityRole="button" disabled={busy}
+              onPress={() => { void beginService(); }} style={styles.addButton}>
+              <Ionicons name="add" size={18} color={colors.primary} />
+              <Text style={styles.addButtonText}>Add service</Text>
+            </Pressable> : null}</View>
+          {!catalog.services.length ? <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}><Ionicons name="briefcase-outline" size={23} color={colors.primary} /></View>
+            <Text style={styles.emptyTitle}>No services in your catalog yet</Text>
+            <Text style={styles.help}>Create your first service, then add its description, pet types, and pricing.</Text>
+            <PrimaryButton label="Add your first service" variant="outline" disabled={busy}
+              onPress={() => { void beginService(); }} />
+          </View> : null}
           {catalog.services.map((service) => <Pressable key={service.id} accessibilityRole="button"
             onPress={() => { setNotice(""); setEditing({ kind: "service", item: service }); }} style={styles.card}>
             <View style={styles.between}><Text style={styles.cardTitle}>{service.name}</Text>
@@ -219,19 +242,39 @@ export function ServicesScreen() {
             <Text style={styles.help} numberOfLines={2}>{service.description || "Description incomplete"}</Text>
             <Text style={styles.link}>Edit service</Text>
           </Pressable>)}
-          <View style={styles.between}><Text style={styles.heading}>Dog size rules</Text>
+          <View style={styles.between}><View style={styles.sectionTitleCopy}>
+            <Text style={styles.heading}>Dog size rules</Text>
+            <Text style={styles.help}>Use the approved weight bands when setting dog-specific fees.</Text>
+          </View>
             {!catalog.sizePolicies.some((policy) => policy.petType === "Dog") ?
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void enableDogPolicy(); }}>
-                <Text style={styles.link}>Use approved bands</Text></Pressable> : null}</View>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void enableDogPolicy(); }} style={styles.addButton}>
+                <Ionicons name="add" size={18} color={colors.primary} />
+                <Text style={styles.addButtonText}>Use approved bands</Text>
+              </Pressable> : null}</View>
           {catalog.sizePolicies.filter((policy) => policy.petType === "Dog").map((policy) =>
-            <View key={policy.id} style={styles.card}>{policy.bands.map((band) =>
-              <Text key={band.label} style={styles.help}>{band.label}: &gt;{band.minKg} kg
-                {band.maxKg === null ? "" : ` through ${band.maxKg} kg`}</Text>)}
-              <Text style={styles.help}>Set additional fees separately within each service.</Text></View>)}
-          <View style={styles.between}><Text style={styles.heading}>Add-ons & extras</Text>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void beginAddOn(); }}>
-              <Text style={styles.link}>Add extra</Text></Pressable></View>
-          {!catalog.addOns.length ? <Text style={styles.help}>No add-ons configured. Extras are never available automatically.</Text> : null}
+            <View key={policy.id} style={styles.card}>
+              {policy.bands.map((band) => <View key={band.label} style={styles.bandRow}>
+                <Text style={styles.bandName}>{band.label}</Text>
+                <Text style={styles.help}>&gt;{band.minKg} kg{band.maxKg === null ? " and up" : ` through ${band.maxKg} kg`}</Text>
+              </View>)}
+              <Text style={styles.bandNote}>Set any additional fee separately within each service.</Text>
+            </View>)}
+          <View style={styles.between}><View style={styles.sectionTitleCopy}>
+            <Text style={styles.heading}>Add-ons & extras</Text>
+            <Text style={styles.help}>Optional charges apply only to the services you select.</Text>
+          </View>
+            {catalog.addOns.length ? <Pressable accessibilityRole="button" disabled={busy}
+              onPress={() => { void beginAddOn(); }} style={styles.addButton}>
+              <Ionicons name="add" size={18} color={colors.primary} />
+              <Text style={styles.addButtonText}>Add extra</Text>
+            </Pressable> : null}</View>
+          {!catalog.addOns.length ? <View style={styles.emptyStateCompact}>
+            <Text style={styles.help}>No extras configured. Add-ons are never applied automatically.</Text>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void beginAddOn(); }} style={styles.addButton}>
+              <Ionicons name="add" size={18} color={colors.primary} />
+              <Text style={styles.addButtonText}>Add your first extra</Text>
+            </Pressable>
+          </View> : null}
           {catalog.addOns.map((addOn) => <Pressable key={addOn.id} accessibilityRole="button"
             onPress={() => { setNotice(""); setEditing({ kind: "addOn", item: addOn }); }} style={styles.card}>
             <View style={styles.between}><Text style={styles.cardTitle}>{addOn.name}</Text>
@@ -254,11 +297,37 @@ const styles = StyleSheet.create({
   heading: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19 },
   cardTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 16, flex: 1 },
   help: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  catalogMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   version: { color: colors.textMuted, fontFamily: fontFamily.semibold, fontSize: 12 },
+  directPricing: { color: colors.success, backgroundColor: colors.successSoft, borderRadius: radius.pill,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs, fontFamily: fontFamily.bold, fontSize: 12 },
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14, paddingVertical: spacing.xs },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md },
+  sectionTitleCopy: { flex: 1, gap: spacing.xs },
   card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1,
     borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  legacyCard: { backgroundColor: colors.surfaceMuted, borderColor: colors.border, borderWidth: 1,
+    borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  legacyHeading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  legacyTitle: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 15 },
+  legacyService: { paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.xs },
+  legacyPrice: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 13 },
+  secondaryLink: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  addButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radius.button,
+    borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  addButtonText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
+  emptyState: { alignItems: "center", gap: spacing.md, padding: spacing.xl, borderRadius: radius.card,
+    borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  emptyIcon: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.primarySoft },
+  emptyTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 16, textAlign: "center" },
+  emptyStateCompact: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+    gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  bandRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md,
+    paddingVertical: spacing.xs, borderBottomWidth: 1, borderBottomColor: colors.border },
+  bandName: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  bandNote: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19, marginTop: spacing.xs },
   active: { color: colors.success, fontFamily: fontFamily.bold, fontSize: 12 },
   inactive: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 12 },
   errorCard: { backgroundColor: colors.errorSoft, borderRadius: radius.input, padding: spacing.md },

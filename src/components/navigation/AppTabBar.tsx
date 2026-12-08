@@ -36,7 +36,7 @@ export function AppTabBar({
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => {
-                if (!selected) router.replace(tab.href);
+                if (!selected) router.navigate(tab.href);
               }}
               onHoverIn={() => setHovered(tab.id)}
               onHoverOut={() =>

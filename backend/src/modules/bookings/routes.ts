@@ -29,6 +29,7 @@ import {
 } from "./rules.js";
 
 type BookingRow = {
+  owner_quote_state?: "review" | "approved" | "declined" | "revision_requested" | null;
   id: string;
   owner_id: string;
   sitter_id: string;
@@ -71,8 +72,7 @@ const estimateSnapshotSchema = z.object({
 }).passthrough().refine((snapshot) =>
   snapshot.lines.reduce((total, line) => total + BigInt(line.amountCentavos), 0n) ===
     BigInt(snapshot.totalCentavos), "Estimate lines do not match the total.");
-const quoteInputSchema = z.object({
-  schedule: z.object({
+const quoteScheduleSchema = z.object({
     dates: z.array(z.iso.date()).min(1).max(60).refine((dates) => new Set(dates).size === dates.length),
     timePreference: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     timePreferences: z.record(z.iso.date(), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).optional(),
@@ -82,7 +82,9 @@ const quoteInputSchema = z.object({
     if (schedule.timePreferences && (Object.keys(schedule.timePreferences).length !== schedule.dates.length ||
       schedule.dates.some((date) => !schedule.timePreferences?.[date])))
       context.addIssue({ code: "custom", path: ["timePreferences"], message: "Choose a time for every proposed date." });
-  }),
+  });
+const quoteInputSchema = z.object({
+  schedule: quoteScheduleSchema,
   lineItems: z.array(z.object({
     kind: z.enum(["service", "size", "additional_pet", "transportation", "meet_greet", "add_on", "custom", "discount"]),
     label: z.string().trim().min(1).max(120),
@@ -101,7 +103,8 @@ const quoteInputSchema = z.object({
 const quoteDecisionSchema = z.object({
   action: z.enum(["approved", "declined", "revision_requested"]),
   note: z.string().trim().max(1000).default(""),
-});
+  proposedSchedule: quoteScheduleSchema.optional(),
+}).refine(({ action, proposedSchedule }) => !proposedSchedule || action === "revision_requested");
 function selectedDurationMinutes(details: BookingDetails) {
   if (details.overnightStay) return undefined;
   const snapshot = details.pricingSnapshot && typeof details.pricingSnapshot === "object"
@@ -111,6 +114,16 @@ function selectedDurationMinutes(details: BookingDetails) {
   return duration.unit === "minute" ? duration.value
     : duration.unit === "hour" ? duration.value * 60
       : duration.unit === "day" ? duration.value * 1440 : undefined;
+}
+function validateQuoteSchedule(schedule: z.infer<typeof quoteScheduleSchema>, details: BookingDetails) {
+  if (schedule.dates.some((date) => date < manilaClock().today))
+    throw new BookingError(422, "Proposed dates must be today or later.");
+  if (details.overnightStay && (schedule.timePreferences || !schedule.checkOutTime ||
+    [...schedule.dates].sort().some((date, index, dates) => index > 0 && followingDate(dates[index - 1]) !== date)))
+    throw new BookingError(422, "Overnight proposals must use consecutive nights and one check-in/check-out time.");
+  const duration = selectedDurationMinutes(details);
+  if (duration && schedule.durationMinutes !== duration)
+    throw new BookingError(422, "The proposed duration must match the selected service duration.");
 }
 const reservationsSql = `select entry.booking_id::text as booking_id, entry.starts_at, entry.ends_at, entry.service_name,
   coalesce((booking.details->>'petCount')::integer, 1) as pet_count
@@ -286,6 +299,8 @@ function toBooking(
       rateUnit: entry.rate_unit,
     })),
     id: row.id,
+    ownerQuoteState: row.owner_quote_state ?? undefined,
+    revision: row.revision,
     sitterId: `sitter-${row.sitter_id}`,
     ownerAccountId: row.owner_id === viewerId ? row.owner_id : undefined,
     status: row.status,
@@ -460,7 +475,13 @@ export function registerBookingRoutes(
   app.get("/v1/bookings", async (_request, response) => {
     const userId = response.locals.userId as string;
     const result = await pool.query<BookingRow>(
-      `select ${columns} from public.petsy_bookings
+      `select ${columns}, case when owner_id = $1 and status = 'pending' then (
+         select coalesce((select response.action from public.petsy_booking_quote_responses response
+           where response.quote_id = quote.id and response.actor_id = $1
+           order by response.created_at desc, response.id desc limit 1), 'review')
+         from public.petsy_booking_quotes quote where quote.booking_id = booking.id
+         order by quote.version desc limit 1
+       ) end as owner_quote_state from public.petsy_bookings booking
        where owner_id = $1 or sitter_id = $1 order by created_at desc, id desc`,
       [userId],
     );
@@ -809,14 +830,14 @@ export function registerBookingRoutes(
     const [quotes, responses] = await Promise.all([
       pool.query(`select id, version, catalog_version, schedule, line_items, total_centavos, explanation, created_at
         from public.petsy_booking_quotes where booking_id = $1 order by version`, [id.data]),
-      pool.query(`select response.quote_id, response.actor_id, response.action, response.note, response.created_at
-        from public.petsy_booking_quote_responses response where response.booking_id = $1 order by response.created_at`, [id.data]),
+      pool.query(`select response.quote_id, response.actor_id, response.action, response.note, response.created_at, response.proposed_schedule
+        from public.petsy_booking_quote_responses response where response.booking_id = $1 order by response.created_at, response.id`, [id.data]),
     ]);
     response.json({ quotes: quotes.rows.map((quote) => ({ id: quote.id, version: quote.version,
       catalogVersion: quote.catalog_version, schedule: quote.schedule, lineItems: quote.line_items,
       totalCentavos: Number(quote.total_centavos), explanation: quote.explanation, createdAt: quote.created_at })),
       responses: responses.rows.map((item) => ({ quoteId: item.quote_id, actorId: item.actor_id,
-        action: item.action, note: item.note, createdAt: item.created_at })) });
+        action: item.action, note: item.note, proposedSchedule: item.proposed_schedule, createdAt: item.created_at })) });
   });
 
   app.post("/v1/bookings/:id/quotes", async (request, response) => {
@@ -831,16 +852,7 @@ export function registerBookingRoutes(
         const booking = bookingResult.rows[0];
         if (!booking) throw new BookingError(404, "Booking unavailable.");
         if (booking.status !== "pending") throw new BookingError(409, "Only pending requests can receive a quotation.");
-        if (parsed.data.schedule.dates.some((date) => date < manilaClock().today))
-          throw new BookingError(422, "Proposed dates must be today or later.");
-        if (booking.details.overnightStay && (parsed.data.schedule.timePreferences ||
-          !parsed.data.schedule.checkOutTime ||
-          [...parsed.data.schedule.dates].sort().some((date, index, dates) =>
-            index > 0 && followingDate(dates[index - 1]) !== date)))
-          throw new BookingError(422, "Overnight proposals must use consecutive nights and one check-in/check-out time.");
-        const expectedDuration = selectedDurationMinutes(booking.details);
-        if (expectedDuration && parsed.data.schedule.durationMinutes !== expectedDuration)
-          throw new BookingError(422, "The quotation duration must match the selected service duration.");
+        validateQuoteSchedule(parsed.data.schedule, booking.details);
         const version = await client.query<{ version: number | null }>(
           "select max(version)::integer as version from public.petsy_booking_quotes where booking_id = $1", [id.data]);
         const totalCentavos = parsed.data.lineItems.reduce((sum, item) => sum +
@@ -854,6 +866,9 @@ export function registerBookingRoutes(
            values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9) returning id`,
           [id.data, providerId, booking.owner_id, (version.rows[0]?.version ?? 0) + 1, catalogVersion,
             JSON.stringify(parsed.data.schedule), JSON.stringify(parsed.data.lineItems), totalCentavos, parsed.data.explanation]);
+        await client.query("update public.petsy_bookings set updated_at = now(), revision = nextval('public.petsy_booking_revision_seq') where id = $1", [id.data]);
+        await client.query(`insert into public.petsy_notifications (recipient_id, recipient_role, kind, reference_id)
+          values ($1, 'pet_owner', 'booking_quoted', $2)`, [booking.owner_id, id.data]);
         await enqueueForAccount(client, notifications, booking.owner_id, {
           eventKey: `booking:${id.data}:quote:${(version.rows[0]?.version ?? 0) + 1}`,
           subject: "Your Petsy booking quotation is ready", heading: "Review your booking quotation",
@@ -887,9 +902,11 @@ export function registerBookingRoutes(
              and quote.version = (select max(latest.version) from public.petsy_booking_quotes latest where latest.booking_id = $2)
            for share`, [quoteId.data, id.data, ownerId]);
         if (!quote.rows[0]) throw new BookingError(409, "This quotation has been replaced. Review the latest version.");
+        const { proposedSchedule } = parsed.data;
+        if (proposedSchedule) validateQuoteSchedule(proposedSchedule, booking.details);
         await client.query(`insert into public.petsy_booking_quote_responses
-          (quote_id, booking_id, actor_id, action, note) values ($1, $2, $3, $4, $5)`,
-          [quoteId.data, id.data, ownerId, parsed.data.action, parsed.data.note]);
+          (quote_id, booking_id, actor_id, action, note, proposed_schedule) values ($1, $2, $3, $4, $5, $6::jsonb)`,
+          [quoteId.data, id.data, ownerId, parsed.data.action, parsed.data.note, proposedSchedule ? JSON.stringify(proposedSchedule) : null]);
         await client.query("update public.petsy_bookings set updated_at = now(), revision = nextval('public.petsy_booking_revision_seq') where id = $1", [id.data]);
         await enqueueForAccount(client, notifications, booking.sitter_id, {
           eventKey: `booking:${id.data}:quote:${quote.rows[0].version}:owner:${parsed.data.action}`,
@@ -1083,11 +1100,11 @@ export function registerBookingRoutes(
         const statusContent =
           status === "accepted"
             ? {
-                subject: "Your Petsy booking request was accepted",
-                heading: "Your request was accepted",
-                message: `${current.details.sitterName} accepted your request for ${current.details.serviceName}.`,
-                buttonLabel: "View booking",
-                path: `/bookings/status/${id}`,
+                subject: "Your Petsy booking is confirmed",
+                heading: "Your booking is confirmed",
+                message: `${current.details.sitterName} confirmed your booking for ${current.details.serviceName}. Your receipt has the confirmed schedule and pricing details.`,
+                buttonLabel: "View booking receipt",
+                path: `/bookings/receipt/${id}`,
               }
             : status === "declined"
               ? {

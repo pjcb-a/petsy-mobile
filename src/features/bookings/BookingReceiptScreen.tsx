@@ -13,12 +13,15 @@ import { MotionReveal } from "@/components/ui/MotionReveal";
 import { Screen } from "@/components/ui/Screen";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
+import { useProfiles } from "@/features/profiles/ProfileStore";
+import { useRole } from "@/features/roles/RoleStore";
 import { formatPeso } from "@/features/sitters/model";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
-import { useBookings } from "./BookingStore";
+import { BookingPriceBreakdown } from "./BookingPriceBreakdown";
+import { isBookingOwner, useBookings } from "./BookingStore";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
 export function BookingReceiptScreen({
@@ -27,7 +30,9 @@ export function BookingReceiptScreen({
   bookingId: string | undefined;
 }) {
   const { bookings, isReady, error, retryLoad } = useBookings();
-  const booking = bookings.find((item) => item.id === bookingId);
+  const { owner } = useProfiles();
+  const { accountId } = useRole();
+  const booking = bookings.find((item) => item.id === bookingId && isBookingOwner(item, owner?.email, accountId));
   const priceSummary = booking ? bookingPriceSummary(booking) : null;
 
   if (!isReady)
@@ -61,19 +66,31 @@ export function BookingReceiptScreen({
       </Screen>
     );
 
+  const hasConfirmation = booking.scheduleConfirmed || booking.status === "accepted" || booking.status === "completed";
   return (
     <Screen bottomNavigation>
       <MotionReveal style={styles.icon}>
         <Ionicons name="checkmark" size={40} color={colors.primary} />
       </MotionReveal>
-      <Text style={styles.eyebrow}>BOOKING REQUEST</Text>
-      <Text style={styles.title}>{isBackendConfigured ? "Request sent" : "Request recorded"}</Text>
+      <Text style={styles.eyebrow}>{hasConfirmation ? "BOOKING RECEIPT" : "BOOKING REQUEST"}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{hasConfirmation
+        ? booking.status === "cancelled" ? "Booking cancelled" : "Booking confirmed"
+        : isBackendConfigured ? "Request sent" : "Request recorded"}</Text>
       <Text style={styles.body}>
-        Your request for {booking.sitterName} is now in your booking list.
+        {hasConfirmation ? `Booking with ${booking.sitterName}` : `Your request for ${booking.sitterName} is now in your booking list.`}
       </Text>
       <MotionReveal delay={120} style={styles.summary}>
         <BookingStatusBadge status={booking.status} />
         <Text style={styles.summaryTitle}>{booking.serviceName}</Text>
+        {hasConfirmation ? <>
+          <Text selectable style={styles.body}>Booking reference: {booking.id}</Text>
+          <Text style={styles.summaryTitle}>Confirmed schedule</Text>
+          {bookingScheduleLines(booking).map((line, index) => <Text key={index} style={styles.body}>{line}</Text>)}
+          <Text style={styles.body}>Times shown in Philippine time</Text>
+          {booking.ownerAddress ? <Text selectable style={styles.body}>Care address: {booking.ownerAddress}</Text> : null}
+          <BookingPriceBreakdown booking={booking} confirmedOnly />
+          {!booking.acceptedQuotation && priceSummary ? <Text style={styles.body}>Recorded service amount: {formatPeso(priceSummary.total)}</Text> : null}
+        </> : <>
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Text style={styles.body}>
           Listed rate when requested: {formatPeso(booking.servicePrice)} /{booking.serviceUnit}
         </Text> : null}
@@ -85,12 +102,13 @@ export function BookingReceiptScreen({
           ? bookingScheduleLines(booking).map((line, index) =>
               <Text key={`${booking.id}-${index}`} style={styles.body}>{line}</Text>)
           : <Text style={styles.body}>Preferred time: {formatBookingTime(booking)}</Text> : null}
+        </>}
         <Text style={styles.body}>
-          {booking.petCount} {booking.petCount === 1 ? "pet" : "pets"} ·{" "}
-          {booking.ownerName}
+          {booking.ownerName} · {booking.pets.map((pet) => pet.name).filter(Boolean).join(", ") ||
+            `${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
         </Text>
       </MotionReveal>
-      <View style={styles.notice}>
+      {!hasConfirmation ? <View style={styles.notice}>
         <Ionicons
           name="information-circle-outline"
           size={20}
@@ -101,7 +119,7 @@ export function BookingReceiptScreen({
             ? "The sitter can review your request in their account. Petsy checks for responses while the app is open."
             : "This request is saved on this device. It will appear in the sitter workspace here."}
         </Text>
-      </View>
+      </View> : null}
       <View style={styles.actions}>
         <PrimaryButton
           label="View booking status"

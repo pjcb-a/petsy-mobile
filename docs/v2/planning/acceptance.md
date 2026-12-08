@@ -165,6 +165,8 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Independent and organization applicants retain one Pet Sitter role and can save basic profile drafts without document uploads.
 - [x] Independent application approval does not permit operational activation without a complete service listing and availability.
 - [x] Both classifications use the existing Admin review queue, correction process, status actions, audit, and notifications.
+- [x] Admin verification of a submitted independent or organization Pet Sitter grants workspace access as an additional path; application approval and public visibility remain separate.
+- [ ] Apply migration `0033` after `0032`; verify verified-submitted access, approved-application access, draft/changes-requested/rejected denial, both classifications, and status audit against migrated Supabase.
 - [ ] Verify drafts, submission, review, activation, and access gates with real migrated Supabase accounts on mobile and web.
 
 ## PS.5–PS.6 — Workspace, public listing, and regression

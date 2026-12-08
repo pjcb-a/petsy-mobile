@@ -13,7 +13,7 @@ Independent and organization-type Pet Sitters use one owner booking flow, one pr
 
 ## Organization provider
 
-1. Public discovery and new request access require Admin public visibility; workspace access remains controlled by account approval.
+1. Public discovery and new request access require Admin public visibility; Pet Sitter workspace access requires an approved application or a submitted application plus Admin verification.
 2. The organization does not publish weekly hours, open dates, windows, overrides, or available slots. In the customer form, the owner adds individual/multiple future dates or selects a consecutive range; ranges expand into the service's existing date entries. The owner selects preferred time(s), optionally selects scheduling flexibility, and may add instructions. Times are preferences subject to provider confirmation. No pending request reserves a time.
 3. The backend validates the provider's active service, date format and range, service duration, pet capacity, and applicable request constraints. The organization receives the request in its shared provider inbox.
 4. The authorized organization representative coordinates the requested schedule externally and sends a versioned quotation containing the confirmed or proposed dates/times, duration, and itemized provider-owned charges. A proposed change does not overwrite the original `requestedSchedule`.
@@ -24,8 +24,10 @@ Organization representatives use the existing calendar as a booking monitor for 
 
 ## Shared safeguards
 
-- Account approval controls provider workspace access. Public visibility controls customer discovery and new requests only; hiding a provider does not affect workspace access, customization, or existing booking records.
+- Application approval or verification of a submitted Pet Sitter application controls provider workspace access. Public visibility controls customer discovery and new requests only; hiding a provider does not affect workspace access, customization, or existing booking records.
 - Quotation versions and owner responses are append-only records separate from booking status. Only the latest quotation and its latest owner decision can authorize provider acceptance.
+- Owners can suggest revised dates and times from the current quotation. The inbox shows the suggestion and uses it to start the provider's next draft. The original request and current quotation remain on record, and the owner reviews the next quotation before any final confirmation.
+- Each sent quotation alerts the owner and links to their quote review. After the owner approves and the sitter confirms, the confirmation links to a booking receipt with the agreed schedule, service, and itemized quotation.
 - The backend owns eligibility, pricing estimate validation, booking authorization, and final independent availability/capacity checks. Customer-supplied totals are never authoritative.
 - Existing accepted bookings, booking histories, service catalog versions, estimate snapshots, and historical rates remain unchanged.
 - Provider-owned catalog prices, weight requirements, additional-pet charges, duration calculations, quotation-only charges, and Meet & Greet handling follow [service and pricing](../requirements/service-and-pricing.md). Missing policies remain quoted or unconfigured; no Pet Nanny name-based rates or workforce rules are inferred.

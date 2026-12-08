@@ -115,3 +115,7 @@ For the pilot, sitter applicants enter basic provider identity, location, descri
 ## Admin-managed business listing decision (2026-12-07)
 
 The user approved account-independent business listings created and managed by Admin using the existing business profile form. Import existing business profiles; new Admin-created listings begin public, and Admin management is limited to switching visibility between public and hidden. Keep customer reviews, but disable business inquiries and public Pet Business Owner registration. The listings do not need a Pet Business Owner account.
+
+## Pet Sitter verification workspace access (2026-12-08)
+
+The user approved Admin Pet Sitter verification as an additional workspace-access path for both independent and organization sitters. The applicant must first submit a complete application; Admin verification moves through the existing `unverified → pending → verified` state machine and requires an audited reason. Keep the existing approved-application access path. This supersedes the PS.3 decision that application approval was the only workspace-access path. Verification does not publish a listing or bypass public visibility, service, schedule, or booking eligibility checks.

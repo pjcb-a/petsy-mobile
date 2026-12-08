@@ -36,7 +36,7 @@ Values: `draft | submitted | under_review | changes_requested | approved | rejec
 | under_review | approved | Admin |
 | under_review | rejected | Admin |
 
-Applicants may edit in `draft` and edit permitted information in `changes_requested`. They cannot silently edit a submitted or under-review record or approve/reject themselves. Admin correction/rejection needs a meaningful reason. Decisions record Admin identity and time in append-only history. Approval does not itself activate a provider. No withdrawal, reopening, or reapplication flow is approved.
+Applicants may edit in `draft` and edit permitted information in `changes_requested`. They cannot silently edit a submitted or under-review record or approve/reject themselves. Admin correction/rejection needs a meaningful reason. Decisions record Admin identity and time in append-only history. Application approval does not itself activate a provider. No withdrawal, reopening, or reapplication flow is approved.
 
 ## Verification status
 
@@ -58,6 +58,6 @@ Values: `inactive | active | suspended`. New provider: `inactive`. Authorized tr
 
 ## Central eligibility rule
 
-For Pet Sitters, a valid fixed role, no account restriction, completed review profile, and Admin-approved application (or equivalent authorized approval) grant workspace access. The Admin-controlled `launch_eligible` flag independently controls public visibility; turning it on requires a complete V1-compatible service listing and calendar. New bookings additionally pass the existing service, schedule, capacity, and pricing checks. Turning visibility off preserves workspace access and historical bookings. Verification and partnership remain independent badges. Business listing visibility is stored separately from provider status and is controlled only by Admin.
+For Pet Sitters, a valid fixed role, no account restriction, completed review profile, and no suspension are required for workspace access. Access is granted either by an approved application or by Admin verification after the applicant has submitted an application; `draft`, `changes_requested`, and `rejected` applications cannot use the verification path. The verification transition is recorded in the provider status audit. The Admin-controlled `launch_eligible` flag independently controls public visibility; turning it on requires a complete V1-compatible service listing and calendar. New bookings additionally pass the existing service, schedule, capacity, and pricing checks. Turning visibility off preserves workspace access and historical bookings. Verification and partnership remain independent of public visibility. Business listing visibility is stored separately from provider status and is controlled only by Admin.
 
 Independent and organization Pet Sitters use the same booking and calendar validation once they complete a V1-compatible listing. No employee roster or assignment workflow is added for organizations.

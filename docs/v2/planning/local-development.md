@@ -30,7 +30,7 @@ Record the **local** API URL, database URL, publishable key, and secret key show
 
 ## 3. Apply the schema to the local database
 
-Open the **local** Studio URL and choose **SQL Editor → New query**. On a fresh local database, apply every SQL file in `backend/migrations` in filename order, stopping on any error. The current set runs through `0032`; apply both distinct `0031_*.sql` files after `0030` and before `0032`. The repository stores these files outside Supabase CLI’s migration directory, so `supabase start` does not apply them or track their history. On an existing local database, inspect its objects before applying files; do not blindly replay migrations. Do not run `db push` or a remote reset as part of local setup. The [migration runbook](supabase-migration-runbook.md) lists the V2 order and verification queries.
+Open the **local** Studio URL and choose **SQL Editor → New query**. On a fresh local database, apply every SQL file in `backend/migrations` in filename order, stopping on any error. Apply both distinct `0031_*.sql` files after `0030` and before `0032`. The repository stores these files outside Supabase CLI’s migration directory, so `supabase start` does not apply them or track their history. On an existing local database, inspect its objects before applying files; do not blindly replay migrations. Do not run `db push` or a remote reset as part of local setup. The [migration runbook](supabase-migration-runbook.md) lists the V2 order and verification queries.
 
 ## 4. Configure the API and frontend
 
