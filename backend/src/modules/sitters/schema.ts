@@ -100,6 +100,11 @@ const service = z.object({
     context.addIssue({ code: "custom", message: "Invalid service configuration." });
 });
 
+const sitterAddOn = z.object({
+  name: z.enum(["Medication care", "Premium add-ons", "Meet & Greet"]),
+  price: z.number().int().min(1).max(100000),
+});
+
 const listing = z.object({
   petTypes: z.array(z.enum(["Dogs", "Cats", "Other animals"])).min(1).max(3),
   experienceYears: z.number().int().min(0).max(50),
@@ -109,10 +114,12 @@ const listing = z.object({
   maxPetsPlus: z.boolean().optional(),
   longStayNights: z.number().int().min(0).max(60),
   introAvailable: z.boolean(),
+  addOns: z.array(sitterAddOn).max(3).optional(),
   services: z.array(service).min(1).max(5),
 }).superRefine((value, context) => {
   if (new Set(value.petTypes).size !== value.petTypes.length ||
-      new Set(value.services.map((item) => item.name)).size !== value.services.length)
+      new Set(value.services.map((item) => item.name)).size !== value.services.length ||
+      new Set((value.addOns ?? []).map((item) => item.name)).size !== (value.addOns ?? []).length)
     context.addIssue({ code: "custom", message: "Listing choices must be unique." });
   if (value.experienceYearsPlus && value.experienceYears !== 5 ||
       value.maxPetsPlus && value.maxPets !== 5)

@@ -282,7 +282,10 @@ function ReadySitterProfileForm({
     draftServices(source ?? null),
   );
   const [addOns, setAddOns] = useState<CatalogAddOnDisplay[]>(() =>
-    catalogAddOnOptions.map((option) => ({ name: option.name, enabled: false, price: option.defaultPrice })),
+    catalogAddOnOptions.map((option) => {
+      const saved = source?.listing?.addOns?.find((addOn) => addOn.name === option.name);
+      return { name: option.name, enabled: Boolean(saved), price: String(saved?.price ?? option.defaultPrice) };
+    }),
   );
   const overnightDraft = services["Overnight-Pet Sitting"];
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
@@ -413,6 +416,11 @@ function ReadySitterProfileForm({
     const selected = options.filter((option) => services[option.name].enabled);
     if (selected.length === 0)
       nextErrors.services = "Choose at least one service.";
+    for (const addOn of addOns.filter((item) => item.enabled)) {
+      const amount = Number(addOn.price);
+      if (!Number.isInteger(amount) || amount < 1 || amount > 100000)
+        nextErrors[`${addOn.name}-price`] = "Enter a whole-peso add-on price from ₱1 to ₱100,000.";
+    }
     const configured: CareService[] = selected.map((option) => {
       const draft = services[option.name];
       const price = Number(draft.price);
@@ -473,6 +481,9 @@ function ReadySitterProfileForm({
       maxPetsPlus: maxPets === "5+",
       longStayNights: 0,
       introAvailable,
+      addOns: addOns.filter((addOn) => addOn.enabled).map((addOn) => ({
+        name: addOn.name, price: Number(addOn.price),
+      })),
       services: configured,
     };
     if (!isSitterListing(listing)) {
