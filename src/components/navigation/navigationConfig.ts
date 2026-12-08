@@ -68,7 +68,8 @@ export const navigationConfig = {
       { id: "home", label: "Explore", href: "/", icon: "compass-outline", activeIcon: "compass", matches: isExplore, access: "public" },
       { id: "sitters", label: "Sitters", href: "/sitters", icon: "search-outline", activeIcon: "search", matches: isSitterDiscovery, access: "public" },
       { id: "stores", label: "Stores", href: "/stores", icon: "storefront-outline", activeIcon: "storefront", matches: isStoreDiscovery, access: "public" },
-      { id: "settings", label: "Status", href: "/providers/application" as Href, icon: "document-text-outline", activeIcon: "document-text", matches: (path) => path === "/providers/application" || isSettings(path), access: "authenticated" },
+      { id: "applications", label: "Status", href: "/providers/application" as Href, icon: "document-text-outline", activeIcon: "document-text", matches: (path) => path === "/providers/application", access: "authenticated" },
+      { id: "settings", label: "Settings", href: "/settings", icon: "settings-outline", activeIcon: "settings", matches: isSettings, access: "authenticated" },
     ],
   },
   admin: {

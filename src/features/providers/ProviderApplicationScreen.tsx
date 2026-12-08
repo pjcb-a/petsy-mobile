@@ -164,6 +164,9 @@ export function ProviderApplicationScreen() {
   const organizationSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "organization";
   const sitterClassification = providerClassification ?? record?.providerClassification;
   const independentSitter = role === "sitter" && (providerClassification ?? record?.providerClassification) === "independent";
+  const applicationStatusTitle = status === "submitted" ? "Application submitted"
+    : status === "under_review" ? "Application under review"
+    : `Application status: ${status.replaceAll("_", " ")}`;
   const organizationEditable = organizationSitter && (editable || status === "approved" && providerOperational);
   const organizationFieldsValid = organization.name.trim().length >= 2 && organization.address.trim().length >= 5 && organization.description.trim().length >= 20;
   const organizationSaved = Boolean(record?.organizationProfile && !organizationImageChanged &&
@@ -184,9 +187,21 @@ export function ProviderApplicationScreen() {
     {error ? <View style={styles.notice}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><PrimaryButton label="Try again" onPress={() => { void refresh(); }} /></View> : null}
     {record ? <>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Application status: {status.replaceAll("_", " ")}</Text>
+        <View style={styles.applicationStatusHeader}>
+          <View style={styles.applicationStatusIcon}>
+            <Ionicons name={status === "submitted" || status === "under_review" ? "time-outline" : "document-text-outline"}
+              size={20} color={colors.primary} />
+          </View>
+          <View style={styles.applicationStatusCopy}>
+            <Text style={styles.cardTitle}>{applicationStatusTitle}</Text>
+            {status === "submitted" || status === "under_review" ? (
+              <Text style={styles.applicationStatusLabel}>Waiting for a decision</Text>
+            ) : null}
+          </View>
+        </View>
         {record.latestReview?.reason ? <Text style={styles.body}>Admin feedback: {record.latestReview.reason}</Text> : null}
-        {status === "submitted" || status === "under_review" ? <Text style={styles.body}>Your details are locked while an Admin reviews them. You will receive an update when a decision is recorded.</Text> : null}
+        {status === "submitted" ? <Text style={styles.body}>We’ve received your application. Our team will review it and let you know when a decision is made. Your submitted details are locked during review. Check this page for updates.</Text> : null}
+        {status === "under_review" ? <Text style={styles.body}>Our team is reviewing your application now. We’ll let you know when a decision is made. Your submitted details are locked during review. Check this page for updates.</Text> : null}
         {status === "approved" ? <Text style={styles.body}>{role === "sitter"
           ? providerClassification === "organization"
             ? "Approved. Open your workspace to complete your organization profile and services. Admin can then make your listing public. Customers request preferred dates for your team to confirm."
@@ -194,7 +209,8 @@ export function ProviderApplicationScreen() {
           : "Approved. Verification, operational activation, and launch eligibility must also be completed before public listing or provider operations."}</Text> : null}
         {status === "rejected" ? <Text style={styles.body}>This application is closed. Reapplication is not available in the initial V2 lifecycle.</Text> : null}
       </View>
-      <Pressable accessibilityRole="button" onPress={() => { void Promise.all([refresh(), refreshRole()]); }} style={styles.back}><Text style={styles.link}>Refresh application and activation status</Text></Pressable>
+      <PrimaryButton label="Check for updates" variant="outline" busy={loading}
+        onPress={() => { void Promise.all([refresh(), refreshRole()]); }} />
       {!providerClassification && !record.providerClassification ? <Text style={styles.body}>Your provider classification must be assigned through the authorized provisioning process before you can submit.</Text> : null}
       {organizationEditable ? <View style={styles.card}>
         <Text style={styles.cardTitle}>{status === "approved" ? "Manage organization profile" : "Organization profile"}</Text>
@@ -271,8 +287,8 @@ export function ProviderApplicationScreen() {
       {editable ? <PrimaryButton label={status === "changes_requested" ? "Resubmit application" : "Submit for Admin review"}
         busy={busy} disabled={busy || !profileComplete || !providerClassification && !record.providerClassification}
         onPress={() => { void submit(); }} /> : null}
-      <Pressable accessibilityRole="link" onPress={() => router.push("/settings")} style={styles.back}><Text style={styles.link}>Account settings</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={() => { void signOut().then(() => router.replace("/")); }} style={styles.back}><Text style={styles.link}>Sign out</Text></Pressable>
+      <PrimaryButton label="Sign out" variant="outline"
+        onPress={() => { void signOut().then(() => router.replace("/")); }} />
     </> : null}
   </View></Screen>;
 }
@@ -299,6 +315,10 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14 },
   card: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
   cardTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 17 },
+  applicationStatusHeader: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  applicationStatusIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
+  applicationStatusCopy: { flex: 1, gap: spacing.xs },
+  applicationStatusLabel: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
   sectionTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14, marginTop: spacing.xs },
   helper: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18 },
   notice: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, backgroundColor: colors.primarySoft },

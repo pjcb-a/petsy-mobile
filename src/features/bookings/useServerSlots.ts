@@ -4,9 +4,10 @@ import { AppState, Platform } from "react-native";
 import { datesInRange, localIsoDate, todayIso } from "@/features/availability/dates";
 import { apiRequest } from "@/lib/api";
 import type { TimeRange } from "@/features/availability/timeSlots";
+import type { CareService } from "@/features/sitters/model";
 
 export type ServerSlot = { start: string; end: string; overnight: boolean };
-type ServiceDetails = { price: number; unit: "visit" | "walk" | "night"; durationMinutes?: number };
+type ServiceDetails = Pick<CareService, "price" | "unit"> & { durationMinutes?: number };
 type SlotResponse = { today: string; service: ServiceDetails;
   availability: { date: string; slots: ServerSlot[]; windows: TimeRange[] }[];
   stay?: { checkoutDate: string; options: { checkIn: string; checkOut: string }[] } };

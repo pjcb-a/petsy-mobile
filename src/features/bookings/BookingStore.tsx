@@ -101,6 +101,7 @@ export type Booking = BookingInput & {
     lineItems: BookingQuote["lineItems"] };
   pricingSnapshot?: import("./useCatalogEstimate").EstimateResult["snapshot"];
   id: string;
+  revision?: string;
   createdAt: string;
   status: BookingStatus;
   scheduleEntries?: {
@@ -110,19 +111,23 @@ export type Booking = BookingInput & {
     serviceName: string;
     durationMinutes: number;
     rateAmount: number;
-    rateUnit: "visit" | "walk" | "night";
+    rateUnit: NonNullable<BookingInput["serviceUnit"]>;
   }[];
   ownerAccountId?: string;
   completedAt?: string;
   rating?: { score: number; comment: string; createdAt: string };
 };
 
-export type BookingQuote = { id: string; version: number; schedule: {
+export type BookingSchedule = {
   dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
   checkOutTime?: string; durationMinutes: number;
-}; lineItems: { kind: "service" | "size" | "additional_pet" | "transportation" | "meet_greet" | "add_on" | "custom" | "discount";
+};
+type QuoteResponse = { action: string; note: string; actorId: string; proposedSchedule?: BookingSchedule | null };
+
+export type BookingQuote = { id: string; version: number; schedule: BookingSchedule;
+  lineItems: { kind: "service" | "size" | "additional_pet" | "transportation" | "meet_greet" | "add_on" | "custom" | "discount";
   label: string; amountCentavos: number; quantity?: number; unit?: string; explanation?: string }[];
-  totalCentavos: number; explanation: string; responses?: { action: string; note: string; actorId: string }[] };
+  totalCentavos: number; explanation: string; responses?: QuoteResponse[] };
 
 // Local legacy records use the saved email. Server records use the verified account ID.
 export function isBookingOwner(
@@ -149,7 +154,8 @@ type BookingStoreValue = {
   ) => Promise<void>;
   getBookingQuotes: (id: string) => Promise<BookingQuote[]>;
   createBookingQuote: (id: string, quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => Promise<BookingQuote>;
-  respondToBookingQuote: (id: string, quoteId: string, action: "approved" | "declined" | "revision_requested", note?: string) => Promise<void>;
+  respondToBookingQuote: (id: string, quoteId: string, action: "approved" | "declined" | "revision_requested",
+    note?: string, proposedSchedule?: BookingSchedule) => Promise<void>;
   cancelBooking: (id: string) => Promise<void>;
   completeBooking: (id: string) => Promise<void>;
   deleteDraft: (id: string) => Promise<void>;
@@ -256,7 +262,7 @@ function isStoredBooking(
     (item.servicePrice === undefined ||
       (Number.isInteger(item.servicePrice) && Number(item.servicePrice) >= 1)) &&
     (item.serviceUnit === undefined ||
-      item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
+      item.serviceUnit === "pet" || item.serviceUnit === "visit" || item.serviceUnit === "walk" || item.serviceUnit === "night") &&
     (item.serviceDurationMinutes === undefined ||
       (Number.isInteger(item.serviceDurationMinutes) && Number(item.serviceDurationMinutes) >= 1 && Number(item.serviceDurationMinutes) <= 1440)) &&
     typeof item.careNotes === "string" &&
@@ -591,10 +597,10 @@ export function BookingProvider({ children }: PropsWithChildren) {
 
   const getBookingQuotes = useCallback(async (id: string) => {
     if (!isBackendConfigured) return [];
-    const result = await apiRequest<{ quotes: BookingQuote[]; responses: { quoteId: string; actorId: string; action: string; note: string }[] }>(`/v1/bookings/${id}/quotes`);
+    const result = await apiRequest<{ quotes: BookingQuote[]; responses: (QuoteResponse & { quoteId: string })[] }>(`/v1/bookings/${id}/quotes`);
     return result.quotes.map((quote) => ({ ...quote, responses: result.responses
       .filter((item) => item.quoteId === quote.id)
-      .map((item) => ({ action: item.action, note: item.note, actorId: item.actorId })) }));
+      .map(({ quoteId: _quoteId, ...item }) => item) }));
   }, []);
   const createBookingQuote = useCallback(async (id: string,
     quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => {
@@ -604,9 +610,9 @@ export function BookingProvider({ children }: PropsWithChildren) {
     return result.quote;
   }, []);
   const respondToBookingQuote = useCallback(async (id: string, quoteId: string,
-    action: "approved" | "declined" | "revision_requested", note = "") => {
+    action: "approved" | "declined" | "revision_requested", note = "", proposedSchedule?: BookingSchedule) => {
     await apiRequest(`/v1/bookings/${id}/quotes/${quoteId}/respond`, {
-      method: "POST", body: JSON.stringify({ action, note }),
+      method: "POST", body: JSON.stringify({ action, note, proposedSchedule }),
     });
     await retryLoad();
   }, [retryLoad]);

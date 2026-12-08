@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 
@@ -24,7 +25,8 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { formatBookingDates } from "./bookingDates";
 import { formatBookingPets } from "./bookingPets";
 import { BookingStatusBadge } from "./BookingStatusBadge";
-import { isBookingOwner, useBookings, type BookingQuote } from "./BookingStore";
+import { BookingSchedulePicker, bookingScheduleError } from "./BookingSchedulePicker";
+import { isBookingOwner, useBookings, type BookingQuote, type BookingSchedule } from "./BookingStore";
 
 export function BookingStatusScreen({
   bookingId,
@@ -42,15 +44,45 @@ export function BookingStatusScreen({
   const [completionError, setCompletionError] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<BookingQuote[]>([]);
   const [quoteActionBusy, setQuoteActionBusy] = useState(false);
+  const quoteActionRef = useRef(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<{ quoteId: string; schedule: BookingSchedule; note: string } | null>(null);
   const booking = bookings.find((item) => item.id === bookingId);
+  const bookingRevision = booking?.revision;
   useEffect(() => {
     if (!bookingId || !isBackendConfigured) return;
-    void getBookingQuotes(bookingId).then(setQuotes).catch(() => setQuotes([]));
-  }, [bookingId, getBookingQuotes]);
+    let active = true;
+    void getBookingQuotes(bookingId).then((result) => { if (active) setQuotes(result); })
+      .catch(() => { if (active) setQuotes([]); });
+    return () => { active = false; };
+  }, [bookingId, bookingRevision, getBookingQuotes]);
   const latestQuote = quotes.at(-1);
+  const decision = latestQuote?.responses?.at(-1);
+  const editingSuggestion = suggestion && suggestion.quoteId === latestQuote?.id ? suggestion : null;
   const priceSummary = booking ? bookingPriceSummary(booking) : null;
   const isOwner = booking ? isBookingOwner(booking, owner?.email, accountId) : false;
+
+  async function respondToQuote(action: "approved" | "revision_requested" | "declined") {
+    if (!booking || !latestQuote || quoteActionRef.current) return;
+    const draft = action === "revision_requested" ? editingSuggestion : null;
+    if (action === "revision_requested" && !draft) return;
+    const error = draft && bookingScheduleError(draft.schedule, !!booking.overnightStay);
+    if (error) { setQuoteError(error); return; }
+    quoteActionRef.current = true;
+    setQuoteActionBusy(true);
+    setQuoteError(null);
+    try {
+      await respondToBookingQuote(booking.id, latestQuote.id, action, draft?.note, draft?.schedule);
+      setSuggestion(null);
+      const updated = await getBookingQuotes(booking.id);
+      setQuotes(updated);
+    } catch (reason) {
+      setQuoteError(reason instanceof Error ? reason.message : "Quotation response could not be saved.");
+    } finally {
+      quoteActionRef.current = false;
+      setQuoteActionBusy(false);
+    }
+  }
 
   async function confirmCompletion() {
     if (!booking || completingRef.current) return;
@@ -118,7 +150,8 @@ export function BookingStatusScreen({
       <BookingStatusBadge status={booking.status} />
       <Text style={styles.statusExplanation}>
         {booking.status === "pending"
-          ? isBackendConfigured ? "Waiting for the sitter to respond." : "Waiting for a response in the sitter workspace on this device."
+          ? latestQuote ? "The booking stays pending until you approve the quote and the sitter confirms it."
+            : isBackendConfigured ? "Waiting for the sitter to respond." : "Waiting for a response in the sitter workspace on this device."
           : booking.status === "accepted"
             ? "The request was accepted in the sitter workspace. Confirm details directly before care begins."
             : booking.status === "completed"
@@ -167,28 +200,49 @@ export function BookingStatusScreen({
       </View>
       {isOwner && latestQuote && booking.status === "pending" ? <View style={styles.card}>
         <Text style={styles.detailLabel}>Provider quotation · version {latestQuote.version}</Text>
-        {latestQuote.schedule.dates.map((date) => <Row key={date} label={date}
-          value={latestQuote.schedule.timePreferences?.[date] ?? latestQuote.schedule.timePreference} />)}
+        <Text style={styles.detailLabel}>Proposed schedule</Text>
+        {bookingScheduleLines({ ...latestQuote.schedule, overnightStay: booking.overnightStay,
+          serviceDurationMinutes: latestQuote.schedule.durationMinutes }).map((line, index) =>
+          <Text key={index} style={styles.detail}>{line}</Text>)}
         {latestQuote.lineItems.map((line, index) => <Row key={`${latestQuote.id}-${index}`}
           label={`${line.label}${line.explanation ? ` · ${line.explanation}` : ""}`}
-          value={formatPeso(line.amountCentavos / 100)} />)}
+          value={`${line.kind === "discount" ? "−" : ""}${formatPeso(line.amountCentavos / 100)}`} />)}
         {latestQuote.explanation ? <Text style={styles.detail}>{latestQuote.explanation}</Text> : null}
         <Row label="Final quotation" value={formatPeso(latestQuote.totalCentavos / 100)} />
-        {latestQuote.responses?.at(-1)?.action === "approved"
-          ? <Text style={styles.statusExplanation}>You approved this quotation and schedule. The provider will confirm the booking.</Text>
-          : <View style={styles.completionAction}>
-            {quoteError ? <Text accessibilityRole="alert" style={styles.error}>{quoteError}</Text> : null}
-            {(["approved", "revision_requested", "declined"] as const).map((action) => <PrimaryButton key={action}
-              label={action === "approved" ? "Approve quote and schedule" : action === "declined" ? "Decline quotation" : "Request revision"}
-              busy={quoteActionBusy} disabled={quoteActionBusy}
-              onPress={() => {
-                setQuoteActionBusy(true); setQuoteError(null);
-                void respondToBookingQuote(booking.id, latestQuote.id, action)
-                  .then(() => getBookingQuotes(booking.id).then(setQuotes))
-                  .catch((reason) => setQuoteError(reason instanceof Error ? reason.message : "Quotation response could not be saved."))
-                  .finally(() => setQuoteActionBusy(false));
-              }} />)}
-          </View>}
+        {decision?.action === "approved" ? <Text style={styles.statusExplanation}>You approved the quote. The sitter can now confirm the booking.</Text>
+          : decision?.action === "revision_requested" ? <Text style={styles.statusExplanation}>Your suggestion was sent. Review the revised quote when the sitter responds.</Text>
+            : decision?.action === "declined" ? <Text style={styles.statusExplanation}>You declined this quote.</Text> : null}
+        {editingSuggestion ? <View style={styles.completionAction}>
+          <Text accessibilityRole="header" style={styles.detailLabel}>Suggest a schedule</Text>
+          <Text style={styles.detail}>{decision?.action === "approved"
+            ? "Sending changes withdraws your approval so the sitter can prepare a revised quote."
+            : "Choose the dates and times that work for you. The sitter will review your suggestion."}</Text>
+          <BookingSchedulePicker schedule={editingSuggestion.schedule} overnight={!!booking.overnightStay} disabled={quoteActionBusy}
+            onChange={(schedule) => setSuggestion({ ...editingSuggestion, schedule })} />
+          <Text style={styles.detailLabel}>Note for the sitter (optional)</Text>
+          <TextInput accessibilityLabel="Note for the sitter" value={editingSuggestion.note} maxLength={1000} multiline editable={!quoteActionBusy}
+            onChangeText={(note) => setSuggestion({ ...editingSuggestion, note })} style={styles.suggestionNote} />
+          {quoteError ? <Text accessibilityRole="alert" style={styles.error}>{quoteError}</Text> : null}
+          <PrimaryButton label={quoteActionBusy ? "Sending changes…" : "Send suggested changes"} busy={quoteActionBusy}
+            onPress={() => { void respondToQuote("revision_requested"); }} />
+          <PrimaryButton variant="outline" label="Cancel editing" disabled={quoteActionBusy}
+            onPress={() => { setSuggestion(null); setQuoteError(null); }} />
+        </View> : <View style={styles.completionAction}>
+          {quoteError ? <Text accessibilityRole="alert" style={styles.error}>{quoteError}</Text> : null}
+          {decision?.action !== "approved" && decision?.action !== "revision_requested" ?
+            <PrimaryButton label="Approve quote and schedule" disabled={quoteActionBusy}
+              onPress={() => { void respondToQuote("approved"); }} /> : null}
+          <PrimaryButton variant="outline" label={decision?.action === "revision_requested" ? "Edit suggested changes" : "Suggest changes"}
+            disabled={quoteActionBusy} onPress={() => {
+              setQuoteError(null);
+              setSuggestion({ quoteId: latestQuote.id, schedule: decision?.proposedSchedule ?? latestQuote.schedule,
+                note: decision?.action === "revision_requested" ? decision.note : "" });
+            }} />
+          {decision?.action !== "approved" && decision?.action !== "declined" ? <Pressable accessibilityRole="button" disabled={quoteActionBusy}
+            style={styles.declineQuote} onPress={() => { void respondToQuote("declined"); }}>
+            <Text style={styles.error}>Decline quotation</Text>
+          </Pressable> : null}
+        </View>}
       </View> : null}
       {booking.status === "accepted" ? (
         isOwner ? (
@@ -259,6 +313,9 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  suggestionNote: { minHeight: 80, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input,
+    padding: spacing.md, color: colors.text, backgroundColor: colors.surface, fontFamily: fontFamily.regular, fontSize: 16, textAlignVertical: "top" },
+  declineQuote: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.sm },
   back: {
     minHeight: 44,
     alignSelf: "flex-start",

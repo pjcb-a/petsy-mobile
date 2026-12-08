@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -184,18 +185,33 @@ function validate(
     input.dates.length > sitter.longStayNights
   )
     errors.dates = `This sitter offers up to ${sitter.longStayNights} nights.`;
-  else if (input.dates.some((date) => isBlocked(sitter.id, date)))
-    errors.dates = "This sitter is unavailable on one or more selected dates.";
+  else if (sitter.providerClassification !== "organization") {
+    const unavailableDates = input.dates.filter((date) => isBlocked(sitter.id, date));
+    if (unavailableDates.length) {
+      const dates = unavailableDates.slice(0, 3).map(readableDate).join(", ");
+      const remaining = unavailableDates.length - 3;
+      errors.dates = `The sitter is unavailable on ${dates}${remaining > 0 ? ` and ${remaining} more date${remaining === 1 ? "" : "s"}` : ""}. Remove those dates or choose other days.`;
+    }
+  }
   if (input.dates.length && (input.timePreferences
     ? input.dates.some((date) => !availableTimesByDate[date]?.includes(input.timePreferences![date]))
     : !availableTimes.includes(input.timePreference)))
-    errors.timePreference = "Choose an available time for every selected care date.";
+    errors.timePreference = sitter.providerClassification === "organization"
+      ? "Choose a preferred time for each requested date."
+      : "Choose an available time for every selected care date.";
   if (input.careNotes.length > 1000)
     errors.careNotes = "Keep care notes under 1,000 characters.";
   return errors;
 }
 
-function ErrorText({ message }: { message?: string }) {
+function ErrorText({ message, prominent = false }: { message?: string; prominent?: boolean }) {
+  if (!message) return null;
+  if (prominent) return (
+    <View accessibilityRole="alert" style={styles.dateErrorNotice}>
+      <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
+      <Text style={styles.dateErrorText}>{message}</Text>
+    </View>
+  );
   return message ? (
     <Text accessibilityRole="alert" style={styles.errorText}>
       {message}
@@ -284,6 +300,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const [schedulingFlexibility, setSchedulingFlexibility] = useState<"specific" | "flexible">("specific");
   const [schedulingInstructions, setSchedulingInstructions] = useState("");
   const organizationRequests = sitter.providerClassification === "organization";
+  const individualTimes = scheduleMode === "individual" && selectedDates.length > 1;
   const [openTimeField, setOpenTimeField] = useState<string | null>(null);
   const [careNotes, setCareNotes] = useState("");
   const [introPreferred, setIntroPreferred] = useState(sitter.introAvailable);
@@ -313,6 +330,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [requestSubmitted, setRequestSubmitted] = useState(false);
   const savingRef = useRef(false);
   const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
     selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes,
@@ -332,7 +350,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       bookings.map((booking) => `${booking.id}:${booking.status}`).join("|"),
     enabled: isBackendConfigured && isReady && serviceName === "Overnight care" && !organizationRequests });
   const localStayOptions = useMemo(() => {
-    if (isBackendConfigured || serviceName !== "Overnight care" || !selectedDates.length ||
+    if (organizationRequests || isBackendConfigured || serviceName !== "Overnight care" || !selectedDates.length ||
       selectedDates.some((date, index) => index > 0 && followingDate(selectedDates[index - 1]) !== date))
       return [] as { checkIn: string; checkOut: string }[];
     const config = selectedService?.scheduling?.overnightAvailability;
@@ -349,7 +367,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       .map((checkOut) => ({ checkIn, checkOut })));
   // Availability overrides live in refs; the revision invalidates this derived list.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceName, selectedDates, selectedService, sitter.id, bookings, availabilityRevision,
+  }, [organizationRequests, serviceName, selectedDates, selectedService, sitter.id, bookings, availabilityRevision,
     getBookableTimes, getRanges, getDateAvailability, isDateOccupied]);
   const stayOptions = isBackendConfigured ? serverStay.options : localStayOptions;
   const stayLoading = isBackendConfigured && serverStay.loading;
@@ -414,7 +432,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         !hasConflict(records, sitter.id, date, crossesDate(time)));
   const availableTimesByDate = Object.fromEntries(selectedDates.map((date) => [date, dateTimes(date)]));
   const bulkFrames: Record<string, { date: string; start: string; end?: string }> = {};
-  for (const date of selectedDates) for (const start of availableTimesByDate[date] ?? []) {
+  for (const [date, times] of Object.entries(organizationRequests ? {} : availableTimesByDate)) for (const start of times) {
     const end = serviceName === "Overnight care" ? isBackendConfigured
       ? serverSlots.slots[date]?.find((slot) => slot.start === start)?.end
       : getRanges(sitter.id, date).find((range) => range.overnight && range.start === start)?.end
@@ -425,8 +443,12 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const selectedForDate = (date: string) => scheduleMode === "same"
     ? selectedTime : availableTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : "";
   const scheduleValid = bookingAvailabilityReady && selectedDates.length > 0 && (organizationRequests
-    ? selectedDates.every((date) => Boolean(scheduleMode === "same" ? timePreference : timePreferences[date])) &&
-      (serviceName !== "Overnight care" || !selectedDates.some((date, index) => index > 0 && followingDate(selectedDates[index - 1]) !== date))
+    ? (serviceName === "Overnight care"
+      ? organizationTimes.includes(timePreference) && organizationTimes.includes(checkOutTime) &&
+        selectedDates.every((date, index) => index === 0 || followingDate(selectedDates[index - 1]) === date)
+      : individualTimes
+        ? selectedDates.every((date) => organizationTimes.includes(timePreferences[date]))
+        : organizationTimes.includes(timePreference))
     :
     (serviceName === "Overnight care"
       ? !stayLoading && !stayError && stayOptions.some((option) =>
@@ -449,7 +471,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookingAvailabilityReady, serviceName, selectedDates, serverSlots.slots, bookings]);
   useEffect(() => {
-    if (serviceName !== "Overnight care" || stayLoading) return;
+    if (organizationRequests || serviceName !== "Overnight care" || stayLoading) return;
     const timer = setTimeout(() => {
       setTimePreference((current) => stayOptions.some((option) => option.checkIn === current)
         ? current : "");
@@ -457,7 +479,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         ? current : "");
     }, 0);
     return () => clearTimeout(timer);
-  }, [serviceName, stayLoading, stayOptions]);
+  }, [organizationRequests, serviceName, stayLoading, stayOptions]);
   const timeLabel = (date: string, time: string) => {
     const serverSlot = serverSlots.slots[date]?.find((slot) => slot.start === time);
     if (isBackendConfigured && serverSlot)
@@ -539,10 +561,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     );
     const freshTimesByDate = Object.fromEntries(selectedDates.map((date) =>
       [date, organizationRequests ? organizationTimes : serviceName === "Overnight care" ? freshTimes : dateTimes(date, freshSlots, freshBookings)]));
-    const individual = scheduleMode === "individual" && selectedDates.length > 1;
-    const chosenTimes = individual && serviceName !== "Overnight care" ? Object.fromEntries(selectedDates.map((date) =>
+    const chosenTimes = individualTimes && serviceName !== "Overnight care" ? Object.fromEntries(selectedDates.map((date) =>
       [date, freshTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : ""])) : undefined;
-    const primaryTime = serviceName !== "Overnight care" && scheduleMode === "individual"
+    const primaryTime = serviceName !== "Overnight care" && (organizationRequests ? individualTimes : scheduleMode === "individual")
       ? chosenTimes?.[selectedDates[0]] ?? timePreferences[selectedDates[0]] ?? ""
       : timePreference;
     const freshOvernightRange = serviceName !== "Overnight care" ? undefined
@@ -630,24 +651,12 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       freshTimesByDate,
       isBackendConfigured ? freshServerResponse?.today : todayIso(),
     );
-    if (organizationRequests) {
-      if (!input.timePreference || (input.timePreferences && Object.values(input.timePreferences).some((time) => !time)))
-        nextErrors.timePreference = "Choose a preferred time for each requested date.";
-      if (input.dates.some((date) => !isValidIsoDate(date) || date < (isBackendConfigured ? serverSlots.today : todayIso())))
-        nextErrors.dates = "Choose today or future dates.";
-      if (serviceName === "Overnight care" && !checkOutTime)
-        nextErrors.timePreference = "Add a preferred check-out time.";
-      delete nextErrors.timePreference;
-      if (!input.timePreference) nextErrors.timePreference = "Choose a preferred time for each requested date.";
-      if (input.timePreferences && Object.values(input.timePreferences).some((time) => !time))
-        nextErrors.timePreference = "Choose a preferred time for each requested date.";
-      if (serviceName === "Overnight care" && !checkOutTime)
-        nextErrors.timePreference = "Add a preferred check-out time.";
-    }
     if (serviceName === "Overnight care") {
       if (selectedDates.some((date, index) => index > 0 && followingDate(selectedDates[index - 1]) !== date))
         nextErrors.dates = "Choose consecutive nights for one stay.";
-      if (!organizationRequests && !freshStayOptions.some((option) => option.checkIn === primaryTime &&
+      if (organizationRequests && !organizationTimes.includes(checkOutTime))
+        nextErrors.timePreference = "Choose a preferred check-out time.";
+      else if (!organizationRequests && !freshStayOptions.some((option) => option.checkIn === primaryTime &&
         option.checkOut === checkOutTime))
         nextErrors.timePreference = "Choose an available check-in and check-out for the whole stay.";
     }
@@ -658,7 +667,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       setIsSaving(false);
       return;
     }
-    let bookingId: string;
     try {
       if (catalogEnabled) {
         if (!estimateInput || displayedEstimate?.status !== "estimate" ||
@@ -680,7 +688,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           throw new Error("Your booking details changed. Review the estimate and try again.");
         input.estimateId = savedEstimate.estimateId;
       }
-      bookingId = (await createBooking(input)).id;
+      await createBooking(input);
     } catch (error) {
       setSaveError(isBackendConfigured && error instanceof Error
         ? error.message : "Your request could not be recorded. Please try again.");
@@ -688,10 +696,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       setIsSaving(false);
       return;
     }
-    router.replace({
-      pathname: "/bookings/receipt/[id]",
-      params: { id: bookingId },
-    });
+    savingRef.current = false;
+    setIsSaving(false);
+    setRequestSubmitted(true);
   }
 
   return (
@@ -939,7 +946,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               });
               setSelectedDates(dates);
               setOpenTimeField(null);
-              const nextTimes = isBackendConfigured
+              const nextTimes = organizationRequests ? organizationTimes : isBackendConfigured
                 ? commonServerTimes(dates, serverSlots.slots, serviceName === "Overnight care")
                 : commonAvailableTimes(
                 dates,
@@ -958,8 +965,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                     ),
                 ),
               );
-              setTimePreference((current) => serviceName === "Overnight care" ||
-                nextTimes.includes(current) ? current : "");
+              if (organizationRequests && individualTimes && dates.length < 2) {
+                setScheduleMode("same");
+                setTimePreference((current) => timePreferences[dates[0]] || current);
+              } else {
+                setTimePreference((current) => serviceName === "Overnight care" ||
+                  nextTimes.includes(current) ? current : "");
+              }
               setErrors((current) => ({
                 ...current,
                 dates: undefined,
@@ -968,9 +980,10 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               setSaveError(null);
             }}
           />
-        ) : storageError || (isBackendConfigured ? serverSlots.error : availabilityError) ? (
+        ) : storageError || (!organizationRequests && (isBackendConfigured ? serverSlots.error : availabilityError)) ? (
           <Text style={styles.helper}>
-            The sitter calendar could not load. Use the retry options below.
+            {organizationRequests ? "Booking details could not load. Use the retry option below."
+              : "The sitter calendar could not load. Use the retry options below."}
           </Text>
         ) : (
           <ActivityIndicator color={colors.primary} />
@@ -978,13 +991,14 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         {!organizationRequests && isBackendConfigured && serverSlots.loading && serverSlotsLoaded ? (
           <Text style={styles.helper}>Checking current availability…</Text>
         ) : null}
-        <ErrorText message={errors.dates} />
+        <ErrorText message={errors.dates} prominent />
         <View style={styles.field}>
           <Text style={styles.label}>{serviceName === "Overnight care"
             ? "Check-in and check-out" : "Preferred time"}</Text>
           {selectedDates.length === 0 ? (
             <Text style={styles.helper}>
-              Choose care dates to see the sitter&apos;s available times.
+              {organizationRequests ? "Choose care dates, then select your preferred times."
+                : "Choose care dates to see the sitter's available times."}
             </Text>
           ) : organizationRequests ? (
             <>
@@ -1009,7 +1023,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                     <Text style={styles.modeText}>{mode === "same" ? "Same time" : "Set per date"}</Text>
                   </Pressable>)}
                 </View> : null}
-                {scheduleMode === "individual" && selectedDates.length > 1 ? selectedDates.map((date) => <View key={date} style={styles.field}>
+                {individualTimes ? selectedDates.map((date) => <View key={date} style={styles.field}>
                   <Text style={styles.label}>{readableDate(date)}</Text>
                   <TimeSelector label={`Preferred time for ${readableDate(date)}`} times={organizationTimes}
                     selected={timePreferences[date] ?? ""} open={openTimeField === date}
@@ -1147,7 +1161,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                 </>}
             </>
           )}
-          <ErrorText message={errors.timePreference} />
+          <ErrorText message={errors.timePreference} prominent />
         </View>
       </View>
 
@@ -1324,7 +1338,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           />
           <Text style={styles.localNoteText}>
             {isBackendConfigured
-              ? "Your request will be delivered to the sitter account. Petsy checks for responses while the app is open."
+              ? organizationRequests
+                ? "The organization will propose a schedule and price. You approve the proposal, then the organization confirms the booking."
+                : "Your request will be delivered to the sitter account. Petsy checks for responses while the app is open."
               : "When you request a booking, it will be saved on this device and appear in its sitter workspace. It will not reach another device."}
           </Text>
         </View>
@@ -1342,21 +1358,20 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
             </Pressable>
           </View>
         )}
-        {(isBackendConfigured ? serverSlots.error || stayError : !organizationRequests && availabilityError) && (
+        {!organizationRequests && (isBackendConfigured ? serverSlots.error || stayError : availabilityError) && (
           <View style={styles.storageError}>
-            <ErrorText message={isBackendConfigured ? serverSlots.error ?? stayError ?? undefined : organizationRequests ? undefined : availabilityError ?? undefined} />
+            <ErrorText message={isBackendConfigured ? serverSlots.error ?? stayError ?? undefined : availabilityError ?? undefined} />
             <Pressable
               accessibilityRole="button"
               onPress={() => {
                 if (isBackendConfigured) {
                   serverSlots.retry();
                   serverStay.retry();
-                } else if (!organizationRequests) void retryAvailability();
-                else void retryLoad();
+                } else void retryAvailability();
               }}
               style={styles.retryButton}
             >
-              <Text style={styles.retryText}>{organizationRequests ? "Retry bookings" : "Retry availability"}</Text>
+              <Text style={styles.retryText}>Retry availability</Text>
             </Pressable>
           </View>
         )}
@@ -1372,12 +1387,81 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           }}
         />
       </View>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={requestSubmitted}
+        onRequestClose={() => router.replace("/home")}
+      >
+        <View style={styles.successBackdrop}>
+          <View accessibilityViewIsModal style={styles.successDialog}>
+            <View style={styles.successIcon}>
+              <Ionicons name="checkmark" size={30} color={colors.success} />
+            </View>
+            <Text style={styles.successEyebrow}>BOOKING REQUEST</Text>
+            <Text style={styles.successTitle}>Request submitted</Text>
+            <Text style={styles.successBody}>
+              {isBackendConfigured
+                ? `Your request was sent to ${sitter.name}. You can check for updates in My Bookings.`
+                : "Your request was saved on this device. Return home to continue exploring Petsy."}
+            </Text>
+            <PrimaryButton
+              label="Return to Home"
+              onPress={() => router.replace("/home")}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   form: { gap: spacing.xl, marginTop: spacing.xl },
+  successBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.lg,
+    backgroundColor: "rgba(34, 35, 32, 0.48)",
+  },
+  successDialog: {
+    width: "100%",
+    maxWidth: 420,
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.xl,
+    borderRadius: radius.modal,
+    backgroundColor: colors.surface,
+  },
+  successIcon: {
+    width: 60,
+    height: 60,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: colors.successSoft,
+  },
+  successEyebrow: {
+    color: colors.primary,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+  successTitle: {
+    color: colors.text,
+    fontFamily: fontFamily.extrabold,
+    fontSize: 22,
+    textAlign: "center",
+  },
+  successBody: {
+    color: colors.textMuted,
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+    marginBottom: spacing.sm,
+  },
   section: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -1591,6 +1675,21 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.error,
     fontFamily: fontFamily.regular,
+    fontSize: fontSize.xs,
+    lineHeight: 18,
+  },
+  dateErrorNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.input,
+    backgroundColor: colors.errorSoft,
+  },
+  dateErrorText: {
+    flex: 1,
+    color: colors.error,
+    fontFamily: fontFamily.semibold,
     fontSize: fontSize.xs,
     lineHeight: 18,
   },

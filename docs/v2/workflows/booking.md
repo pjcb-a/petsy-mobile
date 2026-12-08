@@ -26,6 +26,7 @@ Organization representatives use the existing calendar as a booking monitor for 
 
 - Application approval or verification of a submitted Pet Sitter application controls provider workspace access. Public visibility controls customer discovery and new requests only; hiding a provider does not affect workspace access, customization, or existing booking records.
 - Quotation versions and owner responses are append-only records separate from booking status. Only the latest quotation and its latest owner decision can authorize provider acceptance.
+- Owners can suggest revised dates and times from the current quotation. The inbox shows the suggestion and uses it to start the provider's next draft. The original request and current quotation remain on record, and the owner reviews the next quotation before any final confirmation.
 - The backend owns eligibility, pricing estimate validation, booking authorization, and final independent availability/capacity checks. Customer-supplied totals are never authoritative.
 - Existing accepted bookings, booking histories, service catalog versions, estimate snapshots, and historical rates remain unchanged.
 - Provider-owned catalog prices, weight requirements, additional-pet charges, duration calculations, quotation-only charges, and Meet & Greet handling follow [service and pricing](../requirements/service-and-pricing.md). Missing policies remain quoted or unconfigured; no Pet Nanny name-based rates or workforce rules are inferred.

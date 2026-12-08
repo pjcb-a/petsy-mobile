@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { inTransaction } from "../../infrastructure/db.js";
 import { providerOperationalProfileComplete, providerProfileComplete } from "../providers/profile.js";
+import { parseSitterProfile } from "../sitters/schema.js";
+import { sitterVisibilityReadiness } from "./sitterVisibility.js";
 import {
   applicationStatusSchema, canTransitionApplication, canTransitionOperational,
   canTransitionPartnership, canTransitionVerification, operationalStatusSchema,
@@ -16,9 +18,9 @@ const reviewInput = z.object({
   reason: z.string().trim().max(1000).optional(),
 });
 const statusInput = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("verification"), value: verificationStatusSchema, reason: z.string().trim().min(8).max(1000) }),
+  z.object({ kind: z.literal("verification"), value: verificationStatusSchema, reason: z.string().trim().max(1000).optional() }),
   z.object({ kind: z.literal("partnership"), value: partnershipStatusSchema, reason: z.string().trim().min(8).max(1000) }),
-  z.object({ kind: z.literal("operational"), value: operationalStatusSchema, reason: z.string().trim().min(8).max(1000) }),
+  z.object({ kind: z.literal("operational"), value: operationalStatusSchema, reason: z.string().trim().max(1000).optional() }),
   z.object({ kind: z.literal("launch"), value: z.boolean(), reason: z.string().trim().max(1000).optional() }),
 ]);
 type ApplicationRow = {
@@ -112,6 +114,8 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         status.approved_application_id, status.authorized_approval_at,
         application.application_status,
         public.petsy_provider_listing_eligible(account.id) as publicly_eligible,
+        public.petsy_provider_workspace_eligible(account.id) as workspace_eligible,
+        sitter.profile as sitter_profile,
         (select count(*)::int from public.petsy_bookings booking where booking.sitter_id = account.id) as booking_count,
         (select count(*)::int from public.petsy_bookings booking where booking.sitter_id = account.id and booking.status in ('pending', 'accepted')) as open_booking_count
         from public.petsy_accounts account
@@ -143,8 +147,24 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
           from public.petsy_admin_business_audit audit
       ) events order by occurred_at desc limit 50`),
     ]);
+    const providerRows = providers.rows.map((row) => {
+      if (row.active_role !== "pet_sitter") return row;
+      const { sitter_profile, workspace_eligible, ...provider } = row;
+      const readiness = sitterVisibilityReadiness({
+        classification: row.provider_classification,
+        workspaceEligible: Boolean(workspace_eligible),
+        profileComplete: parseSitterProfile(sitter_profile, row.provider_classification).success,
+        verificationStatus: row.verification_status,
+        operationalStatus: row.operational_status,
+      });
+      return {
+        ...provider,
+        visibility_can_enable: readiness.canEnableVisibility,
+        visibility_blockers: readiness.blockers,
+      };
+    });
     response.json({ summary: summary.rows[0], applications: applications.rows,
-      providers: providers.rows, accounts: accounts.rows, activity: activity.rows });
+      providers: providerRows, accounts: accounts.rows, activity: activity.rows });
   });
 
   app.get("/v1/admin/notifications", async (_request, response) => {
@@ -301,9 +321,12 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
     const adminId = response.locals.userId as string;
     try {
       const result = await inTransaction(pool, async (client) => {
-        const account = await client.query<{ active_role: string; migration_resolution_required: boolean }>(
-          `select active_role, migration_resolution_required from public.petsy_accounts
-           where id = $1 for update`, [id],
+        const account = await client.query<{ active_role: string; migration_resolution_required: boolean; provider_classification: string | null }>(
+          `select account.active_role, account.migration_resolution_required,
+             sitter.provider_classification
+           from public.petsy_accounts account
+           left join public.petsy_sitter_profiles sitter on sitter.account_id = account.id
+           where account.id = $1 for update of account`, [id],
         );
         const role = account.rows[0]?.active_role;
         if (!role || !["pet_sitter", "pet_business_owner"].includes(role) ||
@@ -318,8 +341,10 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         );
         const current = found.rows[0];
         const input = parsed.data;
-        if (role === "pet_sitter" && input.kind !== "launch" && input.kind !== "verification")
-          throw new AdminActionError(403, "Pet Sitter review and public visibility are managed separately.");
+        if (role !== "pet_sitter" && input.kind !== "launch" && (!input.reason || input.reason.length < 8))
+          throw new AdminActionError(422, "Explain the status change with at least 8 characters.");
+        if (role === "pet_sitter" && input.kind !== "launch" && input.kind !== "verification" && input.kind !== "operational")
+          throw new AdminActionError(403, "Pet Sitter review, operations, and public visibility are managed separately.");
         if (role === "pet_sitter" && input.kind === "verification") {
           const application = await client.query<{ application_status: string }>(
             `select application_status from public.petsy_provider_applications
@@ -340,11 +365,19 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         const previous = current[column];
         const approved = Boolean(current.authorized_approval_at || current.approved_application_id);
         const ready = approved && Boolean(current.onboarding_completed_at) &&
-          current.verification_status === "verified" && current.launch_eligible &&
+          current.verification_status === "verified" &&
           await providerOperationalProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner");
+        const sitterVisibility = role === "pet_sitter" && input.kind === "launch" && input.value
+          ? sitterVisibilityReadiness({
+              classification: account.rows[0].provider_classification,
+              workspaceEligible: Boolean(sitterWorkspace?.rows[0]?.eligible),
+              profileComplete: await providerOperationalProfileComplete(client, id, "pet_sitter"),
+              verificationStatus: current.verification_status,
+              operationalStatus: current.operational_status,
+            })
+          : null;
         const allowed = role === "pet_sitter" && input.kind === "launch"
-          ? previous !== input.value && (input.value === false || sitterWorkspace?.rows[0]?.eligible &&
-              await providerOperationalProfileComplete(client, id, "pet_sitter"))
+          ? previous !== input.value && (input.value === false || sitterVisibility?.canEnableVisibility)
           : input.kind === "verification"
           ? canTransitionVerification(current.verification_status, input.value, true)
           : input.kind === "partnership"
@@ -353,14 +386,23 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
               ? canTransitionOperational(current.operational_status, input.value, true, ready)
               : previous !== input.value && (input.value === false || approved &&
                 Boolean(current.onboarding_completed_at) && await providerOperationalProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner"));
-        if (!allowed) throw new AdminActionError(409, "That status transition or activation is not allowed.");
+        if (!allowed) {
+          if (role === "pet_sitter" && input.kind === "launch" && input.value && sitterVisibility?.blockers.length) {
+            throw new AdminActionError(409, sitterVisibility.blockers.join(" "));
+          }
+          throw new AdminActionError(409, "That status transition or activation is not allowed.");
+        }
         await client.query(`update public.petsy_provider_statuses
           set ${column} = $2, updated_at = now() where account_id = $1`, [id, input.value]);
+        const auditReason = input.reason || (input.kind === "verification"
+          ? `Admin changed verification status to ${input.value}`
+          : input.kind === "operational" ? `Admin changed operations status to ${input.value}`
+            : input.value ? "Enabled public visibility" : "Disabled public visibility");
         await client.query(`insert into public.petsy_provider_status_audit
           (account_id, admin_id, status_kind, previous_value, next_value, reason)
           values ($1, $2, $3, $4, $5, $6)`,
         [id, adminId, input.kind, String(previous), String(input.value),
-          input.reason || (input.value ? "Enabled public visibility" : "Disabled public visibility")]);
+          auditReason]);
         return { accountId: id, kind: input.kind, value: input.value };
       });
       response.json({ status: result });

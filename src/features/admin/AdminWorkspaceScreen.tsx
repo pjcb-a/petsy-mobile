@@ -871,8 +871,8 @@ function StatusPill({ value }: { value: string }) {
 
 function StatusField({ label: title, value, compact = false }: { label: string; value: string; compact?: boolean }) {
   const normalized = value.toLowerCase();
-  const positive = ["approved", "active", "verified", "public"].includes(normalized);
-  const caution = ["submitted", "under_review", "pending", "hidden"].includes(normalized);
+  const positive = ["approved", "active", "verified", "public", "visible"].includes(normalized);
+  const caution = ["submitted", "under_review", "pending", "hidden", "enabled but not visible"].includes(normalized);
   const negative = ["rejected", "suspended", "revoked", "restricted"].includes(normalized);
   return (
     <View style={[styles.statusField, compact && styles.sitterStatusFieldCompact]}>
@@ -895,7 +895,7 @@ function InitialAvatar({ name, highlight = false }: { name: string; highlight?: 
 }
 
 function ApplicationCard({ item, queue = false, queueIndex = 1 }: { item: Application; queue?: boolean; queueIndex?: number }) {
-  const { review } = useAdmin();
+  const { review, dashboard } = useAdmin();
   const [reason, setReason] = useState("");
   const [pendingDecision, setPendingDecision] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -909,6 +909,9 @@ function ApplicationCard({ item, queue = false, queueIndex = 1 }: { item: Applic
     item.business_name ??
     item.email ??
     item.applicant_id;
+  const sitterProvider = item.intended_role === "pet_sitter"
+    ? dashboard?.providers.find((provider) => provider.id === item.applicant_id)
+    : undefined;
   const actions =
     item.application_status === "submitted"
       ? item.intended_role === "pet_sitter"
@@ -928,6 +931,9 @@ function ApplicationCard({ item, queue = false, queueIndex = 1 }: { item: Applic
       await review(item.id, status, reason);
       setReason("");
       setPendingDecision(null);
+      if (status === "approved" && item.intended_role === "pet_sitter") {
+        router.push("/admin/sitters" as Href);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Decision failed.");
     } finally {
@@ -993,6 +999,24 @@ function ApplicationCard({ item, queue = false, queueIndex = 1 }: { item: Applic
           </Pressable>
           {submittedInfoOpen ? (
             <SubmittedInformationDetails information={item.submitted_information} wide={wideReviewDetails} />
+          ) : null}
+        </View>
+      ) : null}
+      {item.intended_role === "pet_sitter" && item.application_status === "approved" ? (
+        <View style={styles.reviewAbout}>
+          <Text style={styles.reviewSectionTitle}>
+            {sitterProvider?.publicly_eligible ? "Visible to Pet Owners" : "Next step: public visibility"}
+          </Text>
+          <Text style={styles.body}>
+            {sitterProvider?.publicly_eligible
+              ? "This sitter is approved and currently appears in Pet Owner discovery."
+              : "Application approval grants workspace access. To list this sitter for Pet Owners, open Pet Sitters → Manage and enable public visibility after the profile, services, and applicable calendar are ready."}
+          </Text>
+          {!sitterProvider?.publicly_eligible ? (
+            <Action
+              label="Open Pet Sitters"
+              onPress={() => router.push("/admin/sitters" as Href)}
+            />
           ) : null}
         </View>
       ) : null}
@@ -1775,8 +1799,19 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
     },
   ];
   const sitterVerificationReady = ["submitted", "under_review", "approved"].includes(item.application_status ?? "");
+  const visibilityStatus = item.publicly_eligible
+    ? "Visible"
+    : item.launch_eligible ? "Enabled but not visible" : "Hidden";
+  const visibilityBlockers = item.visibility_blockers ?? [];
+  const pendingActionDescription = pendingAction?.kind === "launch" && item.active_role === "pet_sitter"
+    ? pendingAction.value ? "make visible to Pet Owners" : "hide from Pet Owners"
+    : pendingAction
+      ? `${label(pendingAction.kind)} → ${typeof pendingAction.value === "boolean"
+        ? pendingAction.value ? "designated" : "removed"
+        : label(pendingAction.value)}`
+      : "";
   const visibleTransitions = item.active_role === "pet_sitter"
-    ? transitions.filter((transition) => transition.kind === "verification")
+    ? transitions.filter((transition) => transition.kind === "operational")
     : transitions;
   async function update(kind: string, value: string | boolean) {
     setBusy(true);
@@ -1816,7 +1851,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
         <StatusField compact={compact} label="Verification" value={item.active_role === "pet_sitter"
           ? item.verification_status ?? "unverified" : item.verification_status ?? "Not set"} />
         <StatusField compact={compact} label="Partnership" value={item.partnership_status ?? "Not set"} />
-        <StatusField compact={compact} label="Visibility" value={item.publicly_eligible ? "Public" : "Hidden"} />
+        <StatusField compact={compact} label={item.active_role === "pet_sitter" ? "Pet Owner visibility" : "Visibility"} value={item.active_role === "pet_sitter" ? visibilityStatus : item.publicly_eligible ? "Public" : "Hidden"} />
         {item.active_role === "pet_sitter" ? (
           <View style={[styles.bookingCountRow, compact && styles.sitterBookingCompact]}>
             <Ionicons name="calendar-outline" size={15} color={colors.primary} />
@@ -1827,6 +1862,26 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       {manageOpen ? <View style={styles.managementPanel}>
       {item.active_role !== "pet_sitter" ? <Text style={styles.meta}>Address: {item.business_address ?? "Not recorded"} · Operation: {label(item.operational_status)}</Text> : null}
       {item.active_role === "pet_sitter" ? <Text style={styles.meta}>Classification: {label(item.provider_classification)} · Partnership: {label(item.partnership_status)}</Text> : null}
+      {item.active_role === "pet_sitter" ? (
+        <View style={styles.reviewAbout}>
+          <Text style={styles.reviewSectionTitle}>
+            {item.publicly_eligible
+              ? "This sitter is visible to Pet Owners."
+              : item.launch_eligible
+                ? "Visibility is enabled, but the sitter is not yet discoverable."
+                : item.visibility_can_enable
+                  ? "Ready for the Admin to make visible."
+                  : "Complete these steps before enabling visibility."}
+          </Text>
+          {visibilityBlockers.length ? visibilityBlockers.map((blocker) => (
+            <Text key={blocker} style={styles.body}>• {blocker}</Text>
+          )) : item.publicly_eligible ? (
+            <Text style={styles.body}>Hiding the listing later will not remove the sitter’s workspace or booking history.</Text>
+          ) : item.launch_eligible ? (
+            <Text style={styles.body}>Check the sitter’s public eligibility and refresh the roster after completing setup.</Text>
+          ) : null}
+        </View>
+      ) : null}
       {item.active_role === "pet_sitter" ? <>
         <Action label={detailsOpen ? "Hide provider details" : "View provider details"}
           onPress={() => setDetailsOpen((open) => !open)} />
@@ -1840,16 +1895,14 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       {item.active_role === "pet_sitter" ? (
         <AdminCatalogPreview providerId={item.id} />
       ) : null}
-      <TextInput
+      {item.active_role !== "pet_sitter" ? <TextInput
         accessibilityLabel="Administrative action reason"
-        placeholder={item.active_role === "pet_sitter"
-          ? "Verification reason required (8+ characters); visibility note optional"
-          : "Reason for status change (at least 8 characters)"}
+        placeholder="Reason for status change (at least 8 characters)"
         multiline
         value={reason}
         onChangeText={setReason}
         style={styles.input}
-      />
+      /> : null}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -1858,12 +1911,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       {pendingAction ? (
         <View style={styles.confirmBox}>
           <Text style={styles.body}>
-            Confirm {label(pendingAction.kind)} →{" "}
-            {typeof pendingAction.value === "boolean"
-              ? pendingAction.value
-                ? "designated"
-                : "removed"
-              : label(pendingAction.value)}{" "}
+            Confirm {pendingActionDescription}{" "}
             for{" "}
             {item.sitter_name ?? item.business_name ?? item.email ?? item.id}?
           </Text>
@@ -1878,7 +1926,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
             />
             <Action
               label="Confirm status change"
-              disabled={busy || ((pendingAction.kind === "verification" || item.active_role !== "pet_sitter") && reason.trim().length < 8)}
+                disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
               onPress={() => {
                 void update(pendingAction.kind, pendingAction.value);
               }}
@@ -1893,7 +1941,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       ) : null}
       {(item.active_role !== "pet_sitter" || sitterVerificationReady) && visibleTransitions.map((transition) => (
         <View key={transition.kind} style={styles.statusRow}>
-          <Text style={styles.statusLabel}>{label(transition.kind)}</Text>
+          <Text style={styles.statusLabel}>{item.active_role === "pet_sitter" ? "Operations status" : label(transition.kind)}</Text>
           <View style={styles.actions}>
             {(
               transition.values[
@@ -1902,10 +1950,18 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
             ).map((next) => (
               <Action
                 key={next}
-                label={label(next)}
-                disabled={busy || ((transition.kind === "verification" || item.active_role !== "pet_sitter") && reason.trim().length < 8)}
+                label={item.active_role === "pet_sitter"
+                  ? next === "active" ? "Activate operations" : next === "suspended" ? "Suspend operations" : "Set operations inactive"
+                  : label(next)}
+                variant={item.active_role === "pet_sitter" && next === "active"
+                  ? "primary"
+                  : item.active_role === "pet_sitter" && next === "suspended"
+                    ? "danger"
+                    : "secondary"}
+                disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
                 onPress={() => {
-                  setPendingAction({ kind: transition.kind, value: next });
+                  if (item.active_role === "pet_sitter") void update(transition.kind, next);
+                  else setPendingAction({ kind: transition.kind, value: next });
                 }}
               />
             ))}
@@ -1913,14 +1969,18 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
         </View>
       ))}
       <View style={styles.statusRow}>
-        <Text style={styles.statusLabel}>{item.active_role === "pet_sitter" ? "Public visibility" : "Launch designation"}</Text>
+        <Text style={styles.statusLabel}>{item.active_role === "pet_sitter" ? "Public visibility for Pet Owners" : "Launch designation"}</Text>
         <Action
           label={item.active_role === "pet_sitter"
-            ? item.launch_eligible ? "Turn OFF" : "Turn ON"
+            ? item.launch_eligible ? "Hide from Pet Owners" : item.visibility_can_enable ? "Make visible to Pet Owners" : "Visibility unavailable — review steps above"
             : item.launch_eligible ? "Remove" : "Designate"}
-          disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
+          variant={item.active_role === "pet_sitter"
+            ? item.launch_eligible ? "danger" : "primary"
+            : "secondary"}
+          disabled={busy || (item.active_role === "pet_sitter" && !item.launch_eligible && !item.visibility_can_enable) || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
           onPress={() => {
-            setPendingAction({ kind: "launch", value: !item.launch_eligible });
+            if (item.active_role === "pet_sitter") void update("launch", !item.launch_eligible);
+            else setPendingAction({ kind: "launch", value: !item.launch_eligible });
           }}
         />
       </View>

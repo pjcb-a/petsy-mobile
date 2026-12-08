@@ -35,6 +35,12 @@ for (const providerClassification of ["independent", "organization"] as const) t
     if (sql.includes("as pending_applications")) return { rows: [{ pending_applications: 1,
       approved_providers: 0, active_sitters: 0, active_businesses: 0,
       restricted_accounts: 0, suspended_providers: 0 }] };
+    if (sql.includes("as publicly_eligible") && sql.includes("as workspace_eligible")) return { rows: [{
+      id: providerId, active_role: "pet_sitter", provider_classification: providerClassification,
+      application_status: application.application_status, verification_status: "unverified",
+      operational_status: "inactive", launch_eligible: false, publicly_eligible: false,
+      workspace_eligible: false, sitter_profile: null, booking_count: 0, open_booking_count: 0,
+    }] };
     if (sql.includes("from public.petsy_provider_applications") && sql.includes("where application_status in"))
       return { rows: [{ id: applicationId, application_status: application.application_status }] };
     if (sql.includes("select active_role, migration_resolution_required") && !sql.includes("for update"))
@@ -42,8 +48,8 @@ for (const providerClassification of ["independent", "organization"] as const) t
     if (sql.includes("select id, applicant_id, intended_role, application_status")) return { rows: [{ ...application }] };
     if (sql.includes("select application_status from public.petsy_provider_applications"))
       return { rows: [{ application_status: application.application_status }] };
-    if (sql.includes("select active_role, migration_resolution_required") && sql.includes("for update"))
-      return { rows: [{ active_role: "pet_sitter", migration_resolution_required: false }] };
+    if (sql.includes("from public.petsy_accounts account") && sql.includes("for update of account"))
+      return { rows: [{ active_role: "pet_sitter", migration_resolution_required: false, provider_classification: providerClassification }] };
     if (sql.includes("select verification_status, partnership_status, operational_status")) return { rows: [{ ...status }] };
     if (sql.includes("petsy_provider_workspace_eligible")) return { rows: [{ eligible: status.operational_status !== "suspended" && Boolean(status.approved_application_id) }] };
     if (sql.includes("select profile, provider_classification"))
@@ -84,22 +90,26 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.equal(overview.status, 200);
     assert.match(activityQuery, /application\.applicant_id::text as target_id/);
     assert.match(activityQuery, /audit\.account_id::text as target_id/);
-    assert.equal((await overview.json() as { summary: { pending_applications: number } }).summary.pending_applications, 1);
+    const overviewData = await overview.json() as {
+      summary: { pending_applications: number };
+      providers: { visibility_can_enable: boolean; visibility_blockers: string[] }[];
+    };
+    assert.equal(overviewData.summary.pending_applications, 1);
+    assert.equal(overviewData.providers[0].visibility_can_enable, false);
+    assert.ok(overviewData.providers[0].visibility_blockers.length > 0);
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No" })).status, 422);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId,
-      { kind: "verification", value: "pending", reason: "short" })).status, 422);
     application.application_status = "draft";
     assert.equal((await put(`/providers/${providerId}/status`, adminId,
       { kind: "verification", value: "pending", reason: "Begin verification review" })).status, 409);
     assert.equal(status.verification_status, "unverified");
     application.application_status = "submitted";
     assert.equal((await put(`/providers/${providerId}/status`, adminId,
-      { kind: "verification", value: "pending", reason: "Begin verification review" })).status, 200);
+      { kind: "verification", value: "pending" })).status, 200);
     assert.equal(status.verification_status, "pending");
     assert.equal((await put(`/providers/${providerId}/status`, adminId,
-      { kind: "verification", value: "verified", reason: "Identity verification complete" })).status, 200);
+      { kind: "verification", value: "verified" })).status, 200);
     assert.equal(status.verification_status, "verified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "approved", reason: "Profile reviewed" })).status, 200);
     assert.equal(application.application_status, "approved");
@@ -108,11 +118,13 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.equal(status.verification_status, "verified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No longer eligible" })).status, 409);
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "pending", reason: "Review requested" })).status, 409);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "operational", value: "active", reason: "Launch checks" })).status, 403);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId,
+      { kind: "operational", value: "active" })).status, 200);
+    assert.equal(status.operational_status, "active");
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 200);
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: false })).status, 200);
     assert.equal(status.verification_status, "verified");
-    assert.equal(status.operational_status, "inactive");
+    assert.equal(status.operational_status, "active");
     status.operational_status = "suspended";
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 409);
     status.operational_status = "inactive";
@@ -120,7 +132,10 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[1] === adminId));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") &&
       item.values[2] === "verification" && item.values[4] === "verified" &&
-      item.values[5] === "Identity verification complete"));
+      item.values[5] === "Admin changed verification status to verified"));
+    assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") &&
+      item.values[2] === "operational" && item.values[4] === "active" &&
+      item.values[5] === "Admin changed operations status to active"));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[5] === "Enabled public visibility"));
     assert.ok(writes.some((item) => item.sql.includes("provider_application_update")));
   } finally {
