@@ -42,6 +42,7 @@ In the Supabase Dashboard **SQL Editor**, open each repository file below, copy 
 | 0031 | [Classified booking quotes](../../../backend/migrations/0031_classified_booking_quotes.sql) | Adds append-only provider quote versions and owner/provider decisions. |
 | 0031 | [Provider application account cascade](../../../backend/migrations/0031_provider_application_account_cascade.sql) | Deletes provider applications when their applicant account is deleted. |
 | 0032 | [Direct sitter application decisions](../../../backend/migrations/0032_direct_sitter_application_decisions.sql) | Allows Admin direct approval/rejection of submitted Pet Sitter applications, matching the API route. |
+| 0033 | [Sitter verification workspace access](../../../backend/migrations/0033_sitter_verification_workspace_access.sql) | Adds verified workspace access for submitted or in-review Pet Sitter applications while preserving application-approved access and public eligibility gates. |
 
 The two distinct `0031` files are both required; apply them in the order listed above. Manual SQL Editor execution changes the remote schema outside Supabase CLI migration history. If this project later adopts CLI `db push`, reconcile migration history first; do not assume these manually run files are tracked. See [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 

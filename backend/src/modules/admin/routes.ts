@@ -318,8 +318,17 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         );
         const current = found.rows[0];
         const input = parsed.data;
-        if (role === "pet_sitter" && input.kind !== "launch")
+        if (role === "pet_sitter" && input.kind !== "launch" && input.kind !== "verification")
           throw new AdminActionError(403, "Pet Sitter review and public visibility are managed separately.");
+        if (role === "pet_sitter" && input.kind === "verification") {
+          const application = await client.query<{ application_status: string }>(
+            `select application_status from public.petsy_provider_applications
+             where applicant_id = $1 and intended_role = 'pet_sitter'
+             order by created_at desc limit 1 for update`, [id],
+          );
+          if (!application.rows[0] || !["submitted", "under_review", "approved"].includes(application.rows[0].application_status))
+            throw new AdminActionError(409, "The Pet Sitter must submit an application before verification review.");
+        }
         if (role !== "pet_sitter" && input.kind === "launch" && (!input.reason || input.reason.length < 8))
           throw new AdminActionError(422, "Explain the launch designation.");
         const sitterWorkspace = role === "pet_sitter" && input.kind === "launch" && input.value

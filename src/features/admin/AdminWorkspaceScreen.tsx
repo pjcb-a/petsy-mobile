@@ -1774,6 +1774,10 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       },
     },
   ];
+  const sitterVerificationReady = ["submitted", "under_review", "approved"].includes(item.application_status ?? "");
+  const visibleTransitions = item.active_role === "pet_sitter"
+    ? transitions.filter((transition) => transition.kind === "verification")
+    : transitions;
   async function update(kind: string, value: string | boolean) {
     setBusy(true);
     setError(null);
@@ -1809,7 +1813,8 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       <View style={[styles.statusFieldsRow, compact && styles.sitterStatusFieldsCompact]}>
         <StatusField compact={compact} label="Operations" value={item.operational_status ?? "Not set"} />
         <StatusField compact={compact} label="Application" value={item.application_status ?? "Not set"} />
-        <StatusField compact={compact} label="Verification" value={item.verification_status ?? "Not set"} />
+        <StatusField compact={compact} label="Verification" value={item.active_role === "pet_sitter"
+          ? item.verification_status ?? "unverified" : item.verification_status ?? "Not set"} />
         <StatusField compact={compact} label="Partnership" value={item.partnership_status ?? "Not set"} />
         <StatusField compact={compact} label="Visibility" value={item.publicly_eligible ? "Public" : "Hidden"} />
         {item.active_role === "pet_sitter" ? (
@@ -1837,7 +1842,9 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       ) : null}
       <TextInput
         accessibilityLabel="Administrative action reason"
-        placeholder={item.active_role === "pet_sitter" ? "Optional visibility note" : "Reason for status change (at least 8 characters)"}
+        placeholder={item.active_role === "pet_sitter"
+          ? "Verification reason required (8+ characters); visibility note optional"
+          : "Reason for status change (at least 8 characters)"}
         multiline
         value={reason}
         onChangeText={setReason}
@@ -1871,7 +1878,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
             />
             <Action
               label="Confirm status change"
-              disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
+              disabled={busy || ((pendingAction.kind === "verification" || item.active_role !== "pet_sitter") && reason.trim().length < 8)}
               onPress={() => {
                 void update(pendingAction.kind, pendingAction.value);
               }}
@@ -1879,7 +1886,12 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
           </View>
         </View>
       ) : null}
-      {item.active_role !== "pet_sitter" && transitions.map((transition) => (
+      {item.active_role === "pet_sitter" && !sitterVerificationReady ? (
+        <Text style={styles.meta}>
+          Verification review is available after the Pet Sitter submits the application.
+        </Text>
+      ) : null}
+      {(item.active_role !== "pet_sitter" || sitterVerificationReady) && visibleTransitions.map((transition) => (
         <View key={transition.kind} style={styles.statusRow}>
           <Text style={styles.statusLabel}>{label(transition.kind)}</Text>
           <View style={styles.actions}>
@@ -1891,7 +1903,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
               <Action
                 key={next}
                 label={label(next)}
-                disabled={busy || reason.trim().length < 8}
+                disabled={busy || ((transition.kind === "verification" || item.active_role !== "pet_sitter") && reason.trim().length < 8)}
                 onPress={() => {
                   setPendingAction({ kind: transition.kind, value: next });
                 }}

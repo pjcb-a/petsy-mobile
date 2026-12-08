@@ -177,7 +177,7 @@ export function ProviderApplicationScreen() {
     <Text style={styles.eyebrow}>PROVIDER ONBOARDING</Text>
     <Text style={styles.title}>{role === "sitter" ? "Pet Sitter application" : "Pet Business application"}</Text>
     <Text style={styles.body}>{role === "sitter"
-      ? "Admin approval opens your Pet Sitter workspace. Public visibility is controlled separately."
+      ? "After you submit your application, Admin approval or verification opens your Pet Sitter workspace. Public visibility is controlled separately."
       : "Your provider role is assigned to this account. Your application, verification, and activation are reviewed separately. A saved profile or approved application does not publish your listing by itself."}</Text>
     {providerOperational ? <View style={styles.notice}><Text style={styles.body}>Your provider workspace is active.</Text><PrimaryButton label="Open workspace" onPress={() => router.replace("/sitters/home")} /></View> : null}
     {loading ? <ActivityIndicator color={colors.primary} /> : null}

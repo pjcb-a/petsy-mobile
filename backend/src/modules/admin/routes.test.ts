@@ -40,6 +40,8 @@ for (const providerClassification of ["independent", "organization"] as const) t
     if (sql.includes("select active_role, migration_resolution_required") && !sql.includes("for update"))
       return { rows: [{ active_role: values[0] === adminId ? "admin" : "pet_sitter", migration_resolution_required: false }] };
     if (sql.includes("select id, applicant_id, intended_role, application_status")) return { rows: [{ ...application }] };
+    if (sql.includes("select application_status from public.petsy_provider_applications"))
+      return { rows: [{ application_status: application.application_status }] };
     if (sql.includes("select active_role, migration_resolution_required") && sql.includes("for update"))
       return { rows: [{ active_role: "pet_sitter", migration_resolution_required: false }] };
     if (sql.includes("select verification_status, partnership_status, operational_status")) return { rows: [{ ...status }] };
@@ -86,23 +88,39 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No" })).status, 422);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId,
+      { kind: "verification", value: "pending", reason: "short" })).status, 422);
+    application.application_status = "draft";
+    assert.equal((await put(`/providers/${providerId}/status`, adminId,
+      { kind: "verification", value: "pending", reason: "Begin verification review" })).status, 409);
+    assert.equal(status.verification_status, "unverified");
+    application.application_status = "submitted";
+    assert.equal((await put(`/providers/${providerId}/status`, adminId,
+      { kind: "verification", value: "pending", reason: "Begin verification review" })).status, 200);
+    assert.equal(status.verification_status, "pending");
+    assert.equal((await put(`/providers/${providerId}/status`, adminId,
+      { kind: "verification", value: "verified", reason: "Identity verification complete" })).status, 200);
+    assert.equal(status.verification_status, "verified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "approved", reason: "Profile reviewed" })).status, 200);
     assert.equal(application.application_status, "approved");
     assert.equal(status.approved_application_id, applicationId);
     assert.equal(status.operational_status, "inactive");
-    assert.equal(status.verification_status, "unverified");
+    assert.equal(status.verification_status, "verified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No longer eligible" })).status, 409);
-    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "pending", reason: "Review requested" })).status, 403);
+    assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "verification", value: "pending", reason: "Review requested" })).status, 409);
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "operational", value: "active", reason: "Launch checks" })).status, 403);
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 200);
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: false })).status, 200);
-    assert.equal(status.verification_status, "unverified");
+    assert.equal(status.verification_status, "verified");
     assert.equal(status.operational_status, "inactive");
     status.operational_status = "suspended";
     assert.equal((await put(`/providers/${providerId}/status`, adminId, { kind: "launch", value: true })).status, 409);
     status.operational_status = "inactive";
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_application_reviews") && item.values[1] === adminId));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[1] === adminId));
+    assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") &&
+      item.values[2] === "verification" && item.values[4] === "verified" &&
+      item.values[5] === "Identity verification complete"));
     assert.ok(writes.some((item) => item.sql.includes("petsy_provider_status_audit") && item.values[5] === "Enabled public visibility"));
     assert.ok(writes.some((item) => item.sql.includes("provider_application_update")));
   } finally {
