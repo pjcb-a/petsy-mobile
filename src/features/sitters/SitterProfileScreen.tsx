@@ -69,9 +69,10 @@ export function SitterProfileScreen({
   const cueStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cueOffset.get() }] }));
   const { retryLoad: retryAvailability } = useAvailability();
   const returnToResults = () => router.dismissTo("/sitters");
-  const requestCatalogService = (serviceId: string) => {
+  const requestCatalogService = (serviceId: string, dates: string[] = []) => {
     if (role === "owner") {
-      router.push({ pathname: "/bookings/new/[id]", params: { id: sitter!.id, serviceId } });
+      router.push({ pathname: "/bookings/new/[id]", params: { id: sitter!.id, serviceId,
+        ...(dates.length ? { dates: dates.join(",") } : {}) } });
     } else if (!user) {
       setSelectedCatalogServiceId(serviceId); setAuthOpen(true);
     } else if (role === null) {
@@ -219,7 +220,7 @@ export function SitterProfileScreen({
 
       {!catalogReady ? <View style={styles.section}><LoadingState label="Loading services…" compact /></View>
         : publicCatalog ? <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService}
-          canRequest={canRequest} /> : catalogError ?
+          canRequest={canRequest} showScheduleCalendar={Boolean(organization && role === "owner")} /> : catalogError ?
           <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <View style={styles.section}>
         <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
         <View style={styles.serviceList}>

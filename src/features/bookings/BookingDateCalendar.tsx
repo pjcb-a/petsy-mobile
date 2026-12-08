@@ -54,7 +54,6 @@ export function BookingDateCalendar({
   });
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [requestSelectionMode, setRequestSelectionMode] = useState<"multiple" | "range">("multiple");
-  const [requestCalendarOpen, setRequestCalendarOpen] = useState(false);
   const [requestRangeStart, setRequestRangeStart] = useState<string | null>(null);
   const [pendingRequestDates, setPendingRequestDates] = useState<string[]>([]);
   const [pendingRequestDate, setPendingRequestDate] = useState("");
@@ -141,11 +140,9 @@ export function BookingDateCalendar({
         }
         setPendingRequestDates(range);
         setRequestRangeStart(null);
-        setRequestCalendarOpen(false);
         return;
       }
       setPendingRequestDate(date);
-      setRequestCalendarOpen(false);
       return;
     }
     const current = invalidSelection ? [] : selectedDates;
@@ -230,7 +227,7 @@ export function BookingDateCalendar({
           <Text style={styles.addDateText}>{pendingRequestDates.length > 1 ? "+ Add Dates" : "+ Add Date"}</Text>
         </Pressable>
       </View> : null}
-      {(!requestMode || requestCalendarOpen) ? <Calendar
+      <Calendar
         initialDate={visibleMonth}
         firstDay={1}
         minDate={today}
@@ -246,7 +243,7 @@ export function BookingDateCalendar({
         enableSwipeMonths
         hideExtraDays
         theme={calendarTheme}
-      /> : null}
+      />
       {requestMode && serviceName === "Overnight care" ? <Text style={styles.help}>Choose the first and last care night. Check-out is the following day.</Text> : null}
       {requestMode && selectedDates.length ? <View style={styles.selectedDateList}>
         {selectedDates.map((date) => <View key={date} style={styles.selectedDateChip}>

@@ -1,5 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState } from "react";
+import { Calendar, type CalendarProps } from "react-native-calendars";
+import { calendarTheme } from "@/features/availability/calendarTheme";
+import { todayIso } from "@/features/availability/dates";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ProfileImage } from "@/features/profiles/ProfileImage";
@@ -108,11 +111,16 @@ function ServiceRow({ service, addOns, selected, onSelect }: { service: PublicCa
   </Pressable>;
 }
 
-export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
-  catalog: PublicCatalog; onRequest: (serviceId: string) => void; canRequest: boolean;
+export function PublicProviderCatalog({ catalog, onRequest, canRequest, showScheduleCalendar = false }: {
+  catalog: PublicCatalog; onRequest: (serviceId: string, dates: string[]) => void; canRequest: boolean;
+  showScheduleCalendar?: boolean;
 }) {
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const selectedService = catalog.services.find((service) => service.id === selectedServiceId);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const markedDates: NonNullable<CalendarProps["markedDates"]> = Object.fromEntries(
+    selectedDates.map((date) => [date, { selected: true, selectedColor: colors.primary }]),
+  );
   const dogPolicy = catalog.sizePolicies.find((policy) => policy.petType === "Dog" && policy.active);
   return <View style={styles.section}>
     <View style={styles.catalogHeading}><Text style={styles.sectionTitle}>Available services</Text>
@@ -122,6 +130,14 @@ export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
     {catalog.services.length ? <View style={styles.serviceList}>{catalog.services.map((service) =>
       <ServiceRow key={service.id} service={service} addOns={catalog.addOns}
         selected={selectedServiceId === service.id} onSelect={() => setSelectedServiceId(service.id)} />)}
+    </View> : null}
+    {showScheduleCalendar && canRequest && selectedService?.bookingAvailable ? <View style={styles.card}>
+      <Text style={styles.cardTitle}>Choose preferred dates · {selectedService.name}</Text>
+      <Text style={styles.detail}>These dates are requests. The organization will confirm the schedule.</Text>
+      <Calendar firstDay={1} minDate={todayIso()} markedDates={markedDates}
+        onDayPress={({ dateString }) => setSelectedDates((dates) =>
+          dates.includes(dateString) ? dates.filter((date) => date !== dateString) : [...dates, dateString].sort())}
+        enableSwipeMonths hideExtraDays theme={calendarTheme} />
     </View> : null}
     {catalog.services.length ? <Text style={styles.detail}>Final estimates can depend on pet size, duration, selected services, and extras. Advertised figures are not a confirmed total.</Text> : null}
     {dogPolicy ? <View style={styles.card} accessibilityLabel="Pet Size Guide for dogs, based on measured kilograms">
@@ -133,8 +149,9 @@ export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
     </View> : null}
     {catalog.services.length ? <View style={styles.bookingBlock}>
       <Pressable accessibilityRole="button" accessibilityLabel="Book selected service"
-        disabled={!selectedService?.bookingAvailable || !canRequest}
-        onPress={() => { if (selectedService) onRequest(selectedService.id); }}
+        disabled={!selectedService?.bookingAvailable || !canRequest ||
+          showScheduleCalendar && selectedDates.length === 0}
+        onPress={() => { if (selectedService) onRequest(selectedService.id, selectedDates); }}
         style={[styles.action, (!selectedService?.bookingAvailable || !canRequest) && styles.actionDisabled]}>
         <Text style={styles.actionText}>Book service</Text>
       </Pressable>
