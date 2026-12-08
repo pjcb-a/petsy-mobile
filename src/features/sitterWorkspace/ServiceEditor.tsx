@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { ProfileImage } from "@/features/profiles/ProfileImage";
-import { pickProfileImage } from "@/features/profiles/pickProfileImage";
-import { signedProviderProfileImageUrl, uploadProviderProfileImage } from "@/features/profiles/providerProfileImageStorage";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
 import { BasisChoices, ChoiceRow, PricingFields, TextField, draftFromPrice,
@@ -19,8 +16,8 @@ const feeStates = [
   { label: "Configured", value: "configured" },
 ] as const;
 
-export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel }: {
-  initial: CatalogService; accountId: string; dogPolicy: SizePolicy | null;
+export function ServiceEditor({ initial, dogPolicy, onSave, onCancel }: {
+  initial: CatalogService; dogPolicy: SizePolicy | null;
   onSave: (service: CatalogService) => Promise<void>; onCancel: () => void;
 }) {
   const configuredDogFee = (fee: SizeFee): fee is Extract<SizeFee, { state: "configured" }> =>
@@ -51,32 +48,10 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
     initial.additionalPetFee?.state === "configured" ? initial.additionalPetFee.billingBasis : null);
   const [additionalPetTypes, setAdditionalPetTypes] = useState<("Dog" | "Cat" | "Other")[]>(
     initial.additionalPetFee?.state === "configured" ? initial.additionalPetFee.petTypes : []);
-  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let live = true;
-    void Promise.all(service.imagePaths.map(async (path) => {
-      try { return [path, await signedProviderProfileImageUrl(path)] as const; }
-      catch { return [path, ""] as const; }
-    })).then((pairs) => { if (live) setImageUrls(Object.fromEntries(pairs)); });
-    return () => { live = false; };
-  }, [service.imagePaths]);
-
   const set = (patch: Partial<CatalogService>) => setService((current) => ({ ...current, ...patch }));
-
-  async function addImage() {
-    if (busy || service.imagePaths.length >= 5) return;
-    setError(""); setBusy(true);
-    try {
-      const uri = await pickProfileImage("petsy-service-images", false);
-      if (!uri) return;
-      const path = await uploadProviderProfileImage("sitter", accountId, uri);
-      set({ imagePaths: [...service.imagePaths, path] });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Image upload failed."); }
-    finally { setBusy(false); }
-  }
 
   function addDuration() {
     const value = Number(durationValue);
@@ -95,9 +70,9 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
     setError("");
     const price = priceFromDraft(priceDraft);
     if (price === "invalid") { setError("Enter valid advertised PHP amounts; a range needs a maximum at least as high as its minimum."); return; }
-    if (service.active && (!service.description.trim() || !service.petTypes?.length ||
+    if (service.active && (!service.petTypes?.length ||
         !price || (price.method !== "quotation" && !priceDraft.chargeBasis))) {
-      setError("An active service needs a description, pet types, advertised pricing, and a confirmed charge basis when priced.");
+      setError("An active service needs pet types, advertised pricing, and a confirmed charge basis when priced.");
       return;
     }
     const durationPrices: CatalogService["durationPrices"] = [];
@@ -151,20 +126,10 @@ export function ServiceEditor({ initial, accountId, dogPolicy, onSave, onCancel 
   return <View style={styles.card}>
     <Text style={styles.heading}>{initial.name || "New service"}</Text>
     <TextField label="Service name" value={service.name} onChange={(name) => set({ name })} />
-    <TextField label="Description" value={service.description}
+    <TextField label="Description (optional)" value={service.description}
       onChange={(description) => set({ description })} multiline />
     <TextField label="Coverage restriction (optional)" value={service.coverageRestriction ?? ""}
       onChange={(value) => set({ coverageRestriction: value.trim() || null })} />
-    <Text style={styles.label}>Service images (up to 5)</Text>
-    <View style={styles.images}>{service.imagePaths.map((path) => <View key={path} style={styles.imageItem}>
-      <ProfileImage uri={imageUrls[path]} name={service.name || "Service"} kind="sitter" size={72} />
-      <Pressable accessibilityRole="button" onPress={() =>
-        set({ imagePaths: service.imagePaths.filter((item) => item !== path) })}>
-        <Text style={styles.link}>Remove</Text>
-      </Pressable>
-    </View>)}</View>
-    <Pressable accessibilityRole="button" disabled={busy || service.imagePaths.length >= 5}
-      onPress={() => { void addImage(); }}><Text style={styles.link}>Add service image</Text></Pressable>
     <Text style={styles.label}>Applicable pet types</Text>
     <View style={styles.row}>{(["Dog", "Cat", "Other"] as const).map((type) => {
       const selected = service.petTypes?.includes(type) ?? false;
@@ -260,8 +225,7 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14, paddingVertical: spacing.xs },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, alignItems: "flex-end" },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  images: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-  imageItem: { alignItems: "center" }, durationInput: { minWidth: 90 },
+  durationInput: { minWidth: 90 },
   chip: { borderColor: colors.borderStrong, borderWidth: 1, borderRadius: radius.pill,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   chipActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },

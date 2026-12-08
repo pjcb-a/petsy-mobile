@@ -377,6 +377,11 @@ const serviceUnits: Record<string, CareService["unit"]> = {
   "Drop-in visits": "visit",
   "Dog walking": "walk",
   "Overnight care": "night",
+  "Dog Walking & Outings": "pet",
+  "Vet Runs & Grooming Companion": "visit",
+  "Overnight-Pet Sitting": "night",
+  "Stay-in Pet Sitting": "pet",
+  "Wedding Pet Handler": "visit",
 };
 
 export function isSitterListing(value: unknown): value is SitterListing {
@@ -419,7 +424,7 @@ export function isSitterListing(value: unknown): value is SitterListing {
     typeof item.introAvailable !== "boolean" ||
     !Array.isArray(item.services) ||
     item.services.length < 1 ||
-    item.services.length > 3
+    item.services.length > 5
   )
     return false;
   const names = new Set<string>();
@@ -435,7 +440,6 @@ export function isSitterListing(value: unknown): value is SitterListing {
     if (
       entry.unit !== serviceUnits[entry.name] ||
       typeof entry.description !== "string" ||
-      entry.description.trim().length < 5 ||
       entry.description.length > 120
     )
       return false;
@@ -449,6 +453,12 @@ export function isSitterListing(value: unknown): value is SitterListing {
       if (!entry.scheduling || typeof entry.scheduling !== "object" || Array.isArray(entry.scheduling))
         return false;
       const scheduling = entry.scheduling as Record<string, unknown>;
+      const durationOptions = scheduling.durationOptions;
+      if (durationOptions !== undefined &&
+        (entry.name !== "Overnight-Pet Sitting" || !Array.isArray(durationOptions) ||
+          durationOptions.length < 1 || durationOptions.length > 2 ||
+          new Set(durationOptions).size !== durationOptions.length ||
+          !durationOptions.every((value) => value === 720 || value === 1440))) return false;
       const overnight = scheduling.overnightAvailability;
       if (overnight !== undefined && (entry.name !== "Overnight care" ||
         !overnight || typeof overnight !== "object" || Array.isArray(overnight) ||
@@ -466,7 +476,7 @@ export function isSitterListing(value: unknown): value is SitterListing {
             isValidTimeSlot(start) && isValidTimeSlot(end) && start < end;
         }))) return false;
       if (!Object.entries(scheduling).every(([key, amount]) =>
-        key === "overnightAvailability" ? true :
+        key === "overnightAvailability" || key === "durationOptions" ? true :
         ["durationMinutes", "maxConcurrentAppointments", "minNoticeMinutes", "bufferMinutes"].includes(key) &&
         Number.isInteger(amount) && Number(amount) >= (key === "minNoticeMinutes" || key === "bufferMinutes" ? 0 : 1) &&
         (key !== "durationMinutes" || Number(amount) <= 1440)))
@@ -474,7 +484,8 @@ export function isSitterListing(value: unknown): value is SitterListing {
     }
     names.add(entry.name);
   }
-  if (names.has("Overnight care") !== Number(item.longStayNights) > 0)
+  if (names.has("Overnight care") !== Number(item.longStayNights) > 0 ||
+    names.has("Overnight-Pet Sitting") && Number(item.longStayNights) !== 0)
     return false;
   return true;
 }

@@ -9,7 +9,7 @@ import { useAvailability, type DateAvailability } from "./AvailabilityStore";
 import { TimeRangeEditor } from "./TimeRangeEditor";
 import { formatTimeRange, isValidTimeWindows, minuteOf, type TimeRange } from "./timeSlots";
 
-const defaultWindow: TimeRange = { start: "09:00", end: "17:00", overnight: false };
+const defaultWindow: TimeRange = { start: "07:00", end: "19:00", overnight: false };
 const modes = [
   { value: "regular", label: "Use regular schedule" },
   { value: "custom", label: "Custom hours" },

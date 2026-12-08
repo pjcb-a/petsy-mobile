@@ -9,7 +9,7 @@ import { TimeRangeEditor } from "./TimeRangeEditor";
 import { formatTimeRange, isValidTimeWindows, minuteOf, type TimeRange } from "./timeSlots";
 import { weeklyDays, weeklyWindowsForDay } from "./weeklySchedule";
 
-const initialWindow: TimeRange = { start: "09:00", end: "17:00", overnight: false };
+const initialWindow: TimeRange = { start: "07:00", end: "19:00", overnight: false };
 
 export function WeeklyAvailabilityEditor({ value, onChange, disabled = false }: {
   value: Schedule;
