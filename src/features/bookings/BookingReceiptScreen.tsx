@@ -21,6 +21,7 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { formatBookingDates } from "./bookingDates";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { BookingPriceBreakdown } from "./BookingPriceBreakdown";
+import { BookingPaymentDetails } from "./BookingPaymentDetails";
 import { isBookingOwner, useBookings } from "./BookingStore";
 import { isBackendConfigured } from "@/lib/backendConfig";
 
@@ -108,6 +109,7 @@ export function BookingReceiptScreen({
             `${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
         </Text>
       </MotionReveal>
+      <BookingPaymentDetails bookingId={booking.id} status={booking.status} isOwner revision={booking.revision} />
       {!hasConfirmation ? <View style={styles.notice}>
         <Ionicons
           name="information-circle-outline"

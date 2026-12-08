@@ -105,7 +105,7 @@ Phase 07 may attach a newly persisted fixed-rate estimate to an eligible request
 
 Provider-owned service definitions cover configurable base rates, billing units, duration options, price presentation modes (fixed, range, starting, or quotation), applicable pet species, approved measured-weight bands, optional size surcharges, additional-pet fees, service-specific add-ons, multiple pets, and multiple dates. Additional-pet and species-specific charge representation needs an architecture review in Phase 07R.2; provider control is approved, but no unapproved formula or value should be inferred. A future booking phase must decide when and how an estimate becomes an accepted price snapshot; historical submitted snapshots already remain frozen.
 
-The narrow estimate permission above does **not** set Pet Nanny's exact surcharge amounts or units, discounts, service-specific date/duration rules, quote acceptance, payment boundary, or historical price migration. Preserve existing booking prices and records; do not retrofit a new formula onto old bookings.
+The narrow estimate permission above does **not** set Pet Nanny's exact surcharge amounts or units, discounts, service-specific date/duration rules, quote acceptance, electronic payment processing, or historical price migration. The approved manual payment-instruction display is specified in the [booking workflow](../workflows/booking.md). Preserve existing booking prices and records; do not retrofit a new formula onto old bookings.
 
 ## Decisions required before implementation
 
@@ -114,4 +114,4 @@ The narrow estimate permission above does **not** set Pet Nanny's exact surcharg
 3. Set exact 12-hour and 24-hour overnight prices, and explain the PHP 500–900 stay-in range and multi-day pricing.
 4. Approve any dog size surcharge amounts, applicability, and billing unit; specify handling for cats and other pets.
 5. Define add-on eligibility, medication tier selection, taxi trip scope, premium option contents, overtime trigger, and quotation handling.
-6. Decide Pet Nanny-specific multiple-pet, multiple-date, duration, final quote, and payment rules. The generic fixed-rate estimator is approved only for fully explicit configuration. Aggregate availability, capacity, cancellation, and provider response remain separate open decisions in the [decision log](../planning/decision-log.md).
+6. Decide Pet Nanny-specific multiple-pet, multiple-date, duration, and final quote rules. The generic fixed-rate estimator is approved only for fully explicit configuration. Aggregate availability, capacity, cancellation, and provider response remain separate open decisions in the [decision log](../planning/decision-log.md).

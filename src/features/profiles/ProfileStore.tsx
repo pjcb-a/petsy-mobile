@@ -99,10 +99,20 @@ export type SitterProfile = {
   coverage?: string;
   websiteUrl?: string;
   facebookUrl?: string;
+  paymentInfo?: SitterPaymentInfo;
   imageUri?: string | null;
   photoPath?: string | null;
   schedule: Schedule;
   listing: SitterListing | null;
+};
+export type SitterPaymentInfo = {
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountName: string;
+  gcashNumber: string;
+  gcashAccountName: string;
+  depositInstruction: string;
+  finalBalanceInstruction: string;
 };
 type Profiles = {
   owner: OwnerProfile | null;

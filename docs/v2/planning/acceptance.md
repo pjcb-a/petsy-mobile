@@ -114,6 +114,13 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [ ] No Pet Nanny worker account, public worker profile, roster, or automatic assignment exists in Petsy.
 - [ ] Pricing, aggregate availability, capacity, cancellation, and partner response are approved, documented, and tested before release.
 
+### Pet Nanny manual payment information amendment (2026-12-08)
+
+- [x] The existing Pet Nanny - Bicol organization profile stores the supplied BDO, GCash, deposit, and first Meet & Greet day balance instructions; migration 0037 targets that profile and preserves operational/public status.
+- [x] The owner booking status and receipt surfaces request payment information only after the latest quote is approved; the copy actions copy the account and phone numbers.
+- [x] Public sitter responses omit payment details; the booking endpoint scopes disclosure to the booking owner and approved latest quote. Payments and proof review remain outside Petsy.
+- [ ] Apply migration 0037 after migrations 0001–0036 and verify the exact profile match, API authorization, latest-quote gating, and device copy behavior on staging. Pet Nanny booking requests remain gated by other open O-01–O-04/O-08 decisions.
+
 ## Phase 07R — direct provider pricing
 
 - [x] 07R.1: The [pricing specification](../requirements/service-and-pricing.md) records direct, own-service pricing control for both Pet Sitter classifications, valid-on-persistence effect, no Admin pricing approval, separate provider onboarding approval, and frozen booking prices. Conflicting V2 wording is reconciled; source code remains unchanged.

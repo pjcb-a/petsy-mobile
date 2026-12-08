@@ -6,6 +6,7 @@ import {
   useProfiles,
   type PetProfile,
   type SitterProfile,
+  type SitterPaymentInfo,
 } from "@/features/profiles/ProfileStore";
 import { isValidEmail } from "@/features/profiles/email";
 import { isPetAgeRange } from "@/features/profiles/petAge";
@@ -119,6 +120,13 @@ export type Booking = BookingInput & {
   rating?: { score: number; comment: string; createdAt: string };
 };
 
+export type BookingPaymentInfo = {
+  paymentInfo: SitterPaymentInfo;
+  providerName: string;
+  contactEmail: string | null;
+  facebookUrl: string | null;
+};
+
 export type BookingSchedule = {
   dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
   checkOutTime?: string; durationMinutes: number;
@@ -154,6 +162,7 @@ type BookingStoreValue = {
     status: "accepted" | "declined",
   ) => Promise<void>;
   getBookingQuotes: (id: string) => Promise<BookingQuote[]>;
+  getBookingPaymentInfo: (id: string) => Promise<BookingPaymentInfo>;
   createBookingQuote: (id: string, quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => Promise<BookingQuote>;
   respondToBookingQuote: (id: string, quoteId: string, action: "approved" | "declined" | "revision_requested",
     note?: string, proposedSchedule?: BookingSchedule) => Promise<void>;
@@ -603,6 +612,9 @@ export function BookingProvider({ children }: PropsWithChildren) {
       .filter((item) => item.quoteId === quote.id)
       .map(({ quoteId: _quoteId, ...item }) => item) }));
   }, []);
+  const getBookingPaymentInfo = useCallback(async (id: string) => {
+    return apiRequest<BookingPaymentInfo>(`/v1/bookings/${id}/payment-info`);
+  }, []);
   const createBookingQuote = useCallback(async (id: string,
     quote: Omit<BookingQuote, "id" | "version" | "totalCentavos" | "responses">) => {
     const result = await apiRequest<{ quote: BookingQuote }>(`/v1/bookings/${id}/quotes`, {
@@ -751,6 +763,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       createBooking,
       respondToBooking,
       getBookingQuotes,
+      getBookingPaymentInfo,
       createBookingQuote,
       respondToBookingQuote,
       cancelBooking,
@@ -769,6 +782,7 @@ export function BookingProvider({ children }: PropsWithChildren) {
       createBooking,
       respondToBooking,
       getBookingQuotes,
+      getBookingPaymentInfo,
       createBookingQuote,
       respondToBookingQuote,
       cancelBooking,

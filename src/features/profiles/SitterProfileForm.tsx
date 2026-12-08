@@ -247,6 +247,15 @@ function ReadySitterProfileForm({
   const [coverage, setCoverage] = useState(source?.coverage ?? "");
   const [websiteUrl, setWebsiteUrl] = useState(source?.websiteUrl ?? "");
   const [facebookUrl, setFacebookUrl] = useState(source?.facebookUrl ?? "");
+  const [paymentInfo, setPaymentInfo] = useState({
+    bankName: source?.paymentInfo?.bankName ?? "",
+    bankAccountNumber: source?.paymentInfo?.bankAccountNumber ?? "",
+    bankAccountName: source?.paymentInfo?.bankAccountName ?? "",
+    gcashNumber: source?.paymentInfo?.gcashNumber ?? "",
+    gcashAccountName: source?.paymentInfo?.gcashAccountName ?? "",
+    depositInstruction: source?.paymentInfo?.depositInstruction ?? "",
+    finalBalanceInstruction: source?.paymentInfo?.finalBalanceInstruction ?? "",
+  });
   const [imageUri, setImageUri] = useState(source?.imageUri ?? null);
   const [photoPath, setPhotoPath] = useState(source?.photoPath ?? null);
   const [pickingImage, setPickingImage] = useState(false);
@@ -483,6 +492,15 @@ function ReadySitterProfileForm({
         coverage: coverage.trim() || undefined,
         websiteUrl: websiteUrl.trim() || undefined,
         facebookUrl: facebookUrl.trim() || undefined,
+        ...(organization ? { paymentInfo: {
+          bankName: paymentInfo.bankName.trim(),
+          bankAccountNumber: paymentInfo.bankAccountNumber.trim(),
+          bankAccountName: paymentInfo.bankAccountName.trim(),
+          gcashNumber: paymentInfo.gcashNumber.trim(),
+          gcashAccountName: paymentInfo.gcashAccountName.trim(),
+          depositInstruction: paymentInfo.depositInstruction.trim(),
+          finalBalanceInstruction: paymentInfo.finalBalanceInstruction.trim(),
+        } } : {}),
         imageUri,
         photoPath,
         schedule: organization ? { ...emptySchedule, mode: "none" } : schedule,
@@ -620,6 +638,18 @@ function ReadySitterProfileForm({
           </Text>
         )}
       </View>
+
+      {organization ? <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Payment information</Text>
+        <Text style={styles.help}>These details are shared with a booking owner after they approve your quotation.</Text>
+        <Field label="Bank name" value={paymentInfo.bankName} onChange={(value) => setPaymentInfo((current) => ({ ...current, bankName: value }))} placeholder="e.g. BDO" />
+        <Field label="Bank account number" value={paymentInfo.bankAccountNumber} onChange={(value) => setPaymentInfo((current) => ({ ...current, bankAccountNumber: value }))} placeholder="Account number" keyboardType="number-pad" />
+        <Field label="Bank account name" value={paymentInfo.bankAccountName} onChange={(value) => setPaymentInfo((current) => ({ ...current, bankAccountName: value }))} placeholder="Account holder name" />
+        <Field label="GCash number" value={paymentInfo.gcashNumber} onChange={(value) => setPaymentInfo((current) => ({ ...current, gcashNumber: value }))} placeholder="Mobile number" keyboardType="phone-pad" />
+        <Field label="GCash account name" value={paymentInfo.gcashAccountName} onChange={(value) => setPaymentInfo((current) => ({ ...current, gcashAccountName: value }))} placeholder="Account holder name" />
+        <Field label="Deposit instructions" value={paymentInfo.depositInstruction} onChange={(value) => setPaymentInfo((current) => ({ ...current, depositInstruction: value }))} placeholder="Deposit amount and due date" multiline />
+        <Field label="Final balance instructions" value={paymentInfo.finalBalanceInstruction} onChange={(value) => setPaymentInfo((current) => ({ ...current, finalBalanceInstruction: value }))} placeholder="When the remaining balance is due" multiline />
+      </View> : null}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Care limits and introductions</Text>
@@ -869,7 +899,7 @@ function Field({
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
-  keyboardType?: "number-pad";
+  keyboardType?: "number-pad" | "phone-pad";
   multiline?: boolean;
   error?: string;
 }) {

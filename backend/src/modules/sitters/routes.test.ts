@@ -23,6 +23,10 @@ test("sitter route saves only for the verified sitter account and returns direct
   let draftProfile = true;
   let applicationStatus = "draft";
   let savedDraft: Record<string, unknown> = {};
+  let savedSitter: unknown = validSitter;
+  const testPaymentInfo = { bankName: "Test Bank", bankAccountNumber: "000000000000",
+    bankAccountName: "Test Account", gcashNumber: "+639000000000", gcashAccountName: "Test Account",
+    depositInstruction: "Test deposit instruction.", finalBalanceInstruction: "Test balance instruction." };
   let effectiveCentavos = 50000; // Hypothetical test rate, not a production provider price.
   const query = async (sql: string, values?: unknown[]) => {
     if (sql.includes("select active_role, migration_resolution_required"))
@@ -38,10 +42,12 @@ test("sitter route saves only for the verified sitter account and returns direct
     if (sql.includes("insert into public.petsy_sitter_profiles")) {
       writes.push(values ?? []);
       draftProfile = false;
-      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId, profile: validSitter }] : [] };
+      if (values?.[0] === sitterId) savedSitter = JSON.parse(String(values[1]));
+      return { rows: values?.[0] === sitterId ? [{ account_id: sitterId,
+        profile: savedSitter as Record<string, unknown> }] : [] };
     }
     if (sql.includes("from public.petsy_sitter_profiles") && sql.includes("petsy_provider_listing_eligible"))
-      return { rows: [{ account_id: sitterId, profile: { ...validSitter, contactEmail: "private@example.test" },
+      return { rows: [{ account_id: sitterId, profile: { ...validSitter, contactEmail: "private@example.test", paymentInfo: testPaymentInfo },
         provider_classification: "independent", verification_status: "verified",
         partnership_status: "non_partner",
         catalog: { ...petNannyCatalogFixture, providerId: sitterId, source: "authorized",
@@ -51,7 +57,7 @@ test("sitter route saves only for the verified sitter account and returns direct
             : service) } }] };
     if (sql.includes("from public.petsy_sitter_profiles where account_id"))
       return { rows: values?.[0] === sitterId ? [{ account_id: sitterId,
-        profile: draftProfile && sql.includes("for update") ? {} : validSitter }] : [] };
+        profile: draftProfile && sql.includes("for update") ? {} : savedSitter }] : [] };
     return { rows: [] };
   };
   const pool = { query, connect: async () => ({ query, release: () => undefined }) } as unknown as pg.Pool;
@@ -83,6 +89,7 @@ test("sitter route saves only for the verified sitter account and returns direct
       advertisedRate: { price: { amountCentavos: number } } }[] };
     assert.equal(publicProfile.sitters[0].profile.address, "Naga City");
     assert.equal("contactEmail" in publicProfile.sitters[0].profile, false);
+    assert.equal("paymentInfo" in publicProfile.sitters[0].profile, false);
     assert.equal(publicProfile.sitters[0].advertisedRate.price.amountCentavos, 50000);
     assert.deepEqual(publicProfile.sitters[0].catalogServices,
       [{ name: petNannyCatalogFixture.services[0].name, petTypes: ["Dog"] }]);
@@ -132,7 +139,7 @@ test("sitter route saves only for the verified sitter account and returns direct
     assert.equal(scheduleChange.status, 409);
     const serviceChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
-      body: JSON.stringify({ ...validSitter, listing: { ...validSitter.listing,
+      body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule, weeklyWindows }, listing: { ...validSitter.listing,
         services: [{ ...validSitter.listing.services[0], price: 450,
           scheduling: { durationMinutes: 120 } }],
       } }) });
@@ -141,10 +148,20 @@ test("sitter route saves only for the verified sitter account and returns direct
       { durationMinutes: 120 });
     const textChange = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
       headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
-      body: JSON.stringify({ ...validSitter, description: "I care for pets at home and on walks every weekend." }) });
+      body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule, weeklyWindows },
+        listing: { ...validSitter.listing, services: [{ ...validSitter.listing.services[0], price: 450,
+          scheduling: { durationMinutes: 120 } }] },
+        description: "I care for pets at home and on walks every weekend." }) });
     assert.equal(textChange.status, 200);
+    const savedPaymentInfo = await fetch(`${base}/v1/me/sitter`, { method: "PUT",
+      headers: { Authorization: "Bearer sitter", "Content-Type": "application/json" },
+      body: JSON.stringify({ ...validSitter, schedule: { ...validSitter.schedule, weeklyWindows },
+        listing: { ...validSitter.listing, services: [{ ...validSitter.listing.services[0], price: 450,
+          scheduling: { durationMinutes: 120 } }] }, paymentInfo: testPaymentInfo }) });
+    assert.equal(savedPaymentInfo.status, 200);
+    assert.deepEqual(JSON.parse(writes.at(-1)?.[1] as string).paymentInfo, testPaymentInfo);
     const own = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer sitter" } });
-    assert.deepEqual(await own.json(), { sitter: validSitter });
+    assert.deepEqual((await own.json() as { sitter: { paymentInfo: unknown } }).sitter.paymentInfo, testPaymentInfo);
     const other = await fetch(`${base}/v1/me/sitter`, { headers: { Authorization: "Bearer owner" } });
     assert.equal(other.status, 403);
     const directory = await fetch(`${base}/v1/sitters`, { headers: { Authorization: "Bearer owner" } });
