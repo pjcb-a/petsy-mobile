@@ -67,12 +67,6 @@ export function SitterHomeScreen() {
     booking.status === "accepted" && booking.dates.every((date) => date < todayIso()))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const rating = isBackendConfigured ? ratings[sitter.id] ?? null : ratingSummary(bookings, sitter.id);
-  const schedule =
-    profile?.schedule?.mode === "weekly"
-      ? "Repeats weekly"
-      : profile?.schedule?.mode === "custom"
-        ? "Selected dates"
-        : "Choose dates and times";
   const editListing = () => {
     router.push("/setup-profile");
   };
@@ -82,9 +76,6 @@ export function SitterHomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>{sitter.providerClassification === "organization" ? "ORGANIZATION SPACE" : "SITTER SPACE"}</Text>
         <Text style={styles.title}>Your home</Text>
-        <Text style={styles.subtitle}>
-          Keep your listing current so owners know the care you can offer.
-        </Text>
 
         <View style={styles.identityCard}>
           <View style={styles.identityTop}>
@@ -105,7 +96,7 @@ export function SitterHomeScreen() {
             <Text style={styles.location}>{sitterLocation(sitter)}</Text>
             <Text style={styles.rating}>
               {!providerPublicEligible && sitter.providerClassification === "organization"
-                ? "Ratings become available after the public listing launches"
+                ? "Ratings shown when the public listing launches"
                 : error
                 ? "Ratings unavailable"
                 : !isReady
@@ -118,13 +109,12 @@ export function SitterHomeScreen() {
         </View>
 
         <View style={styles.preview}>
-          <Text style={styles.smallHeading}>Bookings at a glance</Text>
+          <Text style={styles.smallHeading}>Bookings</Text>
           <View style={styles.tags}>
             <Tag text={isReady ? `${pending.length} awaiting response` : "Loading requests"} />
             <Tag text={isReady ? `${upcoming.length} upcoming` : "Loading schedule"} />
-            <Tag text={isReady ? `${history.length} past records` : "Loading history"} />
+            <Tag text={isReady ? `${history.length} past` : "Loading history"} />
           </View>
-          {isReady && pending.length ? <Text style={styles.body}>Respond to incoming requests in Booking requests.</Text> : null}
           {isReady && upcoming.length ? <>
             <Text style={styles.smallHeading}>Next confirmed care</Text>
             {upcoming.slice(0, 2).map((booking) => <View key={booking.id} style={styles.service}>
@@ -138,9 +128,6 @@ export function SitterHomeScreen() {
               <BookingStatusBadge status={booking.status} />
             </View>)}
           </> : null}
-          {isReady && history.length ? <Text style={styles.approach}>
-            Latest history: {history[0].ownerName} · {history[0].serviceName} · {history[0].status}
-          </Text> : null}
         </View>
 
         <View style={styles.sectionHeader}>
@@ -174,8 +161,6 @@ export function SitterHomeScreen() {
               }
             />
           </View> : sitter.coverage ? <Text style={styles.approach}>Service coverage: {sitter.coverage}</Text> : null}
-          <Text style={styles.smallHeading}>Profile service summaries</Text>
-          <Text style={styles.approach}>Current provider-managed prices and add-ons are in Services & pricing.</Text>
           {sitter.services.map((service) => (
             <View key={service.name} style={styles.service}>
               <View style={styles.serviceCopy}>
@@ -192,7 +177,6 @@ export function SitterHomeScreen() {
 
         <Text style={styles.sectionTitle}>Manage care</Text>
         <Action icon="list-outline" title="Services & pricing"
-          detail="Manage your provider catalog and service-specific fees"
           onPress={() => router.push("/sitters/services")} />
         {error && (
           <View style={styles.errorBox}>
@@ -212,26 +196,16 @@ export function SitterHomeScreen() {
         <Action
           icon="mail-outline"
           title="Booking requests"
-          detail={
-            isReady
-              ? `${pending.length} ${pending.length === 1 ? "request" : "requests"} waiting for a response`
-              : "Review requests from pet owners"
-          }
           onPress={() => router.push("/sitters/inbox")}
         />
         <Action
           icon="calendar-outline"
           title={sitter.providerClassification === "organization" ? "Booking calendar" : "Availability"}
-          detail={sitter.providerClassification === "organization" ? "Requests, reservations, and history" : schedule}
           onPress={() => router.push("/sitters/calendar")}
         />
-        <Text style={styles.localNote}>
-          {isBackendConfigured
-            ? sitter.providerClassification === "organization"
-              ? "Your organization profile and provider-level requests sync with this account. Individual sitter assignment stays with your organization."
-              : "Your listing, calendar, and requests sync with your account. Petsy checks for new requests while the app is open."
-            : "Listing changes and requests are currently stored on this device."}
-        </Text>
+        {sitter.providerClassification === "organization" ? <Text style={styles.localNote}>
+          Individual sitter assignment is managed by your organization.
+        </Text> : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -253,7 +227,7 @@ function Action({
 }: {
   icon: "mail-outline" | "calendar-outline" | "list-outline";
   title: string;
-  detail: string;
+  detail?: string;
   onPress: () => void;
 }) {
   return (
@@ -267,7 +241,7 @@ function Action({
       </View>
       <View style={styles.actionCopy}>
         <Text style={styles.actionTitle}>{title}</Text>
-        <Text style={styles.actionDetail}>{detail}</Text>
+        {detail ? <Text style={styles.actionDetail}>{detail}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={19} color={colors.primary} />
     </Pressable>
@@ -303,7 +277,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.secondary,
     borderWidth: 1,
-    borderColor: colors.text,
+    borderColor: colors.border,
     borderRadius: radius.card,
     padding: spacing.lg,
   },
@@ -357,7 +331,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fontFamily.extrabold,
     fontSize: 19,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
   editLink: {
     minHeight: 44,
@@ -376,7 +350,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.card,
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   body: {
     color: colors.text,
@@ -438,12 +412,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: 76,
+    minHeight: 60,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.card,
-    padding: spacing.md,
+    padding: spacing.sm,
   },
   pressed: { opacity: 0.75 },
   actionIcon: {

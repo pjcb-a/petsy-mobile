@@ -17,7 +17,7 @@ Set-Location ..
 
 ## 2. Start local Supabase
 
-In `supabase/config.jsonc` (or `config.toml` on an older CLI), set the Auth site URL to `http://localhost:8082` and add `http://localhost:8082/auth/callback` to the redirect allow-list. Add `petsy://auth/callback` when testing native authentication. This matches the app's web port and callback path. Start or restart the stack after changing its config.
+In `supabase/config.jsonc` (or `config.toml` on an older CLI), set the Auth site URL to `http://localhost:8083` and allow both `http://localhost:8083/auth/callback` and `http://localhost:8082/auth/callback`. Add `petsy://auth/callback` when testing native authentication. Start or restart the stack after changing its config.
 
 For a new checkout without a Supabase config, run `npx supabase init` once. Then:
 
@@ -30,7 +30,7 @@ Record the **local** API URL, database URL, publishable key, and secret key show
 
 ## 3. Apply the schema to the local database
 
-Open the **local** Studio URL and choose **SQL Editor → New query**. On a fresh local database, run the complete contents of `backend/migrations/0001_*.sql` through `0025_*.sql`, one file at a time in numeric order. Stop on any error and inspect it before continuing. The repository stores these files in `backend/migrations`, so `supabase start` does not apply them through the CLI migration directory. Do not run `db push` or a remote reset as part of local setup. The [migration runbook](supabase-migration-runbook.md) lists `0015`–`0025` and the verification queries.
+Open the **local** Studio URL and choose **SQL Editor → New query**. On a fresh local database, apply every SQL file in `backend/migrations` in filename order, stopping on any error. The current set runs through `0032`; apply both distinct `0031_*.sql` files after `0030` and before `0032`. The repository stores these files outside Supabase CLI’s migration directory, so `supabase start` does not apply them or track their history. On an existing local database, inspect its objects before applying files; do not blindly replay migrations. Do not run `db push` or a remote reset as part of local setup. The [migration runbook](supabase-migration-runbook.md) lists the V2 order and verification queries.
 
 ## 4. Configure the API and frontend
 
@@ -43,8 +43,8 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_PUBLISHABLE_KEY=<local publishable key>
 PORT=3001
-CORS_ORIGINS=http://localhost:8082
-APP_BASE_URL=http://localhost:8082
+CORS_ORIGINS=http://localhost:8082,http://localhost:8083
+APP_BASE_URL=http://localhost:8083
 ```
 
 Root `.env.local` needs:
@@ -84,7 +84,20 @@ Check `http://localhost:3001/health`. It should return an OK response after the 
 npm run web
 ```
 
-Open `http://localhost:8082`. Sign in with the local demo accounts and check role-specific access, provider visibility, and the pending applicant restriction. Local Mailpit at `http://127.0.0.1:54324` captures test emails when enabled. For a physical phone, `localhost` points to the phone; configure reachable LAN addresses and Auth redirects for both the API and Supabase before device testing. [Expo development guide](https://docs.expo.dev/get-started/start-developing/).
+Open `http://localhost:8083`. Sign in with the local demo accounts and check role-specific access, provider visibility, and the pending applicant restriction. Local Mailpit at `http://127.0.0.1:54324` captures test emails when enabled. For a physical phone, `localhost` points to the phone; configure reachable LAN addresses and Auth redirects for both the API and Supabase before device testing. [Expo development guide](https://docs.expo.dev/get-started/start-developing/).
+
+For a production-style static web preview, use `npm run web:preview` instead. It exports the configured static routes to `dist/` and serves that build at `http://localhost:8083`; `npm run web:build` creates the same export without starting the server. The preview still needs the API and Supabase services from the local setup above for sign-in and live data.
+
+## Use the main deployment from local web
+
+To browse the same live listings and use the main Supabase Auth project without a local database, set the root `.env.local` to the hosted Supabase URL and publishable key, and set `EXPO_PUBLIC_API_URL=http://localhost:3001`. Start the loopback-only API proxy and Expo web in separate terminals:
+
+```powershell
+npm run api:main
+npm run web
+```
+
+The proxy forwards API requests to the main hosted Petsy API. It does not connect to Docker or PostgreSQL. Requests made from this local app use live deployment data and can create or change live records, so use the local site as you would the main site. Do not start the local Express API for this mode.
 
 ## 7. Development checks and shutdown
 

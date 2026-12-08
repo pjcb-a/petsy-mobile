@@ -51,7 +51,10 @@
     "start": "expo start --port 8082",
     "android": "expo start --android --port 8082",
     "ios": "expo start --ios --port 8082",
-    "web": "expo start --web --port 8082",
+    "web": "expo start --web --port 8083",
+    "web:build": "expo export --platform web",
+    "web:preview": "expo export --platform web && expo serve --port 8083",
+    "api:main": "node scripts/main-api-proxy.mjs",
     "lint": "expo lint"
   },
   "private": true,
