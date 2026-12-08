@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PetsyLogo } from "@/components/branding/PetsyLogo";
+import { MotionPressable } from "@/components/ui/MotionPressable";
 import { useScreenSafeAreaEdges, useUtilityHeaderVisible } from "@/components/navigation/useUtilityHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -37,8 +39,10 @@ export function VisitorHomeScreen() {
       {!sittersReady ? <LoadingState compact label="Loading sitters…" /> : sittersError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{sittersError}</Text><Pressable accessibilityRole="button" onPress={() => { void retrySitters(); }}><Text style={styles.seeAllText}>Retry sitters</Text></Pressable></View> : sitters[0] ? <SitterCard sitter={sitters[0]} /> : <EmptyState compact icon="paw-outline" title="No sitters yet" description={isBackendConfigured ? "Sitter profiles will appear here when members publish them." : "Sitter profiles saved on this device will appear here."} />}
       <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Pet businesses</Text><Pressable accessibilityRole="button" onPress={() => router.push("/stores")} style={styles.seeAll}><Text style={styles.seeAllText}>See all</Text><Ionicons name="arrow-forward" color={colors.primary} size={16} /></Pressable></View>
       {!businessesReady ? <LoadingState compact label="Loading businesses…" /> : businessesError ? <View style={styles.loadError}><Text accessibilityRole="alert" style={styles.subtitle}>{businessesError}</Text><Pressable accessibilityRole="button" onPress={() => { void retryBusinesses(); }}><Text style={styles.seeAllText}>Retry businesses</Text></Pressable></View> : businesses[0] ? <BusinessCard business={businesses[0]} /> : <EmptyState compact icon="storefront-outline" title="No businesses yet" description={isBackendConfigured ? "Admin-managed business listings will appear here." : "Business profiles saved on this device will appear here."} />}
-      <Pressable accessibilityRole="button" onPress={() => router.push("/about")} style={styles.landingLink}><Ionicons name="information-circle-outline" size={16} color={colors.primary} /><Text style={styles.seeAllText}>About Petsy</Text></Pressable>
-      {!user ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)} style={styles.landingLink}><Ionicons name="briefcase-outline" size={16} color={colors.primary} /><Text style={styles.seeAllText}>Become a provider</Text></Pressable> : null}
+      <View style={styles.footerLinks}>
+        <FooterLink label="About Petsy" icon="information-circle-outline" onPress={() => router.push("/about")} />
+        {!user ? <FooterLink label="Become a provider" icon="briefcase-outline" onPress={() => router.push("/providers" as Href)} /> : null}
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -62,5 +66,48 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 21 },
   seeAll: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.xs },
   seeAllText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 13 },
-  landingLink: { alignSelf: "flex-start", marginTop: spacing.xxxl, minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  footerLinks: {
+    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  footerLink: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    marginLeft: -spacing.sm,
+    borderRadius: radius.input,
+  },
+  footerLinkHighlighted: { backgroundColor: colors.primarySoft },
+  footerLinkText: { color: colors.textMuted, fontFamily: fontFamily.medium, fontSize: 13 },
+  footerLinkTextHighlighted: { color: colors.primary, textDecorationLine: "underline" },
 });
+
+function FooterLink({ label, icon, onPress }: {
+  label: string;
+  icon: "information-circle-outline" | "briefcase-outline";
+  onPress: () => void;
+}) {
+  const [highlighted, setHighlighted] = useState(false);
+  return <MotionPressable
+    accessibilityRole="link"
+    accessibilityLabel={label}
+    onPress={onPress}
+    onHoverIn={() => setHighlighted(true)}
+    onHoverOut={() => setHighlighted(false)}
+    onFocus={() => setHighlighted(true)}
+    onBlur={() => setHighlighted(false)}
+    hoverScale={1.02}
+    style={[styles.footerLink, highlighted && styles.footerLinkHighlighted]}
+  >
+    <Ionicons name={icon} size={16} color={highlighted ? colors.primary : colors.textMuted} />
+    <Text style={[styles.footerLinkText, highlighted && styles.footerLinkTextHighlighted]}>{label}</Text>
+  </MotionPressable>;
+}
