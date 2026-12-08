@@ -349,7 +349,7 @@ export function AvailabilityCalendar({
                 }}
                 style={styles.editButton}
               >
-                <Text style={styles.editButtonText}>Clear selection</Text>
+                <Text style={styles.editButtonText}>Unselect all</Text>
               </Pressable> : null}
             </View>
           ) : null}

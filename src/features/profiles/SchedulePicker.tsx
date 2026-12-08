@@ -91,6 +91,11 @@ export function SchedulePicker({
     onChange({ ...value, dates: [...new Set([...value.dates, ...dates])].sort() });
   }
 
+  function clearDates() {
+    setFocusedDate(null);
+    onChange({ ...value, dates: [] });
+  }
+
   return (
     <View style={styles.wrapper}>
       <Text style={styles.help}>
@@ -202,6 +207,15 @@ export function SchedulePicker({
               style={styles.weekAction}
             >
               <Text style={styles.weekActionText}>Select this week</Text>
+            </Pressable>
+          ) : null}
+          {value.dates.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={clearDates}
+              style={styles.weekAction}
+            >
+              <Text style={styles.weekActionText}>Unselect all</Text>
             </Pressable>
           ) : null}
         </View>

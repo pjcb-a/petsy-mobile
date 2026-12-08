@@ -48,13 +48,22 @@ const options = [
   { name: "Wedding Pet Handler", unit: "visit" },
 ] as const;
 type ServiceName = (typeof options)[number]["name"];
-const defaultStartingPrices: Record<ServiceName, number> = {
-  "Dog Walking & Outings": 500,
-  "Vet Runs & Grooming Companion": 500,
-  "Overnight-Pet Sitting": 1200,
-  "Stay-in Pet Sitting": 500,
-  "Wedding Pet Handler": 500,
+type CatalogAddOnDisplay = {
+  enabled: boolean;
+  name: string;
+  price: string;
 };
+const catalogAddOnOptions: Omit<CatalogAddOnDisplay, "enabled" | "price">[] = [
+  {
+    name: "Medication care",
+  },
+  {
+    name: "Pet taxi (within Daet)",
+  },
+  {
+    name: "Overtime (per hour)",
+  },
+];
 type ServiceDraft = { enabled: boolean; price: string; description: string;
   durationMinutes: string; durationOptions: number[]; scheduling?: CareService["scheduling"] };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
@@ -95,7 +104,7 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
     const service = find(name);
     return {
       enabled: !!service,
-      price: service ? String(service.price) : String(defaultStartingPrices[name]),
+      price: service ? String(service.price) : "",
       description: service?.description ?? "",
       durationMinutes: service?.scheduling?.durationMinutes === undefined ? ""
         : String(service.scheduling.durationMinutes),
@@ -245,6 +254,9 @@ function ReadySitterProfileForm({
   const [services, setServices] = useState<ServiceDrafts>(() =>
     draftServices(source ?? null),
   );
+  const [addOns, setAddOns] = useState<CatalogAddOnDisplay[]>(() =>
+    catalogAddOnOptions.map((option) => ({ ...option, enabled: false, price: "" })),
+  );
   const overnightDraft = services["Overnight-Pet Sitting"];
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
@@ -293,6 +305,12 @@ function ReadySitterProfileForm({
       ...current,
       [serviceName]: { ...current[serviceName], ...change },
     }));
+    setErrors({});
+  }
+
+  function changeAddOn(name: string, change: Partial<CatalogAddOnDisplay>) {
+    setAddOns((current) => current.map((addOn) =>
+      addOn.name === name ? { ...addOn, ...change } : addOn));
     setErrors({});
   }
 
@@ -694,6 +712,39 @@ function ReadySitterProfileForm({
         )}
       </View>
 
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Add-ons and extras</Text>
+        <Text style={styles.help}>
+          Choose the extras you offer and set your own price.
+        </Text>
+        {addOns.map((addOn) => (
+          <View key={addOn.name} style={styles.addOnBlock}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: addOn.enabled }}
+              onPress={() => changeAddOn(addOn.name, { enabled: !addOn.enabled })}
+              style={styles.serviceToggle}
+            >
+              <Ionicons
+                name={addOn.enabled ? "checkbox" : "square-outline"}
+                size={25}
+                color={colors.primary}
+              />
+              <Text style={styles.addOnName}>{addOn.name}</Text>
+            </Pressable>
+            {addOn.enabled ? <Field
+              label="Your price (₱)"
+              value={addOn.price}
+              onChange={(value) => changeAddOn(addOn.name, {
+                price: value.replace(/\D/g, "").slice(0, 6),
+              })}
+              placeholder="Enter your rate"
+              keyboardType="number-pad"
+            /> : null}
+          </View>
+        ))}
+      </View>
+
       {!organization ? <View style={styles.section}>
         <SchedulePicker
           value={schedule}
@@ -994,6 +1045,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   serviceFields: { paddingLeft: spacing.md, gap: spacing.md },
+  addOnBlock: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+    gap: spacing.xs,
+  },
+  addOnName: { flex: 1, color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 15 },
   error: {
     color: colors.error,
     fontFamily: fontFamily.regular,
