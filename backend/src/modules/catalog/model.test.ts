@@ -29,28 +29,35 @@ test("catalog booking entry requires an active whole-peso fixed rate and matchin
 
 const copy = () => structuredClone(petNannyCatalogFixture);
 
-test("mock Pet Nanny catalog preserves five services, five extras, and unresolved charges", () => {
+test("mock Pet Nanny catalog preserves the five services and configured values", () => {
   const catalog = copy();
   assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
   assert.equal(catalog.services.length, 5);
-  assert.equal(catalog.addOns.length, 5);
+  assert.equal(catalog.addOns.length, 54);
   assert.equal(catalog.services.every((service) => !service.active && service.chargeBasis === null), true);
-  assert.equal(catalog.addOns.every((addOn) => !addOn.active && addOn.serviceIds.length === 0), true);
-  assert.deepEqual(catalog.services[2].advertisedPrice,
+  assert.equal(catalog.addOns.every((addOn) => !addOn.active), true);
+  assert.equal(catalog.addOns.some((addOn) => addOn.serviceIds.length > 0), true);
+  assert.deepEqual(catalog.services[3].advertisedPrice,
     { method: "starting", fromCentavos: 120000 });
-  assert.equal(catalog.services[2].durationOptions.length, 2);
+  assert.deepEqual(catalog.services[3].durationOptions, [{ value: 24, unit: "hour" }]);
 });
 
 test("mock Pet Nanny catalog records the supplied dog size price differences", () => {
   const catalog = copy();
   assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
     service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.amountCentavos : null)),
-  [[0, 10000, 20000, 35000], [0, 15000, 30000, 50000], [0, 10000, 20000, 50000]]);
+  [[0, 10000, 20000, 30000], [0, 15000, 30000, 50000], [0, 10000, 20000, 35000]]);
   assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
     service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.billingBasis : null)),
-  [[ ["pet"], ["pet"], ["pet"], ["pet"] ],
+  [[ ["visit"], ["visit"], ["visit"], ["visit"] ],
     [ ["visit"], ["visit"], ["visit"], ["visit"] ],
-    [ ["night"], ["night"], ["night"], ["night"] ]]);
+    [ ["visit"], ["visit"], ["visit"], ["visit"] ]]);
+  assert.deepEqual(catalog.services.map((service) => service.advertisedPrice?.method === "starting"
+    ? service.advertisedPrice.fromCentavos : null), [35000, 70000, 50000, 120000, 50000]);
+  assert.deepEqual(catalog.addOns.find((addOn) => addOn.name === "Additional dog per walking session (Small)")?.advertisedPrice,
+    { method: "fixed", amountCentavos: 15000 });
+  assert.deepEqual(catalog.addOns.find((addOn) => addOn.name === "Wedding-handler overtime: additional hour (XL/Giant)")?.advertisedPrice,
+    { method: "fixed", amountCentavos: 80000 });
 });
 
 test("catalog rejects invalid ranges, units, ownership, and add-on applicability", () => {
