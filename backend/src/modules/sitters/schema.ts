@@ -73,12 +73,27 @@ export const serviceSchedulingSchema = z.object({
 
 export type ServiceScheduling = z.infer<typeof serviceSchedulingSchema>;
 
+const sizePricing = z.object({
+  Small: z.number().int().positive().max(100000),
+  Medium: z.number().int().positive().max(100000),
+  Large: z.number().int().positive().max(100000),
+  "XL/Giant": z.number().int().positive().max(100000),
+});
+const additionalPricingOptionsSchema = z.object({
+  sizeRates: sizePricing,
+  additionalDogRates: sizePricing.optional(),
+  additionalCatRate: z.number().int().positive().max(100000).optional(),
+  overtimeRates: z.array(z.object({ label: z.string().trim().min(1).max(80),
+    amount: z.number().int().positive().max(100000), unit: z.enum(["minute", "hour"]) })).max(8),
+});
+
 const service = z.object({
   name: sitterServiceNameSchema,
   description: z.string().trim().max(120),
   price: z.number().int().min(1).max(100000),
   unit: z.enum(["pet", "visit", "walk", "night"]),
   scheduling: serviceSchedulingSchema.optional(),
+  additionalPricing: additionalPricingOptionsSchema.optional(),
 }).superRefine((value, context) => {
   if (value.unit !== units[value.name] ||
     (value.name !== "Overnight care" && value.scheduling?.overnightAvailability))

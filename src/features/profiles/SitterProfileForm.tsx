@@ -25,7 +25,7 @@ import { WeeklyAvailabilityEditor } from "@/features/availability/WeeklyAvailabi
 import { hasValidWeeklySchedule } from "@/features/availability/weeklySchedule";
 import { useRole } from "@/features/roles/RoleStore";
 import { CURRENT_SITTER_ID } from "@/features/sitters/localSitter";
-import type { CareService } from "@/features/sitters/model";
+import { PET_SIZE_LABELS, type AdditionalPricingOptions, type CareService, type PetSizeLabel } from "@/features/sitters/model";
 import { isBackendConfigured } from "@/lib/backendConfig";
 import { colors, fontFamily, layout, radius, spacing } from "@/styles/global";
 import { isValidEmail } from "./email";
@@ -41,31 +41,50 @@ import {
 import { emptySchedule, SchedulePicker } from "./SchedulePicker";
 
 const options = [
-  { name: "Dog Walking & Outings", unit: "pet" },
-  { name: "Vet Runs & Grooming Companion", unit: "visit" },
-  { name: "Overnight-Pet Sitting", unit: "night" },
-  { name: "Stay-in Pet Sitting", unit: "pet" },
-  { name: "Wedding Pet Handler", unit: "visit" },
+  { name: "Dog Walking & Outings", label: "Dog walking & Outings", unit: "pet", defaultPrice: 350, defaultDuration: 30 },
+  { name: "Vet Runs & Grooming Companion", label: "Vet Runs & Grooming", unit: "visit", defaultPrice: 700, defaultDuration: 120 },
+  { name: "Overnight-Pet Sitting", label: "Overnight Pet sitting", unit: "night", defaultPrice: 1200, defaultDuration: 1440 },
+  { name: "Drop-in visits", label: "Home visit Pet sitting", unit: "visit", defaultPrice: 500, defaultDuration: 60 },
+  { name: "Wedding Pet Handler", label: "Wedding Pet Handler", unit: "visit", defaultPrice: 500, defaultDuration: 180 },
 ] as const;
 type ServiceName = (typeof options)[number]["name"];
+const pricing = (sizeRates: [number, number, number, number], additionalDogRates: [number, number, number, number],
+  overtimeRates: AdditionalPricingOptions["overtimeRates"], additionalCatRate?: number): AdditionalPricingOptions => ({
+  sizeRates: Object.fromEntries(PET_SIZE_LABELS.map((label, index) => [label, sizeRates[index]])) as AdditionalPricingOptions["sizeRates"],
+  additionalDogRates: Object.fromEntries(PET_SIZE_LABELS.map((label, index) => [label, additionalDogRates[index]])) as AdditionalPricingOptions["additionalDogRates"],
+  ...(additionalCatRate ? { additionalCatRate } : {}), overtimeRates,
+});
+const pricingPresets: Record<ServiceName, AdditionalPricingOptions> = {
+  "Dog Walking & Outings": pricing([350, 450, 550, 650], [150, 200, 250, 350],
+    [{ label: "Additional 15 minutes", amount: 100, unit: "minute" }, { label: "Additional 30 minutes", amount: 150, unit: "minute" }]),
+  "Vet Runs & Grooming Companion": pricing([700, 850, 1000, 1200], [250, 350, 450, 600],
+    [{ label: "Additional hour", amount: 150, unit: "hour" }]),
+  "Overnight-Pet Sitting": pricing([1200, 1400, 1600, 1800], [250, 350, 450, 600],
+    [{ label: "Additional hour beyond checkout", amount: 200, unit: "hour" }], 200),
+  "Drop-in visits": pricing([500, 600, 700, 850], [150, 200, 300, 400],
+    [{ label: "Additional 30 minutes", amount: 150, unit: "minute" }, { label: "Additional 60 minutes", amount: 250, unit: "minute" }], 100),
+  "Wedding Pet Handler": pricing([500, 600, 700, 800], [150, 200, 300, 400],
+    PET_SIZE_LABELS.map((label, index) => ({ label: `${label} additional hour`, amount: [500, 600, 700, 800][index], unit: "hour" as const }))),
+};
+const clonePricing = (value: AdditionalPricingOptions): AdditionalPricingOptions => ({
+  sizeRates: { ...value.sizeRates },
+  additionalDogRates: value.additionalDogRates ? { ...value.additionalDogRates } : undefined,
+  additionalCatRate: value.additionalCatRate,
+  overtimeRates: value.overtimeRates.map((rate) => ({ ...rate })),
+});
 type CatalogAddOnDisplay = {
   enabled: boolean;
   name: string;
   price: string;
 };
-const catalogAddOnOptions: Omit<CatalogAddOnDisplay, "enabled" | "price">[] = [
-  {
-    name: "Medication care",
-  },
-  {
-    name: "Pet taxi (within Daet)",
-  },
-  {
-    name: "Overtime (per hour)",
-  },
+const catalogAddOnOptions: { name: string; defaultPrice: string }[] = [
+  { name: "Medication care", defaultPrice: "150" },
+  { name: "Premium add-ons", defaultPrice: "200" },
+  { name: "Meet & Greet", defaultPrice: "500" },
 ];
 type ServiceDraft = { enabled: boolean; price: string; description: string;
-  durationMinutes: string; durationOptions: number[]; scheduling?: CareService["scheduling"] };
+  durationMinutes: string; durationOptions: number[]; additionalPricing: AdditionalPricingOptions;
+  scheduling?: CareService["scheduling"] };
 type ServiceDrafts = Record<ServiceName, ServiceDraft>;
 const experienceOptions: PetOption[] = [
   { label: "Less than 1 year", value: "0" },
@@ -102,16 +121,15 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
     initial?.listing?.services.find((service) => service.name === name);
   const draft = (name: ServiceName): ServiceDraft => {
     const service = find(name);
+    const option = options.find((item) => item.name === name)!;
     return {
       enabled: !!service,
-      price: service ? String(service.price) : "",
+      price: service ? String(service.price) : String(option.defaultPrice),
       description: service?.description ?? "",
       durationMinutes: service?.scheduling?.durationMinutes === undefined ? ""
-        : String(service.scheduling.durationMinutes),
-      durationOptions: name === "Overnight-Pet Sitting"
-        ? service?.scheduling?.durationOptions ??
-          (service?.scheduling?.durationMinutes ? [service.scheduling.durationMinutes] : [720])
-        : [],
+        : String(option.defaultDuration),
+      durationOptions: name === "Overnight-Pet Sitting" ? [1440] : [],
+      additionalPricing: service?.additionalPricing ? clonePricing(service.additionalPricing) : clonePricing(pricingPresets[name]),
       scheduling: service?.scheduling,
     };
   };
@@ -119,7 +137,7 @@ function draftServices(initial: SitterProfile | null): ServiceDrafts {
     "Dog Walking & Outings": draft("Dog Walking & Outings"),
     "Vet Runs & Grooming Companion": draft("Vet Runs & Grooming Companion"),
     "Overnight-Pet Sitting": draft("Overnight-Pet Sitting"),
-    "Stay-in Pet Sitting": draft("Stay-in Pet Sitting"),
+    "Drop-in visits": draft("Drop-in visits"),
     "Wedding Pet Handler": draft("Wedding Pet Handler"),
   };
 }
@@ -255,7 +273,7 @@ function ReadySitterProfileForm({
     draftServices(source ?? null),
   );
   const [addOns, setAddOns] = useState<CatalogAddOnDisplay[]>(() =>
-    catalogAddOnOptions.map((option) => ({ ...option, enabled: false, price: "" })),
+    catalogAddOnOptions.map((option) => ({ name: option.name, enabled: false, price: option.defaultPrice })),
   );
   const overnightDraft = services["Overnight-Pet Sitting"];
   const [schedule, setSchedule] = useState<Schedule>(savedSchedule);
@@ -392,6 +410,19 @@ function ReadySitterProfileForm({
       if (!Number.isInteger(price) || price < 1 || price > 100000)
         nextErrors[`${option.name}-price`] =
           "Enter a whole-peso rate from ₱1 to ₱100,000.";
+      const pricingOptions = { ...clonePricing(draft.additionalPricing),
+        sizeRates: { ...draft.additionalPricing.sizeRates, Small: price } };
+      const sizeRatesValid = PET_SIZE_LABELS.every((label) => Number.isInteger(pricingOptions.sizeRates[label]) &&
+        pricingOptions.sizeRates[label] > 0 && pricingOptions.sizeRates[label] <= 100000);
+      const additionalDogRates = pricingOptions.additionalDogRates;
+      const additionalDogRatesValid = !additionalDogRates || PET_SIZE_LABELS.every((label) =>
+        Number.isInteger(additionalDogRates[label]) && additionalDogRates[label] > 0 &&
+        additionalDogRates[label] <= 100000);
+      if (!sizeRatesValid || !additionalDogRatesValid ||
+          (pricingOptions.additionalCatRate !== undefined &&
+            (!Number.isInteger(pricingOptions.additionalCatRate) || pricingOptions.additionalCatRate <= 0 || pricingOptions.additionalCatRate > 100000)) ||
+          pricingOptions.overtimeRates.some((rate) => !Number.isInteger(rate.amount) || rate.amount <= 0 || rate.amount > 100000))
+        nextErrors[`${option.name}-pricing`] = "Enter valid additional pricing amounts.";
       if (draft.description.trim().length > 120)
         nextErrors[`${option.name}-description`] =
           "Keep this service description under 120 characters.";
@@ -401,8 +432,8 @@ function ReadySitterProfileForm({
         (!Number.isInteger(duration) || duration < 1 || duration > 1440))
         nextErrors[`${option.name}-duration`] = "Enter a duration from 1 to 1,440 minutes.";
       if (option.name === "Overnight-Pet Sitting" &&
-          (!draft.durationOptions.length || draft.durationOptions.some((value) => ![720, 1440].includes(value))))
-        nextErrors[`${option.name}-duration`] = "Choose a 12-hour or 24-hour duration.";
+          (!draft.durationOptions.length || draft.durationOptions.some((value) => value !== 1440)))
+        nextErrors[`${option.name}-duration`] = "Choose the 24-hour duration.";
       const scheduling = { ...draft.scheduling };
       if (option.name !== "Overnight-Pet Sitting") {
         if (durationText) scheduling.durationMinutes = duration;
@@ -418,6 +449,7 @@ function ReadySitterProfileForm({
         unit: option.unit,
         description: draft.description.trim(),
         price,
+        additionalPricing: pricingOptions,
         ...(Object.keys(scheduling).length ? { scheduling } : {}),
       };
     });
@@ -618,21 +650,12 @@ function ReadySitterProfileForm({
           />
           <View style={styles.switchCopy}>
             <Text style={styles.label}>Offer a meet-and-greet</Text>
-            <Text style={styles.help}>
-              Owners can request an introduction before booking.
-            </Text>
           </View>
         </Pressable>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Services and rates</Text>
-        <Text style={styles.help}>
-          Choose the care you offer and set your own price in Philippine pesos.
-        </Text>
-        <Text style={styles.help}>
-          Appointments start every hour. Petsy allows one sitter reservation per date, regardless of pet capacity.
-        </Text>
         {options.map((option) => {
           const draft = services[option.name];
           return (
@@ -650,7 +673,7 @@ function ReadySitterProfileForm({
                   size={25}
                   color={colors.primary}
                 />
-                <Text style={styles.serviceName}>{option.name}</Text>
+                <Text style={styles.serviceName}>{option.label}</Text>
               </Pressable>
               {draft.enabled && (
                 <View style={styles.serviceFields}>
@@ -686,20 +709,13 @@ function ReadySitterProfileForm({
                       keyboardType="number-pad"
                       error={errors[`${option.name}-duration`]}
                     />
-                    <Text style={styles.help}>Leave blank to keep the existing 60-minute length.</Text>
                   </> : null}
-                  {option.name === "Overnight-Pet Sitting" && (<>
-                    <Text style={styles.help}>Choose the overnight service duration.</Text>
-                    <View style={styles.choiceRow}>
-                      {[{ label: "12-hour", value: "720" }, { label: "24-hour", value: "1440" }].map((choice) =>
-                        <Choice key={choice.value} label={choice.label}
-                          selected={draft.durationOptions.includes(Number(choice.value))}
-                          onPress={() => changeService(option.name, { durationOptions:
-                            draft.durationOptions.includes(Number(choice.value))
-                              ? draft.durationOptions.filter((value) => value !== Number(choice.value))
-                              : [...draft.durationOptions, Number(choice.value)] })} />)}
-                    </View>
-                  </>)}
+                  <AdditionalPricingEditor
+                    value={draft.additionalPricing}
+                    includeCat={option.name === "Drop-in visits" || option.name === "Overnight-Pet Sitting"}
+                    error={errors[`${option.name}-pricing`]}
+                    onChange={(additionalPricing) => changeService(option.name, { additionalPricing })}
+                  />
                 </View>
               )}
             </View>
@@ -714,9 +730,6 @@ function ReadySitterProfileForm({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Add-ons and extras</Text>
-        <Text style={styles.help}>
-          Choose the extras you offer and set your own price.
-        </Text>
         {addOns.map((addOn) => (
           <View key={addOn.name} style={styles.addOnBlock}>
             <Pressable
@@ -823,10 +836,7 @@ function ReadySitterProfileForm({
             {errors.schedule}
           </Text>
         )}
-      </View> : <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Scheduling</Text>
-        <Text style={styles.help}>You do not need to publish team availability. Customers request preferred dates and times, then your organization confirms or proposes a schedule.</Text>
-      </View>}
+      </View> : null}
       {saveError && (
         <Text accessibilityRole="alert" style={styles.error}>
           {saveError}
@@ -909,6 +919,82 @@ function Choice({
   );
 }
 
+function AdditionalPricingEditor({
+  value,
+  includeCat,
+  error,
+  onChange,
+}: {
+  value: AdditionalPricingOptions;
+  includeCat: boolean;
+  error?: string;
+  onChange: (value: AdditionalPricingOptions) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [showBreedSize, setShowBreedSize] = useState(false);
+  const [showAdditionalPet, setShowAdditionalPet] = useState(false);
+  const [showOvertime, setShowOvertime] = useState(false);
+  const setSizeRate = (key: PetSizeLabel, field: "sizeRates" | "additionalDogRates", text: string) => {
+    const amount = Number(text.replace(/\D/g, "").slice(0, 6));
+    const current = value[field] ?? value.sizeRates;
+    onChange({ ...clonePricing(value), [field]: { ...current, [key]: amount } });
+  };
+  return <View style={styles.additionalPricing}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+      onPress={() => setExpanded((current) => !current)} style={styles.pricingToggle}>
+      <View style={styles.pricingToggleCopy}>
+        <Text style={styles.subsectionTitle}>Additional Pricing Options</Text>
+      </View>
+      <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={19} color={colors.primary} />
+    </Pressable>
+    {expanded ? <>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showBreedSize }}
+      onPress={() => setShowBreedSize((current) => !current)} style={styles.pricingCategoryToggle}>
+      <Text style={styles.label}>Breed size rates</Text>
+      <Ionicons name={showBreedSize ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+    </Pressable>
+    {showBreedSize ? <View style={styles.pricingCategory}>
+      <Text style={styles.help}>Base price by dog size (₱)</Text>
+      <Text style={styles.sameAsStarting}>Small: Same as starting price</Text>
+      {PET_SIZE_LABELS.filter((label) => label !== "Small").map((label) => <Field key={`base-${label}`} label={label}
+        value={String(value.sizeRates[label])}
+        onChange={(text) => setSizeRate(label, "sizeRates", text)}
+        placeholder="Enter amount" keyboardType="number-pad" />)}
+    </View> : null}
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAdditionalPet }}
+      onPress={() => setShowAdditionalPet((current) => !current)} style={styles.pricingCategoryToggle}>
+      <Text style={styles.label}>Additional pet rates</Text>
+      <Ionicons name={showAdditionalPet ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+    </Pressable>
+    {showAdditionalPet ? <View style={styles.pricingCategory}>
+      {value.additionalDogRates ? <>
+        <Text style={styles.help}>Additional dog price by size (₱)</Text>
+        {PET_SIZE_LABELS.map((label) => <Field key={`dog-${label}`} label={label}
+          value={String(value.additionalDogRates?.[label] ?? "")}
+          onChange={(text) => setSizeRate(label, "additionalDogRates", text)}
+          placeholder="Enter amount" keyboardType="number-pad" />)}
+      </> : null}
+      {includeCat ? <Field label="Additional cat price (₱)" value={String(value.additionalCatRate ?? "")}
+        onChange={(text) => onChange({ ...clonePricing(value), additionalCatRate: Number(text.replace(/\D/g, "").slice(0, 6)) })}
+        placeholder="Enter amount" keyboardType="number-pad" /> : null}
+    </View> : null}
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showOvertime }}
+      onPress={() => setShowOvertime((current) => !current)} style={styles.pricingCategoryToggle}>
+      <Text style={styles.label}>Overtime rates</Text>
+      <Ionicons name={showOvertime ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+    </Pressable>
+    {showOvertime ? <View style={styles.pricingCategory}>
+      {value.overtimeRates.map((rate, index) => <Field key={`${rate.label}-${index}`} label={`${rate.label} (₱)`}
+        value={String(rate.amount)}
+        onChange={(text) => { const overtimeRates = value.overtimeRates.map((item, itemIndex) => itemIndex === index
+          ? { ...item, amount: Number(text.replace(/\D/g, "").slice(0, 6)) } : item); onChange({ ...clonePricing(value), overtimeRates }); }}
+        placeholder="Enter amount" keyboardType="number-pad" />)}
+    </View> : null}
+    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+    </> : null}
+  </View>;
+}
+
 const styles = StyleSheet.create({
   back: {
     alignSelf: "flex-start",
@@ -952,6 +1038,14 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: spacing.lg,
   },
+  additionalPricing: { backgroundColor: colors.background, borderRadius: radius.input, padding: spacing.md, gap: spacing.md },
+  pricingToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  pricingToggleCopy: { flex: 1, gap: spacing.xs },
+  pricingCategoryToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  pricingCategory: { gap: spacing.sm },
+  sameAsStarting: { color: colors.textMuted, fontFamily: fontFamily.semibold, fontSize: 13 },
+  subsectionTitle: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 16 },
   sectionTitle: {
     color: colors.text,
     fontFamily: fontFamily.extrabold,

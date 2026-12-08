@@ -18,6 +18,7 @@ import { DOG_BANDS, advertisedPriceText, pesosText, type CatalogAddOn, type Cata
 
 type Editing = { kind: "service"; item: CatalogService } | { kind: "addOn"; item: CatalogAddOn } | null;
 type Pending = { next: ProviderCatalog; editing: Editing; expectedVersion: number };
+const offeredAddOnNames = new Set(["Medication care", "Premium add-ons", "Meet & Greet"]);
 
 export function ServicesScreen() {
   const { accountId, providerClassification } = useRole();
@@ -34,6 +35,8 @@ export function ServicesScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const offeredAddOns = catalog?.addOns.filter((addOn) => offeredAddOnNames.has(addOn.name)) ?? [];
+  const additionalPricingAddOns = catalog?.addOns.filter((addOn) => !offeredAddOnNames.has(addOn.name)) ?? [];
 
   const load = useCallback(async () => {
     if (!accountId) return;
@@ -243,8 +246,8 @@ export function ServicesScreen() {
             <Text style={styles.link}>Edit service</Text>
           </Pressable>)}
           <View style={styles.between}><View style={styles.sectionTitleCopy}>
-            <Text style={styles.heading}>Dog size rules</Text>
-            <Text style={styles.help}>Use the approved weight bands when setting dog-specific fees.</Text>
+            <Text style={styles.heading}>Additional Pricing Options</Text>
+            <Text style={styles.help}>Adjust dog-size pricing, additional-pet fees, and service-specific overtime rates.</Text>
           </View>
             {!catalog.sizePolicies.some((policy) => policy.petType === "Dog") ?
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void enableDogPolicy(); }} style={styles.addButton}>
@@ -257,25 +260,36 @@ export function ServicesScreen() {
                 <Text style={styles.bandName}>{band.label}</Text>
                 <Text style={styles.help}>&gt;{band.minKg} kg{band.maxKg === null ? " and up" : ` through ${band.maxKg} kg`}</Text>
               </View>)}
-              <Text style={styles.bandNote}>Set any additional fee separately within each service.</Text>
+              <Text style={styles.bandNote}>Open a service above to adjust its size fees, or edit an overtime add-on below.</Text>
             </View>)}
+          {additionalPricingAddOns.length ? <View style={styles.card}>
+            <Text style={styles.heading}>Service-specific pricing</Text>
+            <Text style={styles.help}>Additional-dog, additional-cat, overtime, transportation, and assessment pricing is configured here, separately from the two offered add-ons.</Text>
+            {additionalPricingAddOns.map((addOn) => <Pressable key={addOn.id}
+              accessibilityRole="button" onPress={() => { setNotice(""); setEditing({ kind: "addOn", item: addOn }); }}
+              style={styles.pricingOptionRow}>
+              <View style={styles.sectionTitleCopy}><Text style={styles.cardTitle}>{addOn.name}</Text>
+                <Text style={styles.help}>{advertisedPriceText(addOn.advertisedPrice)}</Text></View>
+              <Text style={styles.link}>Edit</Text>
+            </Pressable>)}
+          </View> : null}
           <View style={styles.between}><View style={styles.sectionTitleCopy}>
-            <Text style={styles.heading}>Add-ons & extras</Text>
-            <Text style={styles.help}>Optional charges apply only to the services you select.</Text>
+            <Text style={styles.heading}>Add-ons offered</Text>
+            <Text style={styles.help}>Medication care, Premium add-ons, and Meet & Greet are offered as standard add-ons.</Text>
           </View>
-            {catalog.addOns.length ? <Pressable accessibilityRole="button" disabled={busy}
+            {offeredAddOns.length ? <Pressable accessibilityRole="button" disabled={busy}
               onPress={() => { void beginAddOn(); }} style={styles.addButton}>
               <Ionicons name="add" size={18} color={colors.primary} />
               <Text style={styles.addButtonText}>Add extra</Text>
             </Pressable> : null}</View>
-          {!catalog.addOns.length ? <View style={styles.emptyStateCompact}>
-            <Text style={styles.help}>No extras configured. Add-ons are never applied automatically.</Text>
+          {!offeredAddOns.length ? <View style={styles.emptyStateCompact}>
+            <Text style={styles.help}>No standard add-ons configured.</Text>
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void beginAddOn(); }} style={styles.addButton}>
               <Ionicons name="add" size={18} color={colors.primary} />
               <Text style={styles.addButtonText}>Add your first extra</Text>
             </Pressable>
           </View> : null}
-          {catalog.addOns.map((addOn) => <Pressable key={addOn.id} accessibilityRole="button"
+          {offeredAddOns.map((addOn) => <Pressable key={addOn.id} accessibilityRole="button"
             onPress={() => { setNotice(""); setEditing({ kind: "addOn", item: addOn }); }} style={styles.card}>
             <View style={styles.between}><Text style={styles.cardTitle}>{addOn.name}</Text>
               <Text style={addOn.active ? styles.active : styles.inactive}>{addOn.active ? "Active" : "Inactive"}</Text></View>
@@ -303,6 +317,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs, fontFamily: fontFamily.bold, fontSize: 12 },
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14, paddingVertical: spacing.xs },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md },
+  pricingOptionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    gap: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
   sectionTitleCopy: { flex: 1, gap: spacing.xs },
   card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1,
     borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },

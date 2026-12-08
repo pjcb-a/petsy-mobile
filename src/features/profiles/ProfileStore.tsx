@@ -14,7 +14,7 @@ import { removeBusinessImages, resolveBusinessImages, uploadBusinessImage } from
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest } from "@/lib/api";
 import { isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
-import type { CareService } from "@/features/sitters/model";
+import { PET_SIZE_LABELS, type AdditionalPricingOptions, type CareService } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -384,6 +384,26 @@ const serviceUnits: Record<string, CareService["unit"]> = {
   "Wedding Pet Handler": "visit",
 };
 
+function isAdditionalPricing(value: unknown): value is AdditionalPricingOptions {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const pricing = value as Record<string, unknown>;
+  const validSizePricing = (candidate: unknown) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+    const rates = candidate as Record<string, unknown>;
+    return PET_SIZE_LABELS.every((label) => Number.isInteger(rates[label]) && Number(rates[label]) > 0 && Number(rates[label]) <= 100000);
+  };
+  if (!validSizePricing(pricing.sizeRates) ||
+      (pricing.additionalDogRates !== undefined && !validSizePricing(pricing.additionalDogRates)) ||
+      (pricing.additionalCatRate !== undefined &&
+        (!Number.isInteger(pricing.additionalCatRate) || Number(pricing.additionalCatRate) <= 0 || Number(pricing.additionalCatRate) > 100000)) ||
+      !Array.isArray(pricing.overtimeRates) || pricing.overtimeRates.length > 8) return false;
+  return pricing.overtimeRates.every((rate) => rate && typeof rate === "object" && !Array.isArray(rate) &&
+    typeof (rate as Record<string, unknown>).label === "string" &&
+    ((rate as Record<string, unknown>).label as string).trim().length > 0 &&
+    Number.isInteger((rate as Record<string, unknown>).amount) && Number((rate as Record<string, unknown>).amount) > 0 &&
+    ((rate as Record<string, unknown>).unit === "minute" || (rate as Record<string, unknown>).unit === "hour"));
+}
+
 export function isSitterListing(value: unknown): value is SitterListing {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
@@ -443,6 +463,7 @@ export function isSitterListing(value: unknown): value is SitterListing {
       entry.description.length > 120
     )
       return false;
+    if (entry.additionalPricing !== undefined && !isAdditionalPricing(entry.additionalPricing)) return false;
     if (
       !Number.isInteger(entry.price) ||
       Number(entry.price) < 1 ||
