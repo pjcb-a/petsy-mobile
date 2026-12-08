@@ -95,6 +95,7 @@ export type Booking = BookingInput & {
   providerClassification?: "independent" | "organization";
   scheduleConfirmed?: boolean;
   quotationRequired?: boolean;
+  ownerQuoteState?: "review" | "approved" | "declined" | "revision_requested";
   requestedSchedule?: { dates: string[]; timePreference: string; timePreferences?: Record<string, string>;
     checkOutTime?: string; schedulingFlexibility?: "specific" | "flexible" };
   acceptedQuotation?: { quoteId: string; version: number; totalCentavos: number;

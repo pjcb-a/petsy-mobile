@@ -60,6 +60,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   let dateOverrides: { date: string; closed: boolean; range: null; overrideType: "custom";
     ranges: { start: string; end: string; overnight: boolean }[] }[] = [];
   const emailEvents: string[] = [];
+  const emailPaths = new Map<string, string>();
+  const quoteAlerts: { recipient: string; reference: string }[] = [];
   let collisionAtInsert = false;
   let failScheduleInsert = false;
   let transactionSnapshot: { bookings: Row[]; occupancy: Map<string, Set<string>>;
@@ -100,11 +102,16 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: [{ active_role: roles.get(values[0] as string) === "owner" ? "pet_owner" : "pet_sitter",
         migration_resolution_required: false }] };
     if (sql.includes("select public.petsy_provider_public_eligible"))
-      return { rows: [{ eligible: visible }] };
+      return { rows: [{ eligible: values[0] === sitterId && visible }] };
     if (sql.includes("select public.petsy_provider_workspace_eligible"))
       return { rows: [{ eligible: true }] };
     if (sql.includes("insert into public.petsy_email_outbox")) {
       emailEvents.push(values[0] as string);
+      emailPaths.set(String(values[0]), JSON.parse(String(values[2])).path);
+      return { rows: [] };
+    }
+    if (sql.includes("insert into public.petsy_notifications") && sql.includes("'booking_quoted'")) {
+      quoteAlerts.push({ recipient: String(values[0]), reference: String(values[1]) });
       return { rows: [] };
     }
     if (sql.includes("from public.petsy_owner_profiles profile")) {
@@ -220,7 +227,11 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
         count: visible.length.toString() }] };
     }
     if (sql.includes("where owner_id = $1 or sitter_id = $1"))
-      return { rows: bookings.filter((row) => row.owner_id === values[0] || row.sitter_id === values[0]) };
+      return { rows: bookings.filter((row) => row.owner_id === values[0] || row.sitter_id === values[0]).map((row) => {
+        const latest = quoteRows.filter((quote) => quote.booking_id === row.id).at(-1);
+        const action = latest && quoteDecisions.filter((decision) => decision.quote_id === latest.id && decision.actor_id === values[0]).at(-1)?.action;
+        return { ...row, owner_quote_state: row.owner_id === values[0] && row.status === "pending" && latest ? action ?? "review" : null };
+      }) };
     if (sql.includes("where id = $1 for update"))
       return { rows: bookings.filter((row) => row.id === values[0]).map((row) => ({ ...row })) };
     if (sql.includes("select active_role from public.petsy_accounts"))
@@ -693,10 +704,23 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(request.requestedSchedule.timePreferences, organizationInput.timePreferences);
     assert.deepEqual(request.scheduleEntries, []);
     const quoteId = await issueQuote(request.id, "owner1");
+    assert.equal((await call(`/v1/bookings/${request.id}/quotes`, "owner2")).status, 404);
+    assert.deepEqual(quoteAlerts.filter((item) => item.reference === request.id), [{ recipient: owner1, reference: request.id }]);
+    assert.equal(emailPaths.get(`booking:${request.id}:quote:1`), `/bookings/status/${request.id}`);
+    async function quoteState(token: string) {
+      const listed = await (await call("/v1/bookings", token)).json() as { bookings: { id: string; ownerQuoteState?: string }[] };
+      return listed.bookings.find((item) => item.id === request.id)?.ownerQuoteState;
+    }
+    assert.equal(await quoteState("owner1"), "review");
+    assert.equal(await quoteState("sitter"), undefined);
     assert.notEqual(bookings.find((row) => row.id === request.id)?.revision, request.revision);
     assert.equal((await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     const approve = (id: string) => call(`/v1/bookings/${request.id}/quotes/${id}/respond`, "owner1", "POST", { action: "approved" });
+    visible = false;
+    assert.equal((await call(`/v1/bookings/${request.id}/quotes`, "owner1")).status, 200);
     assert.equal((await approve(quoteId)).status, 200);
+    visible = true;
+    assert.equal(await quoteState("owner1"), "approved");
     const proposedSchedule = { dates: [laterDate], timePreference: "18:45", durationMinutes: 60 };
     const propose = (token: string, proposal = proposedSchedule) => call(`/v1/bookings/${request.id}/quotes/${quoteId}/respond`,
       token, "POST", { action: "revision_requested", note: "Please move the walk to the evening.", proposedSchedule: proposal });
@@ -709,6 +733,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(responses.at(-1)?.proposedSchedule, proposedSchedule);
     assert.equal((await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     const revisedQuoteId = await issueQuote(request.id, "owner1", proposedSchedule);
+    assert.equal(await quoteState("owner1"), "review");
     assert.equal((await approve(quoteId)).status, 409);
     assert.equal((await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     assert.equal((await approve(revisedQuoteId)).status, 200);
@@ -720,6 +745,8 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       acceptedQuotation: { quoteId: string } } };
     assert.equal(confirmed.booking.status, "accepted");
     assert.equal(confirmed.booking.scheduleConfirmed, true);
+    assert.equal(emailPaths.get(`booking:${request.id}:status:accepted`), `/bookings/receipt/${request.id}`);
+    assert.equal(quoteAlerts.filter((item) => item.reference === request.id && item.recipient === owner1).length, 2);
     assert.equal(confirmed.booking.acceptedQuotation.quoteId, revisedQuoteId);
     assert.deepEqual(confirmed.booking.requestedSchedule, request.requestedSchedule);
     assert.deepEqual(confirmed.booking.scheduleEntries.map((entry) => [entry.date, entry.startsAt, entry.serviceName, entry.rateUnit]),

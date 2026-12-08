@@ -45,6 +45,7 @@ In the Supabase Dashboard **SQL Editor**, open each repository file below, copy 
 | 0033 | [Sitter verification workspace access](../../../backend/migrations/0033_sitter_verification_workspace_access.sql) | Adds verified workspace access for submitted or in-review Pet Sitter applications while preserving application-approved access and public eligibility gates. |
 | 0034 | [Booking schedule pet rate unit](../../../backend/migrations/0034_booking_schedule_pet_rate_unit.sql) | Allows confirmed schedule entries to keep an existing per-pet rate unit after both parties approve the booking. |
 | 0035 | [Booking revision schedule](../../../backend/migrations/0035_booking_revision_schedule.sql) | Adds optional proposed dates and times to owner revisions. Apply before deploying the matching quote API. |
+| 0036 | [Booking quotation notifications](../../../backend/migrations/0036_booking_quotation_notifications.sql) | Enables in-app quote alerts and notifies owners of their existing pending quotes that await a decision. Apply before deploying the matching quote API. |
 
 The two distinct `0031` files are both required; apply them in the order listed above. Manual SQL Editor execution changes the remote schema outside Supabase CLI migration history. If this project later adopts CLI `db push`, reconcile migration history first; do not assume these manually run files are tracked. See [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 

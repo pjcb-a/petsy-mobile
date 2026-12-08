@@ -38,6 +38,8 @@ type RequestFilter = (typeof requestFilters)[number]["status"];
 
 const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
   const priceSummary = booking.pricingSnapshot?.totalCentavos === null ? null : bookingPriceSummary(booking);
+  const reviewQuote = booking.status === "pending" && booking.ownerQuoteState === "review";
+  const hasReceipt = booking.scheduleConfirmed || booking.status === "accepted" || booking.status === "completed";
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -61,6 +63,8 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
         {booking.status === "pending" ? "Submitted estimate" : "Recorded amount"}: {formatPeso(priceSummary.total)}
       </Text> : null}
       {booking.pricingSnapshot?.totalCentavos === null ? <Text style={styles.meta}>Provider quotation required</Text> : null}
+      {reviewQuote ? <Text style={styles.dates}>Quotation ready for your approval</Text> : null}
+      {booking.status === "pending" && booking.ownerQuoteState === "approved" ? <Text style={styles.meta}>Waiting for sitter confirmation</Text> : null}
       {booking.status === "draft" ? (
         <View style={styles.draftActions}>
           <Text style={styles.note}>
@@ -77,13 +81,13 @@ const BookingRow = memo(function BookingRow({ booking }: { booking: Booking }) {
             accessibilityRole="button"
             onPress={() =>
               router.navigate({
-                pathname: "/bookings/status/[id]",
+                pathname: hasReceipt ? "/bookings/receipt/[id]" : "/bookings/status/[id]",
                 params: { id: booking.id },
               })
             }
             style={styles.detailsButton}
           >
-            <Text style={styles.detailsText}>View status</Text>
+            <Text style={styles.detailsText}>{hasReceipt ? "View receipt" : reviewQuote ? "Review quotation" : "View status"}</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.primary} />
           </Pressable>
           {booking.status === "pending" || booking.status === "accepted" ? (

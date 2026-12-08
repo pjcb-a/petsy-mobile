@@ -8,7 +8,7 @@ import { AppState, Platform } from "react-native";
 
 export type AppNotification = {
   id: string;
-  kind: "booking_requested" | "booking_accepted" | "booking_declined" | "booking_cancelled" | "booking_completed" | "business_inquiry" | "provider_application_update";
+  kind: "booking_requested" | "booking_quoted" | "booking_accepted" | "booking_declined" | "booking_cancelled" | "booking_completed" | "business_inquiry" | "provider_application_update";
   referenceId: string;
   createdAt: string;
   readAt: string | null;
@@ -40,7 +40,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
   const bookingVersion = bookings
     .filter((booking) => role === "sitter" ? booking.sitterId === activeSitterId
       : role === "owner" ? booking.ownerAccountId === accountId : false)
-    .map((booking) => `${booking.id}:${booking.status}`).join("|");
+    .map((booking) => `${booking.id}:${booking.revision ?? booking.status}`).join("|");
   const key = accountId && role && role !== "admin" ? `${accountId}:${role}` : null;
   const [loaded, setLoaded] = useState<{ key: string; data: NotificationResponse } | null>(null);
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);

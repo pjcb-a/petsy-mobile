@@ -31,12 +31,9 @@ function requiresProviderOperation(method: string, path: string, role: AccountRo
     path.startsWith("/me/sitter/catalog") ||
     method === "POST" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
     method === "GET" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
-    method === "POST" && /^\/bookings\/[^/]+\/quotes\/[^/]+\/respond$/.test(path) ||
     method === "GET" && (path === "/bookings" || path === "/bookings/revision") ||
     method === "PUT" && /^\/bookings\/[^/]+\/status$/.test(path);
   if (role === "pet_business_owner") return path.startsWith("/me/business/inquiries");
-  if (role === "pet_owner") return method === "GET" && /^\/bookings\/[^/]+\/quotes$/.test(path) ||
-    method === "POST" && /^\/bookings\/[^/]+\/quotes\/[^/]+\/respond$/.test(path);
   return false;
 }
 

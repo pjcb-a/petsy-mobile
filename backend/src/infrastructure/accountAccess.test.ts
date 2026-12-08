@@ -58,6 +58,10 @@ test("assigned roles, unresolved accounts, Admin, and pending providers stay iso
     assert.equal((await get("/me/sitter", "pending")).status, 200);
     assert.equal((await get("/me/sitter/availability", "pending")).status, 403);
     assert.equal((await get("/bookings", "pending")).status, 403);
+    const quotePath = "/bookings/10000000-0000-4000-8000-000000000001/quotes";
+    assert.equal((await get(quotePath, "pending")).status, 403);
+    assert.equal((await get(quotePath, "business")).status, 403);
+    assert.equal((await get(quotePath, "owner")).status, 404);
     assert.equal((await get("/me/sitter/catalog", "organization")).status, 200);
     assert.equal((await get("/bookings", "organization")).status, 200);
     assert.equal((await get("/me/sitter/availability", "organization")).status, 200);

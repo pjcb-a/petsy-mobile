@@ -13,7 +13,8 @@ import { useNotifications, type AppNotification } from "./NotificationStore";
 
 const titles: Record<AppNotification["kind"], string> = {
   booking_requested: "New care request",
-  booking_accepted: "Care request accepted",
+  booking_quoted: "Quotation ready to review",
+  booking_accepted: "Booking confirmed · View receipt",
   booking_declined: "Care request declined",
   booking_cancelled: "Care request cancelled",
   booking_completed: "Care marked complete",
@@ -45,6 +46,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
       if (!item.readAt) await markRead(item.id);
       if (item.kind === "provider_application_update") router.push("/settings");
       else if (item.kind === "business_inquiry") router.push("/stores");
+      else if (item.kind === "booking_accepted") router.push({ pathname: "/bookings/receipt/[id]", params: { id: item.referenceId } });
       else if (item.kind === "booking_requested" || item.kind === "booking_cancelled" || item.kind === "booking_completed")
         router.push("/sitters/inbox");
       else router.push({ pathname: "/bookings/status/[id]", params: { id: item.referenceId } });

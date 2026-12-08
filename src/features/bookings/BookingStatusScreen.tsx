@@ -43,6 +43,8 @@ export function BookingStatusScreen({
   const completingRef = useRef(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<BookingQuote[]>([]);
+  const [quoteRetry, setQuoteRetry] = useState(0);
+  const [quoteLoadError, setQuoteLoadError] = useState(false);
   const [quoteActionBusy, setQuoteActionBusy] = useState(false);
   const quoteActionRef = useRef(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -52,10 +54,11 @@ export function BookingStatusScreen({
   useEffect(() => {
     if (!bookingId || !isBackendConfigured) return;
     let active = true;
-    void getBookingQuotes(bookingId).then((result) => { if (active) setQuotes(result); })
-      .catch(() => { if (active) setQuotes([]); });
+    void getBookingQuotes(bookingId).then((result) => {
+      if (active) { setQuotes(result); setQuoteLoadError(false); }
+    }).catch(() => { if (active) { setQuotes([]); setQuoteLoadError(true); } });
     return () => { active = false; };
-  }, [bookingId, bookingRevision, getBookingQuotes]);
+  }, [bookingId, bookingRevision, getBookingQuotes, quoteRetry]);
   const latestQuote = quotes.at(-1);
   const decision = latestQuote?.responses?.at(-1);
   const editingSuggestion = suggestion && suggestion.quoteId === latestQuote?.id ? suggestion : null;
@@ -153,7 +156,7 @@ export function BookingStatusScreen({
           ? latestQuote ? "The booking stays pending until you approve the quote and the sitter confirms it."
             : isBackendConfigured ? "Waiting for the sitter to respond." : "Waiting for a response in the sitter workspace on this device."
           : booking.status === "accepted"
-            ? "The request was accepted in the sitter workspace. Confirm details directly before care begins."
+            ? "Your booking is confirmed. The receipt records the agreed schedule and price."
             : booking.status === "completed"
               ? "You confirmed that this care service is complete."
               : booking.status === "declined"
@@ -162,42 +165,13 @@ export function BookingStatusScreen({
                   ? "You cancelled this request. Its dates are no longer booked."
                   : "This older care plan has not been requested."}
       </Text>
-      <View style={styles.card}>
-        <Row label="Service" value={booking.serviceName} />
-        {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
-          label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
-        /> : null}
-        {priceSummary && !booking.pricingSnapshot ? <Row label={`Estimated total · ${priceSummary.appointments} ${booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}`}
-          value={formatPeso(priceSummary.total)} /> : null}
-        <BookingPriceBreakdown booking={booking} />
-        <Row label={booking.overnightStay ? "Nights" : "Dates"}
-          value={formatBookingDates(booking.dates, booking.overnightStay)} />
-        {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
-          ? bookingScheduleLines(booking).map((line, index) =>
-              <Row key={`${booking.id}-${index}`} label={index === 0 ? booking.overnightStay ? "Stay times" : "Preferred times" : ""} value={line} />)
-          : <Row label="Preferred time" value={formatBookingTime(booking)} /> : null}
-        {booking.providerClassification === "organization" && !booking.scheduleConfirmed ? <Text style={styles.statusExplanation}>
-          Requested dates and times are preferences. The organization will confirm a schedule before accepting care.
-        </Text> : null}
-        <Row
-          label="Pets"
-          value={`${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
-        />
-        <Row label="Owner" value={booking.ownerName || "Not provided"} />
-        {booking.ownerAddress ? (
-          <Row label="Care address" value={booking.ownerAddress} />
-        ) : null}
-        <Text style={styles.detailLabel}>Pet details</Text>
-        <Text style={styles.detail}>
-          {formatBookingPets(booking.pets, booking.petDetails)}
-        </Text>
-        {booking.careNotes ? (
-          <>
-            <Text style={styles.detailLabel}>Care notes</Text>
-            <Text style={styles.detail}>{booking.careNotes}</Text>
-          </>
-        ) : null}
-      </View>
+      {isOwner && (booking.scheduleConfirmed || booking.status === "accepted" || booking.status === "completed") ?
+        <View style={styles.completionAction}><PrimaryButton label="View booking receipt" variant="outline"
+          onPress={() => router.push({ pathname: "/bookings/receipt/[id]", params: { id: booking.id } })} /></View> : null}
+      {isOwner && booking.status === "pending" && quoteLoadError ? <View style={styles.card}>
+        <Text accessibilityRole="alert" style={styles.error}>The quotation could not be loaded.</Text>
+        <PrimaryButton label="Retry quotation" variant="outline" onPress={() => setQuoteRetry((value) => value + 1)} />
+      </View> : null}
       {isOwner && latestQuote && booking.status === "pending" ? <View style={styles.card}>
         <Text style={styles.detailLabel}>Provider quotation · version {latestQuote.version}</Text>
         <Text style={styles.detailLabel}>Proposed schedule</Text>
@@ -244,6 +218,42 @@ export function BookingStatusScreen({
           </Pressable> : null}
         </View>}
       </View> : null}
+      <View style={styles.card}>
+        <Row label="Service" value={booking.serviceName} />
+        {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
+          label="Listed rate when requested" value={`${formatPeso(booking.servicePrice)} /${booking.serviceUnit}`}
+        /> : null}
+        {priceSummary && !booking.pricingSnapshot ? <Row label={`Estimated total · ${priceSummary.appointments} ${booking.overnightStay ? priceSummary.appointments === 1 ? "night" : "nights" : priceSummary.appointments === 1 ? "appointment" : "appointments"}`}
+          value={formatPeso(priceSummary.total)} /> : null}
+        <BookingPriceBreakdown booking={booking} />
+        <Row label={booking.overnightStay ? "Nights" : "Dates"}
+          value={formatBookingDates(booking.dates, booking.overnightStay)} />
+        {booking.timePreference ? booking.overnightStay || booking.timePreferences || (booking.scheduleEntries?.length ?? 0) > 1
+          ? bookingScheduleLines(booking).map((line, index) =>
+              <Row key={`${booking.id}-${index}`} label={index === 0 ? booking.overnightStay ? "Stay times" : "Preferred times" : ""} value={line} />)
+          : <Row label="Preferred time" value={formatBookingTime(booking)} /> : null}
+        {booking.providerClassification === "organization" && !booking.scheduleConfirmed ? <Text style={styles.statusExplanation}>
+          Requested dates and times are preferences. The organization will confirm a schedule before accepting care.
+        </Text> : null}
+        <Row
+          label="Pets"
+          value={`${booking.petCount} ${booking.petCount === 1 ? "pet" : "pets"}`}
+        />
+        <Row label="Owner" value={booking.ownerName || "Not provided"} />
+        {booking.ownerAddress ? (
+          <Row label="Care address" value={booking.ownerAddress} />
+        ) : null}
+        <Text style={styles.detailLabel}>Pet details</Text>
+        <Text style={styles.detail}>
+          {formatBookingPets(booking.pets, booking.petDetails)}
+        </Text>
+        {booking.careNotes ? (
+          <>
+            <Text style={styles.detailLabel}>Care notes</Text>
+            <Text style={styles.detail}>{booking.careNotes}</Text>
+          </>
+        ) : null}
+      </View>
       {booking.status === "accepted" ? (
         isOwner ? (
           <View style={styles.completionAction}>

@@ -29,6 +29,7 @@ import {
 } from "./rules.js";
 
 type BookingRow = {
+  owner_quote_state?: "review" | "approved" | "declined" | "revision_requested" | null;
   id: string;
   owner_id: string;
   sitter_id: string;
@@ -298,6 +299,7 @@ function toBooking(
       rateUnit: entry.rate_unit,
     })),
     id: row.id,
+    ownerQuoteState: row.owner_quote_state ?? undefined,
     revision: row.revision,
     sitterId: `sitter-${row.sitter_id}`,
     ownerAccountId: row.owner_id === viewerId ? row.owner_id : undefined,
@@ -473,7 +475,13 @@ export function registerBookingRoutes(
   app.get("/v1/bookings", async (_request, response) => {
     const userId = response.locals.userId as string;
     const result = await pool.query<BookingRow>(
-      `select ${columns} from public.petsy_bookings
+      `select ${columns}, case when owner_id = $1 and status = 'pending' then (
+         select coalesce((select response.action from public.petsy_booking_quote_responses response
+           where response.quote_id = quote.id and response.actor_id = $1
+           order by response.created_at desc, response.id desc limit 1), 'review')
+         from public.petsy_booking_quotes quote where quote.booking_id = booking.id
+         order by quote.version desc limit 1
+       ) end as owner_quote_state from public.petsy_bookings booking
        where owner_id = $1 or sitter_id = $1 order by created_at desc, id desc`,
       [userId],
     );
@@ -859,6 +867,8 @@ export function registerBookingRoutes(
           [id.data, providerId, booking.owner_id, (version.rows[0]?.version ?? 0) + 1, catalogVersion,
             JSON.stringify(parsed.data.schedule), JSON.stringify(parsed.data.lineItems), totalCentavos, parsed.data.explanation]);
         await client.query("update public.petsy_bookings set updated_at = now(), revision = nextval('public.petsy_booking_revision_seq') where id = $1", [id.data]);
+        await client.query(`insert into public.petsy_notifications (recipient_id, recipient_role, kind, reference_id)
+          values ($1, 'pet_owner', 'booking_quoted', $2)`, [booking.owner_id, id.data]);
         await enqueueForAccount(client, notifications, booking.owner_id, {
           eventKey: `booking:${id.data}:quote:${(version.rows[0]?.version ?? 0) + 1}`,
           subject: "Your Petsy booking quotation is ready", heading: "Review your booking quotation",
@@ -1090,11 +1100,11 @@ export function registerBookingRoutes(
         const statusContent =
           status === "accepted"
             ? {
-                subject: "Your Petsy booking request was accepted",
-                heading: "Your request was accepted",
-                message: `${current.details.sitterName} accepted your request for ${current.details.serviceName}.`,
-                buttonLabel: "View booking",
-                path: `/bookings/status/${id}`,
+                subject: "Your Petsy booking is confirmed",
+                heading: "Your booking is confirmed",
+                message: `${current.details.sitterName} confirmed your booking for ${current.details.serviceName}. Your receipt has the confirmed schedule and pricing details.`,
+                buttonLabel: "View booking receipt",
+                path: `/bookings/receipt/${id}`,
               }
             : status === "declined"
               ? {
