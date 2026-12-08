@@ -193,7 +193,7 @@ export function ServicesScreen() {
             onPress={() => router.push("/setup-profile")}><Text style={styles.link}>Edit current booking services</Text></Pressable> : null}
         </View> : null}
         {!pending && editing?.kind === "service" ? <ServiceEditor key={editing.item.id}
-          initial={editing.item} accountId={accountId ?? ""}
+          initial={editing.item}
           dogPolicy={catalog.sizePolicies.find((policy) => policy.petType === "Dog" && policy.active) ?? null}
           onCancel={() => setEditing(null)}
           onSave={(item) => save({ ...catalog, services: catalog.services.some((existing) => existing.id === item.id)

@@ -48,7 +48,11 @@ const schedule = z.object({
     context.addIssue({ code: "custom", message: "An empty daytime schedule cannot select dates." });
 });
 
-const units = { "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night" } as const;
+const units = {
+  "Drop-in visits": "visit", "Dog walking": "walk", "Overnight care": "night",
+  "Dog Walking & Outings": "pet", "Vet Runs & Grooming Companion": "visit",
+  "Overnight-Pet Sitting": "night", "Stay-in Pet Sitting": "pet", "Wedding Pet Handler": "visit",
+} as const;
 const dayWindow = z.object({ start: clock, end: clock })
   .refine((value) => minutes(value.end) > minutes(value.start));
 export const overnightAvailabilitySchema = z.object({
@@ -59,6 +63,7 @@ export const overnightAvailabilitySchema = z.object({
 });
 export const serviceSchedulingSchema = z.object({
   durationMinutes: z.number().int().min(1).max(1440).optional(),
+  durationOptions: z.array(z.union([z.literal(720), z.literal(1440)])).min(1).max(2).optional(),
   maxConcurrentAppointments: z.number().int().positive().optional(),
   minNoticeMinutes: z.number().int().nonnegative().optional(),
   bufferMinutes: z.number().int().nonnegative().optional(),
@@ -68,10 +73,11 @@ export const serviceSchedulingSchema = z.object({
 export type ServiceScheduling = z.infer<typeof serviceSchedulingSchema>;
 
 const service = z.object({
-  name: z.enum(["Drop-in visits", "Dog walking", "Overnight care"]),
-  description: z.string().trim().min(5).max(120),
+  name: z.enum(["Drop-in visits", "Dog walking", "Overnight care", "Dog Walking & Outings",
+    "Vet Runs & Grooming Companion", "Overnight-Pet Sitting", "Stay-in Pet Sitting", "Wedding Pet Handler"]),
+  description: z.string().trim().max(120),
   price: z.number().int().min(1).max(100000),
-  unit: z.enum(["visit", "walk", "night"]),
+  unit: z.enum(["pet", "visit", "walk", "night"]),
   scheduling: serviceSchedulingSchema.optional(),
 }).superRefine((value, context) => {
   if (value.unit !== units[value.name] ||
@@ -88,7 +94,7 @@ const listing = z.object({
   maxPetsPlus: z.boolean().optional(),
   longStayNights: z.number().int().min(0).max(60),
   introAvailable: z.boolean(),
-  services: z.array(service).min(1).max(3),
+  services: z.array(service).min(1).max(5),
 }).superRefine((value, context) => {
   if (new Set(value.petTypes).size !== value.petTypes.length ||
       new Set(value.services.map((item) => item.name)).size !== value.services.length)
