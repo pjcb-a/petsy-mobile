@@ -94,7 +94,7 @@ These are **not approved requirements** and must not be inferred from the curren
 
 | ID | Decision still needed | Needed before |
 | --- | --- | --- |
-| O-01 | Pet Nanny advertised catalog is confirmed; resolve chart weight gaps, exact service billing units, duration/range rates, dog size surcharge amounts and units, add-on applicability, multi-pet/date calculations, quote acceptance, and payment boundary | Partner pricing implementation and customer copy |
+| O-01 | Pet Nanny advertised catalog is confirmed; resolve chart weight gaps, exact service billing units, duration/range rates, dog size surcharge amounts and units, add-on applicability, multi-pet/date calculations, and accepted-charge rules | Partner pricing implementation and customer copy |
 | O-02 | Pet Nanny-specific availability wording or any stronger public schedule promise beyond requestable dates and preferred times subject to confirmation | Partner copy and discovery policy |
 | O-03 | Organization booking capacity and concurrency rules | Booking commit logic |
 | O-04 | Cancellation policy, fees, deadlines, and status transitions | Booking lifecycle release |
@@ -103,6 +103,12 @@ These are **not approved requirements** and must not be inferred from the curren
 | O-08 | Pet Nanny response timing and partner-specific communication wording; the shared quote and schedule approval lifecycle is approved | Partner service-level policy |
 
 Resolve each open item by adding a dated decision and updating the affected requirements, workflow, and acceptance criteria. Do not silently close it in code.
+
+## Pet Nanny manual payment information (2026-12-08)
+
+- **Approved:** Store the supplied BDO and GCash account details, 50% deposit instruction, first Meet & Greet day balance instruction, and proof-submission contacts on the existing **Pet Nanny - Bicol** organization profile. Show them to that booking's owner after approval of the latest quotation and keep them available after sitter confirmation. The owner can copy the bank account number and GCash phone number.
+- The payment details are not part of public listing data. Petsy does not take payment, record payment status, or verify proof; payment and proof review remain manual. Do not alter Pet Nanny's operational status, verification, partnership, or public visibility as part of this decision.
+- This approval resolves only display and manual-payment wording. O-01 remains open for provider billing, quote acceptance, and other commercial calculations; O-02–O-04 and O-08 remain open. Organization booking requests remain gated by those outstanding decisions.
 
 ## PS.1 registration decision (2026-12-07)
 

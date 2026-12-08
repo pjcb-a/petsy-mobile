@@ -1803,6 +1803,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
     ? "Visible"
     : item.launch_eligible ? "Enabled but not visible" : "Hidden";
   const visibilityBlockers = item.visibility_blockers ?? [];
+  const activationBlockers = item.operation_activation_blockers ?? [];
   const pendingActionDescription = pendingAction?.kind === "launch" && item.active_role === "pet_sitter"
     ? pendingAction.value ? "make visible to Pet Owners" : "hide from Pet Owners"
     : pendingAction
@@ -1811,7 +1812,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
         : label(pendingAction.value)}`
       : "";
   const visibleTransitions = item.active_role === "pet_sitter"
-    ? transitions.filter((transition) => transition.kind === "operational")
+    ? transitions.filter((transition) => transition.kind === "verification" || transition.kind === "operational")
     : transitions;
   async function update(kind: string, value: string | boolean) {
     setBusy(true);
@@ -1880,6 +1881,14 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
           ) : item.launch_eligible ? (
             <Text style={styles.body}>Check the sitter’s public eligibility and refresh the roster after completing setup.</Text>
           ) : null}
+          {activationBlockers.length ? (
+            <>
+              <Text style={styles.reviewSectionTitle}>Operations cannot be activated yet</Text>
+              {activationBlockers.map((blocker) => (
+                <Text key={blocker} style={styles.body}>• {blocker}</Text>
+              ))}
+            </>
+          ) : null}
         </View>
       ) : null}
       {item.active_role === "pet_sitter" ? <>
@@ -1895,14 +1904,14 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
       {item.active_role === "pet_sitter" ? (
         <AdminCatalogPreview providerId={item.id} />
       ) : null}
-      {item.active_role !== "pet_sitter" ? <TextInput
+      <TextInput
         accessibilityLabel="Administrative action reason"
         placeholder="Reason for status change (at least 8 characters)"
         multiline
         value={reason}
         onChangeText={setReason}
         style={styles.input}
-      /> : null}
+      />
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
@@ -1926,7 +1935,7 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
             />
             <Action
               label="Confirm status change"
-                disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
+              disabled={busy || (pendingAction.kind !== "launch" && reason.trim().length < 8)}
               onPress={() => {
                 void update(pendingAction.kind, pendingAction.value);
               }}
@@ -1939,9 +1948,14 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
           Verification review is available after the Pet Sitter submits the application.
         </Text>
       ) : null}
-      {(item.active_role !== "pet_sitter" || sitterVerificationReady) && visibleTransitions.map((transition) => (
+      {item.active_role === "pet_sitter" && !sitterVerificationReady ? (
+        <Text style={styles.meta}>Verification review is available after the Pet Sitter submits the application.</Text>
+      ) : null}
+      {visibleTransitions.filter((transition) =>
+        transition.kind !== "verification" || item.active_role !== "pet_sitter" || sitterVerificationReady,
+      ).map((transition) => (
         <View key={transition.kind} style={styles.statusRow}>
-          <Text style={styles.statusLabel}>{item.active_role === "pet_sitter" ? "Operations status" : label(transition.kind)}</Text>
+          <Text style={styles.statusLabel}>{transition.kind === "verification" ? "Verification status" : item.active_role === "pet_sitter" ? "Operations status" : label(transition.kind)}</Text>
           <View style={styles.actions}>
             {(
               transition.values[
@@ -1950,18 +1964,24 @@ function ProviderCard({ item, application, compact = false }: { item: Provider; 
             ).map((next) => (
               <Action
                 key={next}
-                label={item.active_role === "pet_sitter"
-                  ? next === "active" ? "Activate operations" : next === "suspended" ? "Suspend operations" : "Set operations inactive"
-                  : label(next)}
+                label={transition.kind === "verification"
+                  ? next === "pending" ? "Start verification review"
+                    : next === "verified" ? "Mark verified"
+                      : next === "unverified" ? "Return to unverified"
+                        : next === "revoked" ? "Revoke verification" : label(next)
+                  : item.active_role === "pet_sitter"
+                    ? next === "active" ? "Activate operations" : next === "suspended" ? "Suspend operations" : "Set operations inactive"
+                    : label(next)}
                 variant={item.active_role === "pet_sitter" && next === "active"
                   ? "primary"
                   : item.active_role === "pet_sitter" && next === "suspended"
                     ? "danger"
                     : "secondary"}
-                disabled={busy || (item.active_role !== "pet_sitter" && reason.trim().length < 8)}
+                disabled={busy || reason.trim().length < 8 ||
+                  (item.active_role === "pet_sitter" && transition.kind === "operational" &&
+                    next === "active" && item.operation_activation_can_enable === false)}
                 onPress={() => {
-                  if (item.active_role === "pet_sitter") void update(transition.kind, next);
-                  else setPendingAction({ kind: transition.kind, value: next });
+                  setPendingAction({ kind: transition.kind, value: next });
                 }}
               />
             ))}

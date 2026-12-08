@@ -16,6 +16,7 @@ import { Screen } from "@/components/ui/Screen";
 import { bookingScheduleLines, formatBookingTime } from "@/features/bookings/bookingTime";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
+import { BookingPaymentDetails } from "@/features/bookings/BookingPaymentDetails";
 import { useProfiles } from "@/features/profiles/ProfileStore";
 import { useRole } from "@/features/roles/RoleStore";
 import { formatPeso } from "@/features/sitters/model";
@@ -218,6 +219,7 @@ export function BookingStatusScreen({
           </Pressable> : null}
         </View>}
       </View> : null}
+      <BookingPaymentDetails bookingId={booking.id} status={booking.status} isOwner={isOwner} revision={booking.revision} />
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Row

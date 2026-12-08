@@ -1,10 +1,22 @@
 import type { Basis, Price } from "@/features/sitterWorkspace/catalogTypes";
 
+export const PET_SIZE_LABELS = ["Small", "Medium", "Large", "XL/Giant"] as const;
+export type PetSizeLabel = (typeof PET_SIZE_LABELS)[number];
+export type SizePricing = Record<PetSizeLabel, number>;
+export type OvertimePricing = { label: string; amount: number; unit: "minute" | "hour" };
+export type AdditionalPricingOptions = {
+  sizeRates: SizePricing;
+  additionalDogRates?: SizePricing;
+  additionalCatRate?: number;
+  overtimeRates: OvertimePricing[];
+};
+
 export type CareService = {
   name: string;
   description: string;
   price: number;
   unit: "pet" | "visit" | "walk" | "night";
+  additionalPricing?: AdditionalPricingOptions;
   scheduling?: {
     durationMinutes?: number;
     durationOptions?: number[];

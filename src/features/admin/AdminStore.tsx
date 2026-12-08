@@ -25,6 +25,7 @@ export type Provider = {
   verification_status: string | null; partnership_status: string | null;
   operational_status: string | null; launch_eligible: boolean | null;
   application_status: string | null; publicly_eligible: boolean;
+  operation_activation_can_enable?: boolean; operation_activation_blockers?: string[];
   visibility_can_enable?: boolean; visibility_blockers?: string[];
   booking_count: number; open_booking_count: number;
 };

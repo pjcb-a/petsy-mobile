@@ -6,6 +6,36 @@ export type SitterVisibilityReadinessInput = {
   operationalStatus: string | null;
 };
 
+export type SitterActivationReadinessInput = {
+  applicationApproved: boolean;
+  onboardingComplete: boolean;
+  verificationStatus: string | null;
+  profileComplete: boolean;
+};
+
+export function sitterActivationReadiness(input: SitterActivationReadinessInput) {
+  const blockers: string[] = [];
+
+  if (!input.applicationApproved) {
+    blockers.push("Approve the sitter application before activating operations.");
+  }
+  if (!input.onboardingComplete) {
+    blockers.push("Complete the sitter onboarding profile before activating operations.");
+  }
+  if (input.verificationStatus !== "verified") {
+    blockers.push(input.verificationStatus === "pending"
+      ? "Complete verification review and mark the sitter verified before activating operations."
+      : input.verificationStatus === "revoked"
+        ? "Reverify the sitter before activating operations."
+        : "Start verification review, then mark the sitter verified before activating operations.");
+  }
+  if (!input.profileComplete) {
+    blockers.push("Complete the provider service listing before activating operations.");
+  }
+
+  return { canActivate: blockers.length === 0, blockers };
+}
+
 export function sitterVisibilityReadiness(input: SitterVisibilityReadinessInput) {
   const blockers: string[] = [];
 

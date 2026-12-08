@@ -92,11 +92,14 @@ for (const providerClassification of ["independent", "organization"] as const) t
     assert.match(activityQuery, /audit\.account_id::text as target_id/);
     const overviewData = await overview.json() as {
       summary: { pending_applications: number };
-      providers: { visibility_can_enable: boolean; visibility_blockers: string[] }[];
+      providers: { visibility_can_enable: boolean; visibility_blockers: string[];
+        operation_activation_can_enable: boolean; operation_activation_blockers: string[] }[];
     };
     assert.equal(overviewData.summary.pending_applications, 1);
     assert.equal(overviewData.providers[0].visibility_can_enable, false);
     assert.ok(overviewData.providers[0].visibility_blockers.length > 0);
+    assert.equal(overviewData.providers[0].operation_activation_can_enable, false);
+    assert.ok(overviewData.providers[0].operation_activation_blockers.some((blocker) => blocker.includes("verified")));
     assert.equal((await fetch(`${base}/notifications`, { headers: { Authorization: `Bearer ${adminId}` } })).status, 200);
     assert.equal((await put(`/applications/${applicationId}/review`, providerId, { status: "approved" })).status, 403);
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No" })).status, 422);
@@ -105,15 +108,20 @@ for (const providerClassification of ["independent", "organization"] as const) t
       { kind: "verification", value: "pending", reason: "Begin verification review" })).status, 409);
     assert.equal(status.verification_status, "unverified");
     application.application_status = "submitted";
+    assert.equal((await put(`/applications/${applicationId}/review`, adminId,
+      { status: "approved", reason: "Profile reviewed" })).status, 200);
+    assert.equal(application.application_status, "approved");
+    assert.equal(status.approved_application_id, applicationId);
+    const blockedActivation = await put(`/providers/${providerId}/status`, adminId,
+      { kind: "operational", value: "active", reason: "Launch checks" });
+    assert.equal(blockedActivation.status, 409);
+    assert.match((await blockedActivation.json() as { error: string }).error, /Start verification review/);
     assert.equal((await put(`/providers/${providerId}/status`, adminId,
       { kind: "verification", value: "pending" })).status, 200);
     assert.equal(status.verification_status, "pending");
     assert.equal((await put(`/providers/${providerId}/status`, adminId,
       { kind: "verification", value: "verified" })).status, 200);
     assert.equal(status.verification_status, "verified");
-    assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "approved", reason: "Profile reviewed" })).status, 200);
-    assert.equal(application.application_status, "approved");
-    assert.equal(status.approved_application_id, applicationId);
     assert.equal(status.operational_status, "inactive");
     assert.equal(status.verification_status, "verified");
     assert.equal((await put(`/applications/${applicationId}/review`, adminId, { status: "rejected", reason: "No longer eligible" })).status, 409);
