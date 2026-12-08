@@ -31,7 +31,7 @@ The exact role/status values, transitions, defaults, and activation conditions a
 | SYS-11 | Keep booking policy configurable or deferred where pricing, aggregate availability, capacity, and cancellation decisions are still open. Do not silently reuse an individual-sitter rule as an organization rule. |
 | SYS-12 | Permit public independent and organization Pet Sitter registration through one role and shared onboarding flow. Require explicit classification and keep Admin approval, verification, and activation separate from account creation. |
 
-Security, privacy, mobile performance, and Android/iOS/web behavior must be validated in each implementation phase. No payment, payroll, roster, or employee-management capability is implied by these requirements.
+Security, privacy, mobile performance, and Android/iOS/web behavior must be validated in each implementation phase. Petsy may display Pet Nanny's manual payment instructions only to the owner of a booking after approval of its latest quotation; it does not process payments or verify proofs. No payroll, roster, or employee-management capability is implied.
 
 ## Service and pricing milestone
 

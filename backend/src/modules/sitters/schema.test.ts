@@ -5,6 +5,16 @@ import { parseSitterProfile, sitterSchema, serviceSchedulingSchema } from "./sch
 import { datedWindowMapSchema, weeklyWindowMapSchema } from "./availability-schema.js";
 import { validSitter } from "../../testing/sitter-fixture.js";
 
+test("payment info is optional and validates bounded profile fields", () => {
+  const paymentInfo = { bankName: "Test Bank", bankAccountNumber: "000000000000",
+    bankAccountName: "Test Account", gcashNumber: "+639000000000", gcashAccountName: "Test Account",
+    depositInstruction: "Test deposit instruction.", finalBalanceInstruction: "Test balance instruction." };
+  assert.equal(sitterSchema.safeParse({ ...validSitter, paymentInfo }).success, true);
+  assert.equal(sitterSchema.safeParse({ ...validSitter, paymentInfo: {
+    ...paymentInfo, bankAccountNumber: "1".repeat(51),
+  } }).success, false);
+});
+
 test("sitter profile requires complete times, valid ranges, and consistent services", () => {
   assert.equal(sitterSchema.safeParse(validSitter).success, true);
   assert.equal(sitterSchema.safeParse({ ...validSitter, photoPath: "sitter/b22576f1-0371-45a8-865e-829ee990174e/0b50cd38-5cd3-466a-8c90-72e157084d54.jpg" }).success, true);

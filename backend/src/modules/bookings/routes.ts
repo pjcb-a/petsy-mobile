@@ -8,7 +8,7 @@ import {
   enqueueForAccount,
   type EmailNotifications,
 } from "../../infrastructure/emailNotifications.js";
-import { parseSitterProfile, type SitterInput } from "../sitters/schema.js";
+import { parseSitterProfile, sitterPaymentInfoSchema, type SitterInput } from "../sitters/schema.js";
 import {
   bookableSlotsForDate,
   bookingRequestSchema,
@@ -838,6 +838,41 @@ export function registerBookingRoutes(
       totalCentavos: Number(quote.total_centavos), explanation: quote.explanation, createdAt: quote.created_at })),
       responses: responses.rows.map((item) => ({ quoteId: item.quote_id, actorId: item.actor_id,
         action: item.action, note: item.note, proposedSchedule: item.proposed_schedule, createdAt: item.created_at })) });
+  });
+
+  app.get("/v1/bookings/:id/payment-info", async (request, response) => {
+    const id = z.uuid().safeParse(request.params.id);
+    if (!id.success) { response.status(404).json({ error: "Booking unavailable." }); return; }
+    const ownerId = response.locals.userId as string;
+    const result = await pool.query<{ payment_info: unknown; provider_name: string; contact_email: string | null; facebook_url: string | null }>(
+      `select sitter.profile->'paymentInfo' as payment_info,
+         sitter.profile->>'name' as provider_name,
+         nullif(sitter.profile->>'contactEmail', '') as contact_email,
+         nullif(sitter.profile->>'facebookUrl', '') as facebook_url
+       from public.petsy_bookings booking
+       join public.petsy_sitter_profiles sitter on sitter.account_id = booking.sitter_id
+       join lateral (
+         select quote.id from public.petsy_booking_quotes quote
+         where quote.booking_id = booking.id order by quote.version desc limit 1
+       ) latest_quote on true
+       join lateral (
+         select response.action from public.petsy_booking_quote_responses response
+         where response.booking_id = booking.id and response.quote_id = latest_quote.id
+           and response.actor_id = booking.owner_id
+         order by response.created_at desc, response.id desc limit 1
+       ) latest_response on latest_response.action = 'approved'
+       where booking.id = $1 and booking.owner_id = $2
+         and booking.status in ('pending', 'accepted', 'completed')`,
+      [id.data, ownerId],
+    );
+    const row = result.rows[0];
+    const paymentInfo = sitterPaymentInfoSchema.safeParse(row?.payment_info);
+    if (!row || !paymentInfo.success || !Object.values(paymentInfo.data).some((value) => value.trim())) {
+      response.status(404).json({ error: "Payment information is not available for this booking." });
+      return;
+    }
+    response.json({ paymentInfo: paymentInfo.data, providerName: row.provider_name, contactEmail: row.contact_email,
+      facebookUrl: row.facebook_url });
   });
 
   app.post("/v1/bookings/:id/quotes", async (request, response) => {

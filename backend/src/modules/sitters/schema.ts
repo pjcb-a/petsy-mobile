@@ -125,6 +125,16 @@ export const independentSitterApplicationSchema = sitterDraftSchema.extend({
   description: z.string().trim().min(20).max(1000),
 });
 
+export const sitterPaymentInfoSchema = z.object({
+  bankName: z.string().trim().max(50),
+  bankAccountNumber: z.string().trim().max(50),
+  bankAccountName: z.string().trim().max(100),
+  gcashNumber: z.string().trim().max(30),
+  gcashAccountName: z.string().trim().max(100),
+  depositInstruction: z.string().trim().max(500),
+  finalBalanceInstruction: z.string().trim().max(500),
+});
+
 const sitterProfileShape = {
   name: z.string().trim().min(2).max(80),
   address: z.string().trim().min(5).max(200),
@@ -135,6 +145,7 @@ const sitterProfileShape = {
   photoPath: photoPath.nullish(),
   websiteUrl: z.string().trim().url().startsWith("https://").optional(),
   facebookUrl: z.string().trim().url().startsWith("https://").optional(),
+  paymentInfo: sitterPaymentInfoSchema.optional(),
   schedule,
   listing,
 };

@@ -31,7 +31,10 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
   const later = new Date(`${date}T12:00:00Z`);
   later.setUTCDate(later.getUTCDate() + 1);
   const laterDate = later.toISOString().slice(0, 10);
-  const profile = { ...validSitter, listing: { ...validSitter.listing,
+  const paymentInfo = { bankName: "Test Bank", bankAccountNumber: "000000000000",
+    bankAccountName: "Test Account", gcashNumber: "+639000000000", gcashAccountName: "Test Account",
+    depositInstruction: "Test deposit instruction.", finalBalanceInstruction: "Test balance instruction." };
+  const profile = { ...validSitter, paymentInfo, listing: { ...validSitter.listing,
     services: [{ ...validSitter.listing.services[0], scheduling: { durationMinutes: 30,
       maxConcurrentAppointments: 3 } }],
   }, schedule: {
@@ -178,6 +181,18 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
       return { rows: quoteRows.filter((item) => item.booking_id === values[0]) };
     if (sql.includes("from public.petsy_booking_quote_responses response where response.booking_id = $1"))
       return { rows: quoteDecisions.filter((item) => item.booking_id === values[0]) };
+    if (sql.includes("select sitter.profile->'paymentInfo' as payment_info")) {
+      const booking = bookings.find((item) => item.id === values[0] && item.owner_id === values[1]);
+      const latestQuote = booking && quoteRows.filter((item) => item.booking_id === booking.id)
+        .sort((a, b) => b.version - a.version)[0];
+      const latestDecision = latestQuote && quoteDecisions.filter((item) => item.quote_id === latestQuote.id &&
+        item.actor_id === booking?.owner_id).sort((a, b) => b.created_at.getTime() - a.created_at.getTime())[0];
+      return { rows: booking && latestDecision?.action === "approved" &&
+        ["pending", "accepted", "completed"].includes(booking.status)
+        ? [{ payment_info: paymentInfo, provider_name: "Pet Nanny - Bicol",
+          contact_email: "petnannybicol@gmail.com", facebook_url: "https://facebook.com/petnannybicol" }]
+        : [] };
+    }
     if (sql.includes("from public.petsy_bookings where id = $1 and sitter_id = $2 for update"))
       return { rows: bookings.filter((row) => row.id === values[0] && row.sitter_id === values[1]) };
     if (sql.includes("from public.petsy_bookings where id = $1 and owner_id = $2 for update"))
@@ -408,9 +423,16 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner1", "PUT", { status: "accepted" })).status, 403);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "owner2", "PUT", { status: "cancelled" })).status, 403);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
+    assert.equal((await call(`/v1/bookings/${firstBooking.id}/payment-info`, "owner1")).status, 404);
+    assert.equal((await call(`/v1/bookings/${firstBooking.id}/payment-info`, "sitter")).status, 404);
     classification = "organization";
     await quoteAndApprove(firstBooking.id, "owner1");
+    const ownerPaymentInfo = await call(`/v1/bookings/${firstBooking.id}/payment-info`, "owner1");
+    assert.equal(ownerPaymentInfo.status, 200);
+    assert.deepEqual((await ownerPaymentInfo.json() as { paymentInfo: typeof paymentInfo }).paymentInfo, paymentInfo);
+    assert.equal((await call(`/v1/bookings/${firstBooking.id}/payment-info`, "owner2")).status, 404);
     assert.equal((await call(`/v1/bookings/${firstBooking.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 200);
+    assert.equal((await call(`/v1/bookings/${firstBooking.id}/payment-info`, "owner1")).status, 200);
     classification = "independent";
     assert.deepEqual(scheduleEntries.get(firstBooking.id), [{
       care_date: date,
@@ -704,6 +726,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.deepEqual(request.requestedSchedule.timePreferences, organizationInput.timePreferences);
     assert.deepEqual(request.scheduleEntries, []);
     const quoteId = await issueQuote(request.id, "owner1");
+    assert.equal((await call(`/v1/bookings/${request.id}/payment-info`, "owner1")).status, 404);
     assert.equal((await call(`/v1/bookings/${request.id}/quotes`, "owner2")).status, 404);
     assert.deepEqual(quoteAlerts.filter((item) => item.reference === request.id), [{ recipient: owner1, reference: request.id }]);
     assert.equal(emailPaths.get(`booking:${request.id}:quote:1`), `/bookings/status/${request.id}`);
@@ -719,6 +742,7 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     visible = false;
     assert.equal((await call(`/v1/bookings/${request.id}/quotes`, "owner1")).status, 200);
     assert.equal((await approve(quoteId)).status, 200);
+    assert.equal((await call(`/v1/bookings/${request.id}/payment-info`, "owner1")).status, 200);
     visible = true;
     assert.equal(await quoteState("owner1"), "approved");
     const proposedSchedule = { dates: [laterDate], timePreference: "18:45", durationMinutes: 60 };
@@ -727,16 +751,19 @@ test("booking endpoints enforce identity, lifecycle, occupancy and one rating", 
     assert.equal((await propose("owner2")).status, 404);
     assert.equal((await propose("owner1", { ...proposedSchedule, dates: ["2020-01-01"] })).status, 422);
     assert.equal((await propose("owner1")).status, 200);
+    assert.equal((await call(`/v1/bookings/${request.id}/payment-info`, "owner1")).status, 404);
     const sitterQuotes = await call(`/v1/bookings/${request.id}/quotes`, "sitter");
     const { responses } = await sitterQuotes.json() as { responses: { action: string; proposedSchedule: unknown }[] };
     assert.equal(responses.at(-1)?.action, "revision_requested");
     assert.deepEqual(responses.at(-1)?.proposedSchedule, proposedSchedule);
     assert.equal((await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     const revisedQuoteId = await issueQuote(request.id, "owner1", proposedSchedule);
+    assert.equal((await call(`/v1/bookings/${request.id}/payment-info`, "owner1")).status, 404);
     assert.equal(await quoteState("owner1"), "review");
     assert.equal((await approve(quoteId)).status, 409);
     assert.equal((await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" })).status, 409);
     assert.equal((await approve(revisedQuoteId)).status, 200);
+    assert.equal((await call(`/v1/bookings/${request.id}/payment-info`, "owner1")).status, 200);
     const accepted = await call(`/v1/bookings/${request.id}/status`, "sitter", "PUT", { status: "accepted" });
     assert.equal(accepted.status, 200, await accepted.clone().text());
     const confirmed = await accepted.json() as { booking: { status: string; scheduleConfirmed: boolean;

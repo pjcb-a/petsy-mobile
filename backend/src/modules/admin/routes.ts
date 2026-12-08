@@ -5,7 +5,7 @@ import { z } from "zod";
 import { inTransaction } from "../../infrastructure/db.js";
 import { providerOperationalProfileComplete, providerProfileComplete } from "../providers/profile.js";
 import { parseSitterProfile } from "../sitters/schema.js";
-import { sitterVisibilityReadiness } from "./sitterVisibility.js";
+import { sitterActivationReadiness, sitterVisibilityReadiness } from "./sitterVisibility.js";
 import {
   applicationStatusSchema, canTransitionApplication, canTransitionOperational,
   canTransitionPartnership, canTransitionVerification, operationalStatusSchema,
@@ -150,15 +150,25 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
     const providerRows = providers.rows.map((row) => {
       if (row.active_role !== "pet_sitter") return row;
       const { sitter_profile, workspace_eligible, ...provider } = row;
+      const profileComplete = parseSitterProfile(sitter_profile, row.provider_classification).success;
+      const activation = sitterActivationReadiness({
+        applicationApproved: row.application_status === "approved" ||
+          Boolean(row.authorized_approval_at || row.approved_application_id),
+        onboardingComplete: Boolean(row.onboarding_completed_at),
+        verificationStatus: row.verification_status,
+        profileComplete,
+      });
       const readiness = sitterVisibilityReadiness({
         classification: row.provider_classification,
         workspaceEligible: Boolean(workspace_eligible),
-        profileComplete: parseSitterProfile(sitter_profile, row.provider_classification).success,
+        profileComplete,
         verificationStatus: row.verification_status,
         operationalStatus: row.operational_status,
       });
       return {
         ...provider,
+        operation_activation_can_enable: activation.canActivate,
+        operation_activation_blockers: activation.blockers,
         visibility_can_enable: readiness.canEnableVisibility,
         visibility_blockers: readiness.blockers,
       };
@@ -367,6 +377,14 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
         const ready = approved && Boolean(current.onboarding_completed_at) &&
           current.verification_status === "verified" &&
           await providerOperationalProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner");
+        const activation = role === "pet_sitter" && input.kind === "operational" && input.value === "active"
+          ? sitterActivationReadiness({
+              applicationApproved: approved,
+              onboardingComplete: Boolean(current.onboarding_completed_at),
+              verificationStatus: current.verification_status,
+              profileComplete: await providerOperationalProfileComplete(client, id, "pet_sitter"),
+            })
+          : null;
         const sitterVisibility = role === "pet_sitter" && input.kind === "launch" && input.value
           ? sitterVisibilityReadiness({
               classification: account.rows[0].provider_classification,
@@ -383,10 +401,13 @@ export function registerAdminRoutes(app: Express, pool: pg.Pool) {
           : input.kind === "partnership"
             ? canTransitionPartnership(current.partnership_status, input.value, true)
             : input.kind === "operational"
-              ? canTransitionOperational(current.operational_status, input.value, true, ready)
+              ? canTransitionOperational(current.operational_status, input.value, true,
+                role === "pet_sitter" ? Boolean(activation?.canActivate) : ready)
               : previous !== input.value && (input.value === false || approved &&
                 Boolean(current.onboarding_completed_at) && await providerOperationalProfileComplete(client, id, role as "pet_sitter" | "pet_business_owner"));
         if (!allowed) {
+          if (role === "pet_sitter" && input.kind === "operational" && input.value === "active" && activation?.blockers.length)
+            throw new AdminActionError(409, activation.blockers.join(" "));
           if (role === "pet_sitter" && input.kind === "launch" && input.value && sitterVisibility?.blockers.length) {
             throw new AdminActionError(409, sitterVisibility.blockers.join(" "));
           }

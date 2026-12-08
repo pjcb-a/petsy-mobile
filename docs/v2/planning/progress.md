@@ -1,6 +1,8 @@
 # V2 progress and handoff
 
-Updated: 2026-12-07 (Asia/Manila). This is the compact phase handoff; the [roadmap](roadmap.md) is the plan and the [decision log](decision-log.md) is the policy record.
+Updated: 2026-12-08 (Asia/Manila). This is the compact phase handoff; the [roadmap](roadmap.md) is the plan and the [decision log](decision-log.md) is the policy record.
+
+2026-12-08 amendment: Pet Nanny - Bicol's profile now has staged, editable payment fields and migration 0037 prepopulates the supplied instructions for that organization profile only. Owners can retrieve them from an approved booking and copy the BDO/GCash numbers; public sitter listings omit them. Migration 0037 is not applied or live-verified. The supplied Admin view shows the provider remains inactive, unverified, non-partner, and hidden; this feature does not change those gates or enable organization booking requests.
 
 | Phase | State | Handoff |
 | --- | --- | --- |

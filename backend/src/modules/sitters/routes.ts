@@ -41,7 +41,7 @@ const toSitter = (row: PublicSitterRow) => ({
   })(),
   profile: {
     ...Object.fromEntries(Object.entries(row.profile).filter(([key]) =>
-      !["contactEmail", "contactPhone", "representativeName"].includes(key))),
+      !["contactEmail", "contactPhone", "representativeName", "paymentInfo"].includes(key))),
     address: /\bNaga City\b/i.test(row.profile.address) ? "Naga City" : "Area available on request",
   },
 });
