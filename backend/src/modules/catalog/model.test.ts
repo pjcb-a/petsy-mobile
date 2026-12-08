@@ -33,22 +33,36 @@ test("mock Pet Nanny catalog preserves five services, five extras, and unresolve
   const catalog = copy();
   assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
   assert.equal(catalog.services.length, 5);
-  assert.equal(catalog.addOns.length, 5);
+  assert.equal(catalog.addOns.length, 23);
   assert.equal(catalog.services.every((service) => !service.active && service.chargeBasis === null), true);
   assert.equal(catalog.addOns.every((addOn) => !addOn.active && addOn.serviceIds.length === 0), true);
   assert.deepEqual(catalog.services[2].advertisedPrice,
-    { method: "starting", fromCentavos: 120000 });
+    { method: "starting", fromCentavos: 80000 });
   assert.equal(catalog.services[2].durationOptions.length, 2);
+  assert.deepEqual(catalog.services.map((service) => service.durationOptions), [
+    [{ value: 1, unit: "hour" }],
+    [{ value: 2, unit: "hour" }],
+    [{ value: 12, unit: "hour" }, { value: 24, unit: "hour" }],
+    [{ value: 30, unit: "minute" }],
+    [{ value: 1, unit: "hour" }, { value: 3, unit: "hour" }],
+  ]);
+  assert.deepEqual(catalog.services[2].durationPrices.map((price) => price.advertisedPrice), [
+    { method: "fixed", amountCentavos: 80000 },
+    { method: "fixed", amountCentavos: 100000 },
+  ]);
+  assert.deepEqual(catalog.services[0].additionalPetFee,
+    { state: "configured", method: "fixed_amount", amountCentavos: 15000,
+      billingBasis: ["visit"], petTypes: ["Dog"] });
 });
 
 test("mock Pet Nanny catalog records the supplied dog size price differences", () => {
   const catalog = copy();
   assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
     service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.amountCentavos : null)),
-  [[0, 10000, 20000, 35000], [0, 15000, 30000, 50000], [0, 10000, 20000, 50000]]);
+  [[0, 10000, 20000, 35000], [0, 15000, 30000, 50000], [0, 10000, 20000, 40000]]);
   assert.deepEqual(catalog.services.slice(0, 3).map((service) =>
     service.sizeSurcharges.map((fee) => fee.state === "configured" ? fee.billingBasis : null)),
-  [[ ["pet"], ["pet"], ["pet"], ["pet"] ],
+  [[ ["visit"], ["visit"], ["visit"], ["visit"] ],
     [ ["visit"], ["visit"], ["visit"], ["visit"] ],
     [ ["night"], ["night"], ["night"], ["night"] ]]);
 });
@@ -83,7 +97,8 @@ test("inactive drafts stay incomplete while active services need confirmed prici
   const catalog = copy();
   catalog.services.push({ ...structuredClone(catalog.services[0]),
     id: "00000000-0000-4000-8000-000000008888", name: "New care", description: "",
-    active: false, advertisedPrice: null, petTypes: null });
+    active: false, advertisedPrice: null, petTypes: null, durationPrices: [],
+    additionalPetFee: { state: "unconfigured" } });
   assert.equal(providerCatalogSchema.safeParse(catalog).success, true);
   catalog.services.at(-1)!.active = true;
   assert.equal(providerCatalogSchema.safeParse(catalog).success, false);

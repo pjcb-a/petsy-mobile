@@ -150,7 +150,7 @@ test("provider catalog versions stay owner-scoped, validated, and inactive booki
     assert.equal((await request("/v1/me/sitter/catalog", "sitter", "PUT", body(repriced, 3))).status, 200);
     assert.equal(catalogs.get(sitterId)?.version, 4);
     assert.deepEqual(changedServices[3], [repriced.services[0].id]);
-    assert.equal((history[2].services[0].advertisedPrice as { amountCentavos: number }).amountCentavos, 50000);
+    assert.equal((history[2].services[0].advertisedPrice as { fromCentavos: number }).fromCentavos, 50000);
     assert.equal((history[3].services[0].advertisedPrice as { amountCentavos: number }).amountCentavos, 60000);
     const effective = await (await fetch(`${base}/v1/sitters/sitter-${sitterId}/catalog`)).json() as {
       catalog: { version: number; services: { advertisedPrice: { amountCentavos: number } }[] } };
