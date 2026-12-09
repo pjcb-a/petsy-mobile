@@ -65,7 +65,7 @@ import { useCatalogEstimate, useEstimatePets, previewCatalogEstimate, saveCatalo
 import type { EstimateInput, EstimateResult } from "./useCatalogEstimate";
 import type { PublicAddOn, PublicCatalogService } from "@/features/sitters/PublicProviderCatalog";
 import { advertisedPriceText, type SizePolicy } from "@/features/sitterWorkspace/catalogTypes";
-import { isValidWeightKg } from "@/features/profiles/petWeight";
+import { isValidWeightKg, petSizeCategoryForWeight } from "@/features/profiles/petWeight";
 
 function catalogPetSize(petType: string | null | undefined, weightKg: number | null | undefined,
   sizeCategory: string | null | undefined,
@@ -271,23 +271,72 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const ownerEmail = owner?.email.trim() ?? "";
   const registeredPets = owner?.pets ?? [];
   const [selectedPetIndices, setSelectedPetIndices] = useState<number[]>([]);
-  const activePetIndices = selectedPetIndices.filter((index) => index >= 0 && index < registeredPets.length);
+  const activePetIndices = selectedPetIndices
+    .filter((index) => index >= 0 && index < registeredPets.length)
+    .sort((left, right) => {
+      const leftPet = registeredPets[left];
+      const rightPet = registeredPets[right];
+      if (leftPet.petType !== "Dog" || rightPet.petType !== "Dog") return left - right;
+      const sizeOrder = ["Small", "Medium", "Large", "XL/Giant"];
+      const rank = (pet: (typeof registeredPets)[number]) => {
+        const size = pet.sizeCategory ?? petSizeCategoryForWeight(pet.weightKg);
+        return size ? sizeOrder.indexOf(size) : sizeOrder.length;
+      };
+      return rank(leftPet) - rank(rightPet) || left - right;
+    });
   const selectedPets = activePetIndices.map((index) => registeredPets[index]);
   const petCount = selectedPets.length;
+  const maxBookingPets = Math.min(sitter.maxPetsPlus ? 2 : sitter.maxPets, 2);
   const [serviceName, setServiceName] = useState(
     initialServiceName ?? sitter.services[0]?.name ?? "",
   );
   const selectedService = sitter.services.find((service) => service.name === serviceName);
   const durationMinutes = serviceDurationMinutes(selectedService);
+  const legacyPetPrices = selectedPets.map((pet) => {
+    const size = pet.sizeCategory ?? petSizeCategoryForWeight(pet.weightKg);
+    if (!selectedService?.additionalPricing) return null;
+    const rates = selectedService.additionalPricing;
+    const additionalPet = selectedPets.indexOf(pet) > 0;
+    if (pet.petType === "Cat") return additionalPet
+      ? rates.additionalCatRate ?? null : selectedService.price;
+    if (!size) return null;
+    if (additionalPet && !rates.additionalDogRates) return null;
+    return additionalPet ? rates.additionalDogRates?.[size] ?? null : rates.sizeRates[size];
+  });
   const catalogEnabled = Boolean(isBackendConfigured && catalogServiceId && catalogService &&
     serviceName === initialServiceName && serviceName !== "Overnight care");
   const managedWithoutSelection = isBackendConfigured && !catalogEnabled &&
     catalogManagedNames.includes(serviceName);
   const estimatePets = useEstimatePets(catalogEnabled);
   const [addOnQuantities, setAddOnQuantities] = useState<Record<string, number>>({});
+  const [selectedProfileAddOns, setSelectedProfileAddOns] = useState<string[]>([]);
+  const [selectedOvertimeRates, setSelectedOvertimeRates] = useState<number[]>([]);
+  const profileAddOnTotal = (sitter.addOns ?? []).filter((addOn) => selectedProfileAddOns.includes(addOn.name))
+    .reduce((total, addOn) => total + addOn.price, 0);
   const applicableAddOns = catalogAddOns.filter((addOn) => addOn.serviceIds.includes(catalogServiceId ?? ""));
   const [serviceOpen, setServiceOpen] = useState(false);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
+  const overtimeTotal = selectedOvertimeRates.reduce((total, index) => {
+    const rate = selectedService?.additionalPricing?.overtimeRates[index];
+    return total + (rate ? rate.amount * selectedDates.length : 0);
+  }, 0);
+  const legacyBaseTotal = legacyPetPrices.length && legacyPetPrices.every((price) => price !== null)
+    ? legacyPetPrices.reduce<number>((total, price) => total + (price ?? 0), 0) * selectedDates.length : null;
+  const legacyPricingLines = selectedService?.additionalPricing ? selectedPets.flatMap((pet, index) => {
+    const rates = selectedService.additionalPricing!;
+    const size = pet.sizeCategory ?? petSizeCategoryForWeight(pet.weightKg);
+    if (pet.petType === "Cat") return [{ label: index > 0 ? `${pet.name} additional-pet rate` : `${pet.name} base rate`,
+      amount: (index > 0 ? rates.additionalCatRate ?? 0 : selectedService.price) * selectedDates.length }];
+    if (!size) return [];
+    if (index > 0) return [{ label: `${pet.name} additional-pet rate (${size})`,
+      amount: (rates.additionalDogRates?.[size] ?? 0) * selectedDates.length }];
+    const baseRate = rates.sizeRates.Small;
+    const sizeRate = (rates.sizeRates[size] - baseRate) * selectedDates.length;
+    return [
+      { label: `${pet.name} base rate`, amount: baseRate * selectedDates.length },
+      ...(sizeRate ? [{ label: `${pet.name} breed-size adjustment (${size})`, amount: sizeRate }] : []),
+    ];
+  }) : [];
   const [visibleMonth, setVisibleMonth] = useState(() => `${todayIso().slice(0, 7)}-01`);
   const [firstMonth] = useState(visibleMonth);
   const [monthNavigated, setMonthNavigated] = useState(false);
@@ -318,8 +367,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         price.duration.value === durationOption?.value && price.duration.unit === durationOption.unit)
         ?.advertisedBasis ?? catalogService?.advertisedBasis)?.includes("visit") ? 1 : null,
       addOns: applicableAddOns.filter((addOn) => (addOnQuantities[addOn.id] ?? 0) > 0)
-        .map((addOn) => ({ id: addOn.id, quantity: addOnQuantities[addOn.id],
-          petIds: petRows.map((row) => row!.id), billableMinutes: null })),
+        .map((addOn) => ({ id: addOn.id, quantity: addOn.kind === "overtime" ? 1 : addOnQuantities[addOn.id],
+          petIds: petRows.map((row) => row!.id), billableMinutes:
+            addOn.kind === "overtime" ? (addOnQuantities[addOn.id] ?? 0) * 60 : null })),
     } : null;
   const estimate = useCatalogEstimate(estimateInput);
   const estimateInputKey = estimateInput ? JSON.stringify(estimateInput) : "";
@@ -334,7 +384,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const savingRef = useRef(false);
   const selectionKey = JSON.stringify({ sitterId: sitter.id, serviceName, selectedPetIndices,
     selectedDates, timePreference, checkOutTime, timePreferences, scheduleMode, careNotes,
-    introPreferred, addOnQuantities });
+    introPreferred, addOnQuantities, selectedOvertimeRates, selectedProfileAddOns });
   const selectionKeyRef = useRef(selectionKey);
   useEffect(() => { selectionKeyRef.current = selectionKey; }, [selectionKey]);
   const serverSlots = useServerSlots({ sitterId: sitter.id, serviceName,
@@ -618,7 +668,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       serviceUnit: isBackendConfigured ? freshServerResponse?.service.unit : selectedService?.unit,
       serviceDurationMinutes: serviceName === "Overnight care" ? undefined
         : isBackendConfigured ? freshServerResponse?.service.durationMinutes : durationMinutes,
-      careNotes: careNotes.trim(),
+      careNotes: [careNotes.trim(), ...selectedProfileAddOns.map((name) => {
+        const addOn = sitter.addOns?.find((item) => item.name === name);
+        return addOn ? `Requested add-on: ${name} (${formatPeso(addOn.price)})` : "";
+      }), ...selectedOvertimeRates.map((index) => {
+        const rate = selectedService?.additionalPricing?.overtimeRates[index];
+        return rate ? `Requested overtime: ${rate.label} (${formatPeso(rate.amount)} / ${rate.unit})` : "";
+      })].filter(Boolean).join("\n"),
       introPreferred,
     };
     const sameDates = JSON.stringify([...input.dates].sort());
@@ -743,82 +799,11 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       </View>
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
-          <View style={styles.stepMark}>
-            <Text style={styles.stepText}>1</Text>
-          </View>
-          <Text style={styles.sectionTitle}>Provider and service</Text>
-        </View>
-        <Text style={styles.helper}>Request care from {sitter.name}. Choose a service from this provider&apos;s current offerings.</Text>
-        <View style={styles.field}>
-          <Text style={styles.label}>Care service</Text>
-          <Pressable
-            accessibilityLabel="Choose a care service"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: serviceOpen }}
-            onPress={() => setServiceOpen(!serviceOpen)}
-            style={styles.select}
-          >
-            <Text style={styles.selectText}>
-              {serviceName || "Choose a service"}
-            </Text>
-            <Ionicons
-              name={serviceOpen ? "chevron-up" : "chevron-down"}
-              size={18}
-              color={colors.textMuted}
-            />
-          </Pressable>
-          {serviceOpen && (
-            <View style={styles.options}>
-              {sitter.services.map((service) => (
-                <Pressable
-                  key={service.name}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setServiceName(service.name);
-                    setOpenTimeField(null);
-                    setServiceOpen(false);
-                    clearError("serviceName");
-                  }}
-                  style={styles.option}
-                >
-                  <Text style={styles.optionText}>{service.name}</Text>
-                  {serviceName === service.name && (
-                    <Ionicons
-                      name="checkmark"
-                      size={18}
-                      color={colors.primary}
-                    />
-                  )}
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
-            {formatPeso(displayedService.price)} /{displayedService.unit}
-            {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
-              ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
-          </Text> : null}
-          {catalogEnabled && catalogService ? <Text style={styles.helper}>
-            Current advertised rate: {advertisedPriceText(catalogService.advertisedPrice)}
-            {catalogService.advertisedBasis ? ` / ${catalogService.advertisedBasis.join(" + ")}` : ""}
-          </Text> : null}
-          {managedWithoutSelection ? <Text style={styles.helper}>
-            Choose this service from the provider&apos;s current catalog to review its effective pricing.
-          </Text> : null}
-          <ErrorText message={errors.serviceName} />
-        </View>
-      </View>
-      <View style={styles.section}>
-        <View style={styles.sectionHeading}>
-          <View style={styles.stepMark}><Text style={styles.stepText}>2</Text></View>
+          <View style={styles.stepMark}><Text style={styles.stepText}>1</Text></View>
           <Text style={styles.sectionTitle}>Select your pets</Text>
         </View>
         <View style={styles.field}>
           <Text style={styles.label}>Which pets need care?</Text>
-          <Text style={styles.helper}>
-            Tap each pet to include them. {petCount} of {registeredPets.length} selected.
-            {" "}{sitter.maxPetsPlus ? "" : "Up to "}{capacityLabel(sitter)} with {sitter.name.split(" ")[0]}.
-          </Text>
           {registeredPets.length === 0 ? (
             <Text style={styles.helper}>
               No pets are registered. Add a pet in Settings before requesting
@@ -837,6 +822,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   onPress={() => {
+                    if (!selected && selectedPets.length >= maxBookingPets) {
+                      const message = !sitter.maxPetsPlus && selectedPets.length >= sitter.maxPets
+                        ? `This sitter can care for up to ${capacityLabel(sitter)}.`
+                        : "Only one additional pet can be added to this request.";
+                      setErrors((current) => ({ ...current, petCount: message }));
+                      return;
+                    }
                     setSelectedPetIndices((current) => selected
                       ? current.filter((item) => item !== index)
                       : [...current, index].sort((a, b) => a - b));
@@ -877,6 +869,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                       {pet.birthday ? <Text style={styles.petDetail}>Date of birth: {readableDate(pet.birthday)}</Text> : null}
                       <Text style={styles.petDetail}>Temperament: {pet.temperament || "Not set"}</Text>
                       <Text style={styles.petDetail}>Size: {size ?? pet.sizeCategory ?? (pet.weightKg == null ? "Not recorded" : `${pet.weightKg} kg`)}</Text>
+                      {pet.petType === "Dog" ? <Text style={styles.petDetail}>
+                        {activePetIndices.indexOf(index) === 0 ? "Primary dog · base rate" : "Additional dog · additional-pet rate only"}
+                      </Text> : null}
                       {catalogService?.sizeFeeMayApply && catalogSizePolicies.some((policy) =>
                         policy.active && policy.petType === pet.petType) && !pet.sizeCategory && !isValidWeightKg(pet.weightKg) ?
                         <Pressable accessibilityRole="button" onPress={(event) => {
@@ -895,7 +890,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               );
             })
           )}
-          <Text style={styles.helper}>Update pet profiles in Settings.</Text>
           <ErrorText message={errors.petCount} />
           <ErrorText message={errors.petDetails} />
         </View>
@@ -904,7 +898,236 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
       <View style={styles.section}>
         <View style={styles.sectionHeading}>
           <View style={styles.stepMark}>
-            <Text style={styles.stepText}>3</Text>
+            <Text style={styles.stepText}>2</Text>
+          </View>
+          <Text style={styles.sectionTitle}>Provider and service</Text>
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Care service</Text>
+          <Pressable
+            accessibilityLabel="Choose a care service"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: serviceOpen }}
+            onPress={() => setServiceOpen(!serviceOpen)}
+            style={styles.select}
+          >
+            <Text style={styles.selectText}>
+              {serviceName || "Choose a service"}
+            </Text>
+            <Ionicons
+              name={serviceOpen ? "chevron-up" : "chevron-down"}
+              size={18}
+              color={colors.textMuted}
+            />
+          </Pressable>
+          {serviceOpen && (
+            <View style={styles.options}>
+              {sitter.services.map((service) => (
+                <Pressable
+                  key={service.name}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setServiceName(service.name);
+                    setSelectedOvertimeRates([]);
+                    setAddOnQuantities({});
+                    setOpenTimeField(null);
+                    setServiceOpen(false);
+                    clearError("serviceName");
+                  }}
+                  style={styles.option}
+                >
+                  <Text style={styles.optionText}>{service.name}</Text>
+                  {serviceName === service.name && (
+                    <Ionicons
+                      name="checkmark"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
+            {formatPeso(displayedService.price)} /{displayedService.unit}
+            {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
+              ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
+          </Text> : null}
+          {!catalogEnabled && selectedService?.additionalPricing ? <View style={styles.field}>
+            {selectedPets.map((pet, index) => {
+              const size = pet.sizeCategory ?? petSizeCategoryForWeight(pet.weightKg);
+              const rates = selectedService.additionalPricing!;
+              const additionalPetRate = pet.petType === "Cat"
+                ? rates.additionalCatRate : size ? rates.additionalDogRates?.[size] : undefined;
+              return <Text key={`${pet.name}-${index}`} style={styles.helper}>
+                {pet.name}: {index > 0
+                  ? `Additional pet${pet.petType === "Cat" ? "" : size ? ` (${size})` : ""} · ${additionalPetRate == null ? "rate needs sitter confirmation" : formatPeso(additionalPetRate)}`
+                  : pet.petType === "Cat" ? `Cat · ${formatPeso(selectedService.price)}`
+                    : size ? `${size} size · ${formatPeso(rates.sizeRates[size])}`
+                      : "Add weight or size in the pet profile to calculate the size-based rate."}
+              </Text>;
+            })}
+            {selectedPets.length > 1 && !selectedService.additionalPricing.additionalDogRates && selectedPets.some((pet) => pet.petType !== "Cat") ?
+              <Text style={styles.helper}>Additional-dog pricing is not configured; confirm the extra-pet rate with the sitter.</Text> : null}
+          </View> : null}
+          {catalogEnabled && catalogService ? <Text style={styles.helper}>
+            Current advertised rate: {advertisedPriceText(catalogService.advertisedPrice)}
+            {catalogService.advertisedBasis ? ` / ${catalogService.advertisedBasis.join(" + ")}` : ""}
+          </Text> : null}
+          {managedWithoutSelection ? <Text style={styles.helper}>
+            Choose this service from the provider&apos;s current catalog to review its effective pricing.
+          </Text> : null}
+          <ErrorText message={errors.serviceName} />
+        </View>
+      </View>
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <View style={styles.stepMark}><Text style={styles.stepText}>3</Text></View>
+          <Text style={styles.sectionTitle}>Service options</Text>
+        </View>
+        {!catalogEnabled ? selectedService?.additionalPricing?.overtimeRates.map((rate, index) => {
+          const selected = selectedOvertimeRates.includes(index);
+          return <Pressable key={`${rate.label}-${index}`} accessibilityRole="switch"
+            accessibilityState={{ checked: selected }} onPress={() => setSelectedOvertimeRates(selected ? [] : [index])} style={styles.additionToggle}>
+            <Ionicons name={selected ? "checkbox" : "square-outline"} size={21} color={colors.primary} />
+            <View style={styles.additionCopy}><Text style={styles.introTitle}>{rate.label}</Text><Text style={styles.helper}>{formatPeso(rate.amount)}{rate.unit === "hour" ? " / hour" : ""}</Text></View>
+          </Pressable>;
+        }) : null}
+        {applicableAddOns.filter((addOn) => addOn.kind === "overtime").map((addOn) => {
+          const quantity = addOnQuantities[addOn.id] ?? 0;
+          const selectable = addOn.advertisedPrice?.method === "fixed" &&
+            addOn.advertisedBasis?.includes("hour") && !addOn.coverageRestriction;
+          return <View key={addOn.id} style={styles.field}>
+            <Text style={styles.label}>{addOn.name}</Text>
+            <Text style={styles.helper}>{selectable ? `${advertisedPriceText(addOn.advertisedPrice)} / hour` : "Provider confirmation required."}</Text>
+            {selectable ? <Pressable accessibilityRole="switch" accessibilityState={{ checked: quantity > 0 }}
+              onPress={() => setAddOnQuantities((current) => {
+                const next = { ...current };
+                if (quantity) next[addOn.id] = 0;
+                else {
+                  applicableAddOns.filter((item) => item.kind === "overtime").forEach((item) => { next[item.id] = 0; });
+                  next[addOn.id] = 1;
+                }
+                return next;
+              })}
+              style={styles.additionToggle}>
+              <Ionicons name={quantity > 0 ? "checkbox" : "square-outline"} size={21} color={colors.primary} />
+              <Text style={styles.optionText}>{quantity ? "Remove overtime" : "Add 1 hour of overtime"}</Text>
+            </Pressable> : null}
+          </View>;
+        })}
+        {!selectedService?.additionalPricing?.overtimeRates.length && !applicableAddOns.some((addOn) => addOn.kind === "overtime") ?
+          <Text style={styles.helper}>No overtime options are configured for this service.</Text> : null}
+      </View>
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <View style={styles.stepMark}>
+            <Text style={styles.stepText}>4</Text>
+          </View>
+          <Text style={styles.sectionTitle}>Select add-ons</Text>
+        </View>
+        <View style={styles.field}>
+          {!catalogEnabled ? (sitter.addOns?.length ? sitter.addOns.map((addOn) => {
+            const selected = selectedProfileAddOns.includes(addOn.name);
+            return <Pressable key={addOn.name} accessibilityRole="switch"
+              accessibilityLabel={`${addOn.name}, ${formatPeso(addOn.price)}`}
+              accessibilityState={{ checked: selected }}
+              onPress={() => setSelectedProfileAddOns((current) => selected
+                ? current.filter((name) => name !== addOn.name) : [...current, addOn.name])}
+              style={styles.additionToggle}>
+              <Ionicons name={selected ? "checkbox" : "square-outline"} size={21} color={colors.primary} />
+              <View style={styles.additionCopy}>
+                <Text style={styles.introTitle}>{addOn.name}</Text>
+                <Text style={styles.helper}>{formatPeso(addOn.price)}</Text>
+              </View>
+            </Pressable>;
+          }) : <Text style={styles.helper}>No add-ons are configured for this sitter.</Text>) : null}
+        </View>
+        {sitter.introAvailable && !sitter.addOns?.some((addOn) => addOn.name === "Meet & Greet") &&
+          !applicableAddOns.some((addOn) => addOn.name === "Meet & Greet") && (
+          <Pressable
+            accessibilityLabel="I would like a meet-and-greet first"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: introPreferred }}
+            onPress={() => setIntroPreferred((preferred) => !preferred)}
+            style={styles.introRow}
+          >
+            <Ionicons
+              name={introPreferred ? "checkbox" : "square-outline"}
+              size={24}
+              color={colors.primary}
+            />
+            <View style={styles.introCopy}>
+              <Text style={styles.introTitle}>Meet-and-greet first</Text>
+              <Text style={styles.helper}>
+                A chance to talk through routines and see how your pets get
+                along.
+              </Text>
+            </View>
+          </Pressable>
+        )}
+        {catalogEnabled ? <View style={styles.field}>
+          <Text style={styles.label}>Optional add-ons</Text>
+          {!applicableAddOns.some((addOn) => addOn.kind !== "overtime") ? <Text style={styles.helper}>No add-ons are available for this service.</Text> : null}
+          {applicableAddOns.filter((addOn) => addOn.kind !== "overtime").map((addOn) => {
+            const selectable = addOn.advertisedPrice?.method === "fixed" &&
+              !addOn.advertisedBasis?.includes("hour") && !addOn.coverageRestriction;
+            const quantity = addOnQuantities[addOn.id] ?? 0;
+            const minimum = Math.max(1, addOn.quantityLimit?.min ?? 1);
+            const maximum = addOn.quantityLimit?.max ?? 1;
+            return <View key={addOn.id} style={styles.field}>
+              <Text style={styles.label}>{addOn.name}</Text>
+              <Text style={styles.helper}>{selectable
+                ? `Optional · ${advertisedPriceText(addOn.advertisedPrice)}${addOn.advertisedBasis ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}`
+                : "Requires provider confirmation; unavailable for automatic estimate."}</Text>
+              {addOn.coverageRestriction ? <Text style={styles.helper}>Coverage: {addOn.coverageRestriction}</Text> : null}
+              {selectable ? <View style={styles.options}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${quantity ? "Remove" : "Add"} ${addOn.name}`}
+                  onPress={() => setAddOnQuantities((current) => ({ ...current,
+                    [addOn.id]: quantity ? 0 : minimum }))}
+                  style={styles.additionToggle}>
+                  <Ionicons name={quantity ? "checkbox" : "square-outline"} size={21} color={colors.primary} />
+                  <Text style={styles.optionText}>{quantity ? "Remove" : "Add"} {addOn.name}</Text>
+                </Pressable>
+                {quantity > 0 && maximum > minimum ? <View style={styles.option}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${addOn.name} quantity`}
+                    disabled={quantity <= minimum} onPress={() => setAddOnQuantities((current) => ({
+                      ...current, [addOn.id]: quantity - 1 }))}>
+                    <Text style={styles.optionText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.optionText}>{addOn.kind === "overtime" ? `Hours ${quantity}` : `Quantity ${quantity}`}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${addOn.name} quantity`}
+                    disabled={quantity >= maximum} onPress={() => setAddOnQuantities((current) => ({
+                      ...current, [addOn.id]: quantity + 1 }))}>
+                    <Text style={styles.optionText}>+</Text>
+                  </Pressable>
+                </View> : null}
+              </View> : null}
+            </View>;
+          })}
+        </View> : null}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <View style={styles.stepMark}><Text style={styles.stepText}>5</Text></View>
+          <Text style={styles.sectionTitle}>Care notes</Text>
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Notes <Text style={styles.optional}>(optional)</Text></Text>
+          <TextInput accessibilityLabel="Care notes" multiline
+            onChangeText={(value) => { setCareNotes(value); clearError("careNotes"); }}
+            placeholder="Daily routine, feeding, medication, or other needs"
+            placeholderTextColor={colors.textMuted} style={[styles.input, styles.multiLineInput]}
+            textAlignVertical="top" value={careNotes} />
+          <ErrorText message={errors.careNotes} />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeading}>
+          <View style={styles.stepMark}>
+            <Text style={styles.stepText}>6</Text>
           </View>
           <Text style={styles.sectionTitle}>Schedule and duration</Text>
         </View>
@@ -1165,99 +1388,10 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         </View>
       </View>
 
-      <View style={styles.section}>
-        <View style={styles.sectionHeading}>
-          <View style={styles.stepMark}>
-            <Text style={styles.stepText}>4</Text>
-          </View>
-          <Text style={styles.sectionTitle}>Add-ons and care notes</Text>
-        </View>
-        <View style={styles.field}>
-          <Text style={styles.label}>
-            Notes <Text style={styles.optional}>(optional)</Text>
-          </Text>
-          <TextInput
-            accessibilityLabel="Care notes"
-            multiline
-            onChangeText={(value) => {
-              setCareNotes(value);
-              clearError("careNotes");
-            }}
-            placeholder="Daily routine, feeding, medication, or other needs"
-            placeholderTextColor={colors.textMuted}
-            style={[styles.input, styles.multiLineInput]}
-            textAlignVertical="top"
-            value={careNotes}
-          />
-          <ErrorText message={errors.careNotes} />
-        </View>
-        {sitter.introAvailable && (
-          <Pressable
-            accessibilityLabel="I would like a meet-and-greet first"
-            accessibilityRole="switch"
-            accessibilityState={{ checked: introPreferred }}
-            onPress={() => setIntroPreferred((preferred) => !preferred)}
-            style={styles.introRow}
-          >
-            <Ionicons
-              name={introPreferred ? "checkbox" : "square-outline"}
-              size={24}
-              color={colors.primary}
-            />
-            <View style={styles.introCopy}>
-              <Text style={styles.introTitle}>Meet-and-greet first</Text>
-              <Text style={styles.helper}>
-                A chance to talk through routines and see how your pets get
-                along.
-              </Text>
-            </View>
-          </Pressable>
-        )}
-        {catalogEnabled ? <View style={styles.field}>
-          <Text style={styles.label}>Optional add-ons</Text>
-          {!applicableAddOns.length ? <Text style={styles.helper}>No add-ons are available for this service.</Text> : null}
-          {applicableAddOns.map((addOn) => {
-            const selectable = addOn.kind !== "overtime" &&
-              addOn.advertisedPrice?.method === "fixed" &&
-              !addOn.advertisedBasis?.includes("hour") && !addOn.coverageRestriction;
-            const quantity = addOnQuantities[addOn.id] ?? 0;
-            const minimum = Math.max(1, addOn.quantityLimit?.min ?? 1);
-            const maximum = addOn.quantityLimit?.max ?? 1;
-            return <View key={addOn.id} style={styles.field}>
-              <Text style={styles.label}>{addOn.name}</Text>
-              <Text style={styles.helper}>{selectable
-                ? `Optional · ${advertisedPriceText(addOn.advertisedPrice)}${addOn.advertisedBasis ? ` / ${addOn.advertisedBasis.join(" + ")}` : ""}`
-                : "Requires provider confirmation; unavailable for automatic estimate."}</Text>
-              {addOn.coverageRestriction ? <Text style={styles.helper}>Coverage: {addOn.coverageRestriction}</Text> : null}
-              {selectable ? <View style={styles.options}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${quantity ? "Remove" : "Add"} ${addOn.name}`}
-                  onPress={() => setAddOnQuantities((current) => ({ ...current,
-                    [addOn.id]: quantity ? 0 : minimum }))} style={styles.option}>
-                  <Text style={styles.optionText}>{quantity ? "Remove" : "Add"} {addOn.name}</Text>
-                </Pressable>
-                {quantity > 0 && maximum > minimum ? <View style={styles.option}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${addOn.name} quantity`}
-                    disabled={quantity <= minimum} onPress={() => setAddOnQuantities((current) => ({
-                      ...current, [addOn.id]: quantity - 1 }))}>
-                    <Text style={styles.optionText}>−</Text>
-                  </Pressable>
-                  <Text style={styles.optionText}>Quantity {quantity}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${addOn.name} quantity`}
-                    disabled={quantity >= maximum} onPress={() => setAddOnQuantities((current) => ({
-                      ...current, [addOn.id]: quantity + 1 }))}>
-                    <Text style={styles.optionText}>+</Text>
-                  </Pressable>
-                </View> : null}
-              </View> : null}
-            </View>;
-          })}
-        </View> : null}
-      </View>
-
       <View style={styles.saveSection}>
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
-            <View style={styles.stepMark}><Text style={styles.stepText}>5</Text></View>
+            <View style={styles.stepMark}><Text style={styles.stepText}>7</Text></View>
             <Text style={styles.sectionTitle}>Review pricing and request</Text>
           </View>
           <Text style={styles.helper}>Provider: {sitter.name}</Text>
@@ -1270,11 +1404,23 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
           </Text> : null}
-          {!isBackendConfigured && !catalogEnabled && displayedService && selectedDates.length ? <Text style={styles.helper}>
+          {!catalogEnabled && selectedDates.length > 0 && legacyBaseTotal !== null ? <View style={styles.field}>
+            <Text style={styles.label}>Price breakdown</Text>
+            {legacyPricingLines.map((line, index) => <Text key={`${line.label}-${index}`} style={styles.helper}>
+              {line.label}: {formatPeso(line.amount)}
+            </Text>)}
+            {selectedOvertimeRates.map((index) => {
+              const rate = selectedService?.additionalPricing?.overtimeRates[index];
+              return rate ? <Text key={`${rate.label}-${index}`} style={styles.helper}>
+                Overtime · {rate.label} × {selectedDates.length}: {formatPeso(rate.amount * selectedDates.length)}
+              </Text> : null;
+            })}
+            {(sitter.addOns ?? []).filter((addOn) => selectedProfileAddOns.includes(addOn.name)).map((addOn) =>
+              <Text key={addOn.name} style={styles.helper}>{addOn.name}: {formatPeso(addOn.price)}</Text>)}
+            <Text style={styles.label}>Estimated total: {formatPeso(legacyBaseTotal + overtimeTotal + profileAddOnTotal)}</Text>
+          </View> : null}
+          {!isBackendConfigured && !catalogEnabled && legacyBaseTotal === null && displayedService && selectedDates.length ? <Text style={styles.helper}>
             On-device demo estimate for {selectedDates.length} {serviceName === "Overnight care" ? selectedDates.length === 1 ? "night" : "nights" : selectedDates.length === 1 ? "appointment" : "appointments"}: {formatPeso(displayedService.price * selectedDates.length)}. This is not a server-validated price.
-          </Text> : null}
-          {isBackendConfigured && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
-            This legacy service has no itemized provider catalog estimate. Confirm the listed rate and request details with the provider.
           </Text> : null}
           {catalogEnabled ? <View style={styles.field}>
             <Text style={styles.label}>Current provider price estimate</Text>
@@ -1330,7 +1476,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
             </Text>)}
           </ScrollView> : null}
         </View>
-        <View style={styles.localNote}>
+        {!organizationRequests ? <View style={styles.localNote}>
           <Ionicons
             name="document-text-outline"
             size={20}
@@ -1338,12 +1484,10 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           />
           <Text style={styles.localNoteText}>
             {isBackendConfigured
-              ? organizationRequests
-                ? "The organization will propose a schedule and price. You approve the proposal, then the organization confirms the booking."
-                : "Your request will be delivered to the sitter account. Petsy checks for responses while the app is open."
+              ? "Your request will be delivered to the sitter account. Petsy checks for responses while the app is open."
               : "When you request a booking, it will be saved on this device and appear in its sitter workspace. It will not reach another device."}
           </Text>
-        </View>
+        </View> : null}
         {storageError && (
           <View style={styles.storageError}>
             <ErrorText message={storageError} />
@@ -1632,6 +1776,14 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: fontSize.sm,
   },
+  additionToggle: {
+    minHeight: layout.minimumTouchTarget,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  additionCopy: { flex: 1, gap: spacing.xs },
   introRow: {
     minHeight: layout.minimumTouchTarget,
     flexDirection: "row",

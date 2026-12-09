@@ -20,7 +20,7 @@ import { useRole } from "@/features/roles/RoleStore";
 
 import { useBookings } from "@/features/bookings/BookingStore";
 import { ratingSummary } from "@/features/bookings/ratings";
-import { capacityLabel, experienceLabel, formatPeso, hasBookableSitter, serviceDurationMinutes } from "./model";
+import { capacityLabel, experienceLabel, formatPeso, hasBookableSitter, serviceDurationMinutes, type CareService } from "./model";
 import { SitterRating } from "./SitterRating";
 import { CURRENT_SITTER_ID } from "./localSitter";
 import { useSitterDirectory } from "./SitterDirectoryStore";
@@ -30,6 +30,18 @@ import { petNannyLogoFallback, providerExternalLinks } from "./petNannyBranding"
 import { PublicProviderCatalog, usePublicProviderCatalog } from "./PublicProviderCatalog";
 import { SitterReviews } from "./SitterReviews";
 import { sitterLocation, useSitters } from "./useSitters";
+
+function isCareService(service: CareService | { name: string; description: string }): service is CareService {
+  return "price" in service && typeof service.price === "number";
+}
+
+function servicePriceRange(service: CareService) {
+  const rates = Object.values(service.additionalPricing?.sizeRates ?? {});
+  if (!rates.length) return null;
+  const min = Math.min(...rates);
+  const max = Math.max(...rates);
+  return min < max ? { min, max } : null;
+}
 
 export function SitterProfileScreen({
   sitterId,
@@ -59,8 +71,9 @@ export function SitterProfileScreen({
   const remoteListing = Boolean(isBackendConfigured && role === "owner" && sitter && sitter.id !== CURRENT_SITTER_ID);
   const canRequest = Boolean(sitter && hasBookableSitter(sitter) && (visitor || remoteListing));
   const organization = sitter?.providerClassification === "organization";
-  const legacyBookingAction = catalogReady && !catalogError &&
-    !publicCatalog?.services.some((service) => sitter?.services.some((offered) => offered.name === service.name));
+  const catalogServiceNames = new Set((publicCatalog?.services ?? []).map((service) => service.name.trim().toLowerCase()));
+  const legacyServices = sitter?.services.filter((service) => !catalogServiceNames.has(service.name.trim().toLowerCase())) ?? [];
+  const legacyBookingAction = catalogReady && !catalogError && legacyServices.length > 0;
   const [authOpen, setAuthOpen] = useState(false);
   const [selectedCatalogServiceId, setSelectedCatalogServiceId] = useState<string>();
   const [showScrollCue, setShowScrollCue] = useState(true);
@@ -108,6 +121,35 @@ export function SitterProfileScreen({
     );
   }
   const links = providerExternalLinks(sitter);
+  const legacyServicesSection = legacyServices.length > 0 || !publicCatalog ? <View style={styles.section}>
+    <Text style={styles.sectionTitle}>{publicCatalog?.services.length
+      ? "Other services" : organization ? "Pet care services" : "Services & rates"}</Text>
+    {legacyServices.some((service) => isCareService(service) && servicePriceRange(service)) ?
+      <Text style={styles.serviceDescription}>
+        Rates vary based on pet size.
+      </Text> : null}
+    <View style={styles.serviceList}>
+      {legacyServices.map((service) => (
+        <View key={service.name} style={styles.serviceCard}>
+          <View style={styles.serviceDetails}>
+            <Text style={styles.serviceName}>{service.name}</Text>
+            <Text style={styles.serviceDescription}>{service.description}</Text>
+            {isCareService(service) && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
+              {serviceDurationMinutes(service)}-minute appointment
+            </Text> : null}
+          </View>
+          {isCareService(service) ? <View>
+            <Text style={styles.servicePrice}>
+              {servicePriceRange(service)
+                ? `${formatPeso(servicePriceRange(service)!.min)}–${formatPeso(servicePriceRange(service)!.max)}`
+                : formatPeso(service.price)}
+              <Text style={styles.serviceUnit}> /{service.unit}</Text>
+            </Text>
+          </View> : null}
+        </View>
+      ))}
+    </View>
+  </View> : null;
 
   return (
     <SafeAreaView edges={safeAreaEdges} style={styles.safeArea}>
@@ -205,7 +247,11 @@ export function SitterProfileScreen({
 
       {sitter.providerClassification === "organization" && sitter.petTypes?.length ? <View style={styles.section}>
         <Text style={styles.sectionTitle}>Pets cared for</Text>
-        <Text style={styles.body}>{sitter.petTypes.join(" · ")}</Text>
+        <View style={styles.externalLinks}>
+          {sitter.petTypes.map((petType) => <View key={petType} style={styles.externalLink}>
+            <Text style={styles.externalText}>{petType}</Text>
+          </View>)}
+        </View>
       </View> : null}
 
       {sitter.providerClassification === "independent" && sitter.careApproach ? (
@@ -218,30 +264,11 @@ export function SitterProfileScreen({
       ) : null}
 
       {!catalogReady ? <View style={styles.section}><LoadingState label="Loading services…" compact /></View>
-        : publicCatalog ? <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService}
-          canRequest={canRequest} /> : catalogError ?
-          <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{sitter.providerClassification === "organization" ? "Pet care services" : "Services & rates"}</Text>
-        <View style={styles.serviceList}>
-          {sitter.services.map((service) => (
-            <View key={service.name} style={styles.serviceCard}>
-              <View style={styles.serviceDetails}>
-                <Text style={styles.serviceName}>{service.name}</Text>
-                <Text style={styles.serviceDescription}>
-                  {service.description}
-                </Text>
-                {"price" in service && service.name !== "Overnight care" ? <Text style={styles.serviceDescription}>
-                  {serviceDurationMinutes(service)}-minute appointment
-                </Text> : null}
-              </View>
-              {"price" in service ? <Text style={styles.servicePrice}>
-                {formatPeso(service.price)}
-                <Text style={styles.serviceUnit}> /{service.unit}</Text>
-              </Text> : null}
-            </View>
-          ))}
-        </View>
-      </View>}
+        : catalogError ? <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text> : <>
+          {publicCatalog && (publicCatalog.services.length > 0 || legacyServices.length === 0) ?
+            <PublicProviderCatalog catalog={publicCatalog} onRequest={requestCatalogService} canRequest={canRequest} /> : null}
+          {legacyServicesSection}
+        </>}
 
       <SitterReviews providerId={publicProviderId} />
 

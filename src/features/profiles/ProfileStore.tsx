@@ -14,7 +14,7 @@ import { removeBusinessImages, resolveBusinessImages, uploadBusinessImage } from
 import { useRole } from "@/features/roles/RoleStore";
 import { apiRequest } from "@/lib/api";
 import { isBackendConfigured, isBackendRequested } from "@/lib/backendConfig";
-import { PET_SIZE_LABELS, type AdditionalPricingOptions, type CareService } from "@/features/sitters/model";
+import { PET_SIZE_LABELS, type AdditionalPricingOptions, type CareService, type SitterAddOn } from "@/features/sitters/model";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { PropsWithChildren } from "react";
 import {
@@ -88,6 +88,7 @@ export type SitterListing = {
   maxPetsPlus?: boolean;
   longStayNights: number;
   introAvailable: boolean;
+  addOns?: SitterAddOn[];
   services: CareService[];
 };
 export type SitterProfile = {
@@ -417,6 +418,13 @@ function isAdditionalPricing(value: unknown): value is AdditionalPricingOptions 
 export function isSitterListing(value: unknown): value is SitterListing {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
+  if (item.addOns !== undefined && (!Array.isArray(item.addOns) || item.addOns.length > 3 ||
+    !item.addOns.every((addOn) => addOn && typeof addOn === "object" && !Array.isArray(addOn) &&
+      typeof (addOn as Record<string, unknown>).name === "string" &&
+      ["Medication care", "Premium add-ons", "Meet & Greet"].includes((addOn as Record<string, unknown>).name as string) &&
+      Number.isInteger((addOn as Record<string, unknown>).price) && Number((addOn as Record<string, unknown>).price) > 0 &&
+      Number((addOn as Record<string, unknown>).price) <= 100000) ||
+    new Set((item.addOns as { name: string }[]).map((addOn) => addOn.name)).size !== (item.addOns as unknown[]).length)) return false;
   if (
     !Array.isArray(item.petTypes) ||
     item.petTypes.length < 1 ||
