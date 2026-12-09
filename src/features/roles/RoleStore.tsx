@@ -42,6 +42,7 @@ const RoleContext = createContext<RoleStoreValue | null>(null);
 
 export function RoleProvider({ children }: PropsWithChildren) {
   const { user, isReady: authReady } = useAuth();
+  const userId = user?.id ?? null;
   const [role, setRole] = useState<AppRole | null>(null);
   const [restricted, setRestricted] = useState(false);
   const [providerOperational, setProviderOperational] = useState(false);
@@ -61,7 +62,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
     setError(null);
     try {
       if (!isBackendConfigured) throw new Error("Incomplete backend configuration");
-      if (!user) {
+      if (!userId) {
         if (version === loadVersion.current) {
           setRole(null);
           setAccountId(null);
@@ -77,7 +78,7 @@ export function RoleProvider({ children }: PropsWithChildren) {
           providerClassification?: unknown;
         }>("/v1/me");
         const workspace = workspaceForRole(account.role);
-        if (account.accountId !== user.id || (account.role !== null && !workspace))
+        if (account.accountId !== userId || (account.role !== null && !workspace))
           throw new Error("Invalid account role");
         if (version === loadVersion.current) {
           setRole(workspace);
@@ -102,11 +103,11 @@ export function RoleProvider({ children }: PropsWithChildren) {
       }
     } finally {
       if (version === loadVersion.current) {
-        setLoadedUserId(user?.id ?? null);
+        setLoadedUserId(userId);
         setIsReady(true);
       }
     }
-  }, [authReady, user]);
+  }, [authReady, userId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -117,18 +118,18 @@ export function RoleProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(
     () => ({
-      role: !authReady || loadedUserId !== (user?.id ?? null) ? null : role,
-      accountId: !authReady || loadedUserId !== (user?.id ?? null) ? null : accountId,
+      role: !authReady || loadedUserId !== userId ? null : role,
+      accountId: !authReady || loadedUserId !== userId ? null : accountId,
       restricted,
       providerOperational,
       providerPublicEligible,
       providerClassification,
       activeSitterId,
-      isReady: isReady && authReady && loadedUserId === (user?.id ?? null),
+      isReady: isReady && authReady && loadedUserId === userId,
       error,
       retryLoad,
     }),
-    [role, accountId, restricted, providerOperational, providerPublicEligible, providerClassification, activeSitterId, isReady, authReady, loadedUserId, user, error, retryLoad],
+    [role, accountId, restricted, providerOperational, providerPublicEligible, providerClassification, activeSitterId, isReady, authReady, loadedUserId, userId, error, retryLoad],
   );
   return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }

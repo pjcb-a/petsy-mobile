@@ -58,7 +58,7 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
   selectedDates: string[]; invalidationKey: string; enabled: boolean;
 }) {
   const [retryCount, setRetryCount] = useState(0);
-  const key = `${sitterId}|${serviceName}|${petCount}|${invalidationKey}|${retryCount}`;
+  const key = `${sitterId}|${serviceName}|${petCount}|${invalidationKey}`;
   const dates = useMemo(() => calendarDates(visibleMonth, selectedDates), [visibleMonth, selectedDates]);
   const dateKey = dates.join(",");
   const [state, setState] = useState<SlotState>({ key: "", requestId: "", slots: {},
@@ -92,7 +92,9 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
   useEffect(() => {
     if (!enabled || !serviceName) return;
     const current = state.key === key ? state.slots : {};
-    const missing = dates.filter((date) => !(date in current));
+    // A foreground refresh should revalidate the calendar without clearing the
+    // user's current selections while the request is in flight.
+    const missing = retryCount > 0 ? dates : dates.filter((date) => !(date in current));
     if (!missing.length) return;
     let active = true;
     void loadFresh(missing).then((result) => {
@@ -114,7 +116,7 @@ export function useServerSlots({ sitterId, serviceName, petCount, visibleMonth, 
     return () => { active = false; };
     // The cache is read when the requested dates or context changes; response updates must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, key, dateKey, loadFresh]);
+  }, [enabled, key, dateKey, loadFresh, retryCount]);
 
   const currentSlots = state.key === key ? state.slots : {};
   const requestError = state.key === key && state.requestId === `${key}|${dateKey}` ? state.error : null;
