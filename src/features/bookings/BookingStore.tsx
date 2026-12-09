@@ -133,10 +133,29 @@ export type BookingSchedule = {
 };
 type QuoteResponse = { action: string; note: string; actorId: string; proposedSchedule?: BookingSchedule | null };
 
+export type BookingQuoteLineItem = {
+  kind: "service" | "size" | "additional_pet" | "transportation" | "meet_greet" | "add_on" | "custom" | "discount";
+  label: string;
+  amountCentavos: number;
+  quantity?: number;
+  unit?: string;
+  explanation?: string;
+  discountMethod?: "flat" | "percentage";
+  discountPercentBasisPoints?: number;
+};
+
 export type BookingQuote = { id: string; version: number; schedule: BookingSchedule;
-  lineItems: { kind: "service" | "size" | "additional_pet" | "transportation" | "meet_greet" | "add_on" | "custom" | "discount";
-  label: string; amountCentavos: number; quantity?: number; unit?: string; explanation?: string }[];
+  lineItems: BookingQuoteLineItem[];
   totalCentavos: number; explanation: string; responses?: QuoteResponse[] };
+
+export function bookingQuoteLineLabel(line: BookingQuoteLineItem) {
+  if (line.kind !== "discount" || line.discountMethod !== "percentage" ||
+      typeof line.discountPercentBasisPoints !== "number" || !Number.isInteger(line.discountPercentBasisPoints)) return line.label;
+  const percentage = line.discountPercentBasisPoints / 100;
+  const percentageText = Number.isInteger(percentage) ? String(percentage) :
+    percentage.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  return `${line.label} (${percentageText}%)`;
+}
 
 // Local legacy records use the saved email. Server records use the verified account ID.
 export function isBookingOwner(

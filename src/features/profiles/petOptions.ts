@@ -23,6 +23,7 @@ const FALLBACK_BREEDS = ["Mixed breed", "Other", "Unknown"];
 const BREEDS: Partial<Record<PetType, string[]>> = {
   Dog: [
     "Australian Shepherd",
+    "Aspin",
     "Beagle",
     "Bernese Mountain Dog",
     "Border Collie",

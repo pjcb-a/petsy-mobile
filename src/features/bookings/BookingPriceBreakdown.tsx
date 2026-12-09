@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import type { Booking } from "./BookingStore";
+import { bookingQuoteLineLabel, type Booking } from "./BookingStore";
 import { formatPeso } from "@/features/sitters/model";
 import { colors, fontFamily, spacing } from "@/styles/global";
 
@@ -35,7 +35,7 @@ export function BookingPriceBreakdown({ booking, confirmedOnly = false }: { book
       <Text style={styles.heading}>Accepted quotation · version {booking.acceptedQuotation.version}</Text>
       {booking.acceptedQuotation.lineItems.map((line, index) => <View key={`${booking.acceptedQuotation!.quoteId}-${index}`} style={styles.line}>
         <View style={styles.lineTop}>
-          <Text style={styles.lineLabel}>{line.label}</Text>
+          <Text style={styles.lineLabel}>{bookingQuoteLineLabel(line)}</Text>
         <Text style={styles.lineAmount}>{line.kind === "discount" ? "−" : ""}{formatPeso(line.amountCentavos / 100)}</Text>
         </View>
         {line.explanation ? <Text style={styles.text}>{line.explanation}</Text> : null}

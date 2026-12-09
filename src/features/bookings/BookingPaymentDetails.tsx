@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { useBookings, type BookingPaymentInfo, type BookingStatus } from "@/features/bookings/BookingStore";
@@ -12,16 +12,22 @@ export function BookingPaymentDetails({
   status,
   isOwner,
   revision,
+  quoteId,
+  showPopupAfterApproval = false,
+  onPopupDismiss,
 }: {
   bookingId: string;
   status: BookingStatus;
   isOwner: boolean;
   revision?: string;
+  quoteId?: string;
+  showPopupAfterApproval?: boolean;
+  onPopupDismiss?: () => void;
 }) {
   const { getBookingQuotes, getBookingPaymentInfo } = useBookings();
   const { showFeedback } = useFeedback();
   const [loaded, setLoaded] = useState<{ key: string; value: BookingPaymentInfo | null } | null>(null);
-  const key = `${bookingId}:${status}:${revision ?? ""}:${isOwner}`;
+  const key = `${bookingId}:${status}:${revision ?? ""}:${isOwner}:${quoteId ?? "latest"}`;
   const details = loaded?.key === key ? loaded.value : null;
 
   useEffect(() => {
@@ -29,12 +35,13 @@ export function BookingPaymentDetails({
     if (!isOwner || !["pending", "accepted", "completed"].includes(status)) return;
     void getBookingQuotes(bookingId).then(async (quotes) => {
       const latest = quotes.at(-1);
+      if (quoteId && latest?.id !== quoteId) return;
       if (latest?.responses?.at(-1)?.action !== "approved") return;
       const paymentInfo = await getBookingPaymentInfo(bookingId);
       if (active) setLoaded({ key, value: paymentInfo });
     }).catch(() => { if (active) setLoaded({ key, value: null }); });
     return () => { active = false; };
-  }, [bookingId, getBookingPaymentInfo, getBookingQuotes, isOwner, key, status]);
+  }, [bookingId, getBookingPaymentInfo, getBookingQuotes, isOwner, key, quoteId, showPopupAfterApproval, status]);
 
   async function copy(value: string, label: string) {
     try {
@@ -48,8 +55,7 @@ export function BookingPaymentDetails({
 
   if (!details) return null;
   const { paymentInfo } = details;
-  return <View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>Payment information</Text>
+  const paymentInstructions = () => <>
     <Text style={styles.body}>{paymentInfo.depositInstruction}</Text>
     <Text style={styles.body}>{paymentInfo.finalBalanceInstruction}</Text>
     <Text style={styles.subheading}>Send your payment to:</Text>
@@ -65,7 +71,32 @@ export function BookingPaymentDetails({
     {details.contactEmail ? <Text selectable style={styles.contact}>{details.contactEmail}</Text> : null}
     {details.facebookUrl ? <Text selectable style={styles.contact}>{details.providerName} Facebook page: {details.facebookUrl}</Text> : null}
     <Text style={styles.body}>once processed.</Text>
-  </View>;
+  </>;
+  const closePopup = () => onPopupDismiss?.();
+  return <>
+    <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.heading}>Payment information</Text>
+      {paymentInstructions()}
+    </View>
+    <Modal
+      animationType="fade"
+      transparent
+      visible={showPopupAfterApproval}
+      onRequestClose={closePopup}
+    >
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalCard}>
+          <Text accessibilityRole="header" style={styles.heading}>Payment information</Text>
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            {paymentInstructions()}
+          </ScrollView>
+          <Pressable accessibilityRole="button" onPress={closePopup} style={styles.modalClose}>
+            <Text style={styles.modalCloseText}>Close</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  </>;
 }
 
 function CopyRow({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
@@ -82,6 +113,14 @@ function CopyRow({ label, value, onCopy }: { label: string; value: string; onCop
 const styles = StyleSheet.create({
   card: { gap: spacing.sm, padding: spacing.lg, marginTop: spacing.xl, borderWidth: 1,
     borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
+  modalBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: spacing.lg,
+    backgroundColor: "rgba(0, 0, 0, 0.55)" },
+  modalCard: { width: "100%", maxHeight: "90%", gap: spacing.md, padding: spacing.lg,
+    borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface },
+  modalContent: { gap: spacing.sm, paddingBottom: spacing.xs },
+  modalClose: { minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.button,
+    backgroundColor: colors.primary, paddingHorizontal: spacing.lg },
+  modalCloseText: { color: colors.textOnPrimary, fontFamily: fontFamily.bold, fontSize: 14 },
   heading: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 18 },
   subheading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 15, marginTop: spacing.sm },
   method: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 15 },

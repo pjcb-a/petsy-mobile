@@ -79,12 +79,14 @@ export const SitterCard = memo(function SitterCard({
         <Ionicons color={colors.primary} name="arrow-forward" size={19} />
       </View>
 
-      <Text numberOfLines={2} style={styles.experience}>
+      <Text numberOfLines={3} style={styles.experience}>
         {sitter.experience}
       </Text>
 
-      {sitter.careTypes.length ? <View style={styles.tags}>{sitter.careTypes.slice(0, 3).map((care) =>
-        <View key={care} style={styles.tag}><Text style={styles.tagText}>{care}</Text></View>)}
+      {sitter.careTypes.length ? <View style={styles.tags}>{sitter.careTypes.map((care) =>
+        <View key={care} style={[styles.tag, styles.careTag]}>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.careTagText}>{care}</Text>
+        </View>)}
       </View> : null}
       {sitter.providerClassification === "independent" ? <View style={styles.tags}>
         <View style={styles.tag}>
@@ -187,6 +189,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
   },
+  careTag: { maxWidth: "100%" },
+  careTagText: { maxWidth: "100%", color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11 },
   tagText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11 },
   footer: {
     flexDirection: "row",

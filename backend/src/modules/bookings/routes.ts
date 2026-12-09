@@ -92,13 +92,48 @@ const quoteInputSchema = z.object({
     quantity: z.number().positive().finite().optional(),
     unit: z.string().trim().max(40).optional(),
     explanation: z.string().trim().max(500).optional(),
+    discountMethod: z.enum(["flat", "percentage"]).optional(),
+    discountPercentBasisPoints: z.number().int().min(1).max(10000).optional(),
   })).min(1).max(40),
   explanation: z.string().trim().max(1000).default(""),
 }).superRefine((input, context) => {
-  const total = input.lineItems.reduce((sum, item) => sum +
-    (item.kind === "discount" ? -item.amountCentavos : item.amountCentavos), 0);
-  if (!Number.isSafeInteger(total) || total < 0)
-    context.addIssue({ code: "custom", path: ["lineItems"], message: "Quotation total cannot be negative." });
+  let total = 0n;
+  let chargeSubtotal = 0n;
+  let discountSeen = false;
+  let discountCount = 0;
+  input.lineItems.forEach((item, index) => {
+    if (item.kind === "discount") {
+      discountSeen = true;
+      discountCount += 1;
+      total -= BigInt(item.amountCentavos);
+      if (item.discountMethod === "percentage") {
+        if (item.discountPercentBasisPoints === undefined) {
+          context.addIssue({ code: "custom", path: ["lineItems", index, "discountPercentBasisPoints"],
+            message: "A percentage discount needs a rate." });
+        } else {
+          const expected = (chargeSubtotal * BigInt(item.discountPercentBasisPoints) + 5000n) / 10000n;
+          if (expected !== BigInt(item.amountCentavos))
+            context.addIssue({ code: "custom", path: ["lineItems", index, "amountCentavos"],
+              message: "The percentage discount must match the pre-discount charge subtotal." });
+        }
+      } else if (item.discountPercentBasisPoints !== undefined) {
+        context.addIssue({ code: "custom", path: ["lineItems", index, "discountPercentBasisPoints"],
+          message: "A flat discount cannot include a percentage rate." });
+      }
+    } else {
+      if (discountSeen)
+        context.addIssue({ code: "custom", path: ["lineItems", index], message: "Charges must appear before the discount." });
+      if (item.discountMethod !== undefined || item.discountPercentBasisPoints !== undefined)
+        context.addIssue({ code: "custom", path: ["lineItems", index], message: "Discount details are only valid on a discount line." });
+      chargeSubtotal += BigInt(item.amountCentavos);
+      total += BigInt(item.amountCentavos);
+    }
+  });
+  if (discountCount > 1)
+    context.addIssue({ code: "custom", path: ["lineItems"], message: "A quotation can include one discount." });
+  if (total < 0n || total > BigInt(Number.MAX_SAFE_INTEGER))
+    context.addIssue({ code: "custom", path: ["lineItems"],
+      message: "Quotation total must be non-negative and within the supported range." });
 });
 const quoteDecisionSchema = z.object({
   action: z.enum(["approved", "declined", "revision_requested"]),

@@ -12,7 +12,6 @@ import { colors, fontFamily, radius, spacing } from "@/styles/global";
 import { ShowcaseImage } from "./BusinessImages";
 import type { BusinessProfile } from "./model";
 import { businessRatingSummary } from "./ratings";
-import { categoryLabel, serviceCategory } from "./serviceCategories";
 
 export const BusinessCard = memo(function BusinessCard({
   business,
@@ -21,20 +20,6 @@ export const BusinessCard = memo(function BusinessCard({
 }) {
   const { reviews, isReady, error } = useBusinessReviews();
   const rating = businessRatingSummary(reviews, business.id);
-  const categories = [
-    ...new Set(
-      business.services.flatMap((service) => {
-        const category = serviceCategory(service);
-        return category ? [categoryLabel(category)] : [];
-      }),
-    ),
-  ];
-  const savedNames = business.services
-    .filter((service) => {
-      const category = serviceCategory(service);
-      return !category || service.name !== categoryLabel(category);
-    })
-    .map((service) => service.name);
   return (
     <MotionPressable
       accessibilityRole="button"
@@ -72,9 +57,10 @@ export const BusinessCard = memo(function BusinessCard({
           </View>
           <View style={styles.openIcon}><Ionicons name="arrow-forward" size={17} color={colors.primary} /></View>
         </View>
-        {categories.length ? <View style={styles.categories}>
-          {categories.slice(0, 2).map((category) => <Text key={category} numberOfLines={1} style={styles.category}>{category}</Text>)}
-          {categories.length > 2 ? <Text style={styles.moreCategories}>+{categories.length - 2}</Text> : null}
+        <Text numberOfLines={3} style={styles.description}>{business.description}</Text>
+        {business.services.length ? <View style={styles.categories}>
+          {business.services.map((service) => <Text key={service.id} numberOfLines={1} ellipsizeMode="tail"
+            style={styles.category}>{service.name}</Text>)}
         </View> : <Text style={styles.summary}>Pet services</Text>}
         <View style={styles.footer}>
           <RatingBadge rating={rating} isReady={isReady} error={error}
@@ -84,7 +70,6 @@ export const BusinessCard = memo(function BusinessCard({
             <Text style={styles.viewText}>View profile</Text>
           </View>
         </View>
-        {savedNames.length ? <Text numberOfLines={1} style={styles.savedNames}>{savedNames.join(" · ")}</Text> : null}
       </View>
     </MotionPressable>
   );
@@ -125,13 +110,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  description: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   categories: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
-  category: { maxWidth: "80%", overflow: "hidden", color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11,
+  category: { maxWidth: "100%", overflow: "hidden", color: colors.primary, fontFamily: fontFamily.bold, fontSize: 11,
     paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
-  moreCategories: { color: colors.textMuted, fontFamily: fontFamily.bold, fontSize: 11 },
   footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
   serviceCount: { alignItems: "flex-end", gap: 2 },
   serviceCountText: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11 },
   viewText: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 12 },
-  savedNames: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 11 },
 });

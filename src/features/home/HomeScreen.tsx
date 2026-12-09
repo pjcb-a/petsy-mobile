@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { type ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -28,22 +28,22 @@ const careOptions: {
   icon: IconName;
 }[] = [
   {
-    title: "Drop-in visits",
-    detail: "A check-in at home",
-    care: "Drop-in visits",
-    icon: "home-outline",
+    title: "Dog walking & Outings",
+    detail: "Walks and outdoor adventures",
+    care: "Dog Walking & Outings",
+    icon: "walk-outline",
   },
   {
-    title: "Overnight care",
-    detail: "Company while away",
-    care: "Overnight care",
+    title: "Overnight Pet sitting",
+    detail: "Care and company overnight",
+    care: "Overnight-Pet Sitting",
     icon: "moon-outline",
   },
   {
-    title: "Dog walking",
-    detail: "A good little outing",
-    care: "Dog walking",
-    icon: "walk-outline",
+    title: "Home visit Pet sitting",
+    detail: "A check-in at home",
+    care: "Drop-in visits",
+    icon: "home-outline",
   },
 ];
 
@@ -73,6 +73,37 @@ function CareOption({
   );
 }
 
+function BrowseCardButtons({
+  itemName,
+  onPrevious,
+  onNext,
+}: {
+  itemName: string;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <View style={styles.browseButtons}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Previous ${itemName}`}
+        onPress={onPrevious}
+        style={({ pressed }) => [styles.browseButton, pressed && styles.pressed]}
+      >
+        <Ionicons color={colors.primary} name="chevron-back" size={20} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Next ${itemName}`}
+        onPress={onNext}
+        style={({ pressed }) => [styles.browseButton, pressed && styles.pressed]}
+      >
+        <Ionicons color={colors.primary} name="chevron-forward" size={20} />
+      </Pressable>
+    </View>
+  );
+}
+
 export function HomeScreen() {
   const hasHeader = useUtilityHeaderVisible();
   const safeAreaEdges = useScreenSafeAreaEdges();
@@ -81,6 +112,10 @@ export function HomeScreen() {
   const { accountId } = useRole();
   const sitters = useSitters();
   const businesses = useBusinesses();
+  const [sitterIndex, setSitterIndex] = useState(0);
+  const [businessIndex, setBusinessIndex] = useState(0);
+  const displayedSitter = sitters.length ? sitters[sitterIndex % sitters.length] : undefined;
+  const displayedBusiness = businesses.length ? businesses[businessIndex % businesses.length] : undefined;
   const ownerBookings = bookings.filter((booking) =>
     isBookingOwner(booking, owner?.email, accountId),
   );
@@ -152,19 +187,6 @@ export function HomeScreen() {
           </View>
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.navigate("/inquiries")}
-          style={({ pressed }) => [styles.inquiryCard, pressed && styles.pressed]}
-        >
-          <Ionicons color={colors.primary} name="chatbubbles-outline" size={24} />
-          <View style={styles.plansText}>
-            <Text style={styles.plansTitle}>Business inquiries</Text>
-            <Text style={styles.inquiryDetail}>See messages you sent to pet businesses</Text>
-          </View>
-          <Ionicons color={colors.primary} name="chevron-forward" size={20} />
-        </Pressable>
-
         {sitters.length > 0 ? (
           <>
             <View style={styles.sectionHeader}>
@@ -175,6 +197,15 @@ export function HomeScreen() {
                 <CareOption key={option.title} {...option} />
               ))}
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="See more care services"
+              onPress={() => router.navigate("/sitters")}
+              style={styles.seeAllButton}
+            >
+              <Text style={styles.seeAll}>See more care services</Text>
+              <Ionicons color={colors.primary} name="arrow-forward" size={15} />
+            </Pressable>
           </>
         ) : null}
 
@@ -226,8 +257,15 @@ export function HomeScreen() {
             <Ionicons color={colors.primary} name="arrow-forward" size={15} />
           </Pressable>
         </View>
-        {sitters[0] ? (
-          <SitterCard sitter={sitters[0]} />
+        {displayedSitter ? (
+          <>
+            <SitterCard sitter={displayedSitter} />
+            {sitters.length > 1 ? <BrowseCardButtons
+              itemName="sitter"
+              onPrevious={() => setSitterIndex((index) => (index - 1 + sitters.length) % sitters.length)}
+              onNext={() => setSitterIndex((index) => (index + 1) % sitters.length)}
+            /> : null}
+          </>
         ) : (
           <EmptyState compact icon="paw-outline" title="No sitters available yet" description={isBackendConfigured ? "Published sitter profiles will appear here." : "Sitter profiles created on this device will appear here."} />
         )}
@@ -243,8 +281,15 @@ export function HomeScreen() {
             <Ionicons color={colors.primary} name="arrow-forward" size={15} />
           </Pressable>
         </View>
-        {businesses[0] ? (
-          <BusinessCard business={businesses[0]} />
+        {displayedBusiness ? (
+          <>
+            <BusinessCard business={displayedBusiness} />
+            {businesses.length > 1 ? <BrowseCardButtons
+              itemName="pet business"
+              onPrevious={() => setBusinessIndex((index) => (index - 1 + businesses.length) % businesses.length)}
+              onNext={() => setBusinessIndex((index) => (index + 1) % businesses.length)}
+            /> : null}
+          </>
         ) : (
           <EmptyState compact icon="storefront-outline" title="No businesses available yet" description={isBackendConfigured ? "Published business profiles will appear here." : "Business profiles created on this device will appear here."} />
         )}
@@ -424,8 +469,6 @@ const styles = StyleSheet.create({
     borderColor: colors.text,
     backgroundColor: colors.secondary,
   },
-  inquiryCard: { marginTop: spacing.md, minHeight: 76, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  inquiryDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18 },
   plansIcon: {
     width: 42,
     height: 42,
@@ -462,6 +505,17 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fontFamily.extrabold,
     fontSize: 13,
+  },
+  browseButtons: { flexDirection: "row", justifyContent: "center", gap: spacing.md, marginTop: spacing.sm },
+  browseButton: {
+    width: 42,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   pressed: { opacity: 0.78 },
 });

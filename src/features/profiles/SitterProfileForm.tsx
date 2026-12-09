@@ -76,6 +76,7 @@ type CatalogAddOnDisplay = {
   enabled: boolean;
   name: string;
   price: string;
+  description: string;
 };
 const catalogAddOnOptions: { name: string; defaultPrice: string }[] = [
   { name: "Medication care", defaultPrice: "150" },
@@ -284,7 +285,8 @@ function ReadySitterProfileForm({
   const [addOns, setAddOns] = useState<CatalogAddOnDisplay[]>(() =>
     catalogAddOnOptions.map((option) => {
       const saved = source?.listing?.addOns?.find((addOn) => addOn.name === option.name);
-      return { name: option.name, enabled: Boolean(saved), price: String(saved?.price ?? option.defaultPrice) };
+      return { name: option.name, enabled: Boolean(saved), price: String(saved?.price ?? option.defaultPrice),
+        description: saved?.description ?? "" };
     }),
   );
   const overnightDraft = services["Overnight-Pet Sitting"];
@@ -420,6 +422,8 @@ function ReadySitterProfileForm({
       const amount = Number(addOn.price);
       if (!Number.isInteger(amount) || amount < 1 || amount > 100000)
         nextErrors[`${addOn.name}-price`] = "Enter a whole-peso add-on price from ₱1 to ₱100,000.";
+      if (addOn.description.trim().length > 120)
+        nextErrors[`${addOn.name}-description`] = "Keep the add-on description under 120 characters.";
     }
     const configured: CareService[] = selected.map((option) => {
       const draft = services[option.name];
@@ -483,6 +487,7 @@ function ReadySitterProfileForm({
       introAvailable,
       addOns: addOns.filter((addOn) => addOn.enabled).map((addOn) => ({
         name: addOn.name, price: Number(addOn.price),
+        ...(addOn.description.trim() ? { description: addOn.description.trim() } : {}),
       })),
       services: configured,
     };
@@ -785,15 +790,26 @@ function ReadySitterProfileForm({
               />
               <Text style={styles.addOnName}>{addOn.name}</Text>
             </Pressable>
-            {addOn.enabled ? <Field
-              label="Your price (₱)"
-              value={addOn.price}
-              onChange={(value) => changeAddOn(addOn.name, {
-                price: value.replace(/\D/g, "").slice(0, 6),
-              })}
-              placeholder="Enter your rate"
-              keyboardType="number-pad"
-            /> : null}
+            {addOn.enabled ? <>
+              <Field
+                label="Your price (₱)"
+                value={addOn.price}
+                onChange={(value) => changeAddOn(addOn.name, {
+                  price: value.replace(/\D/g, "").slice(0, 6),
+                })}
+                placeholder="Enter your rate"
+                keyboardType="number-pad"
+              />
+              <Field
+                label="Description (optional)"
+                value={addOn.description}
+                onChange={(description) => changeAddOn(addOn.name, { description })}
+                placeholder="Add details about this add-on"
+                multiline
+                maxLength={120}
+                error={errors[`${addOn.name}-description`]}
+              />
+            </> : null}
           </View>
         ))}
       </View>
@@ -903,6 +919,7 @@ function Field({
   placeholder,
   keyboardType,
   multiline = false,
+  maxLength,
   error,
 }: {
   label: string;
@@ -911,6 +928,7 @@ function Field({
   placeholder: string;
   keyboardType?: "number-pad" | "phone-pad";
   multiline?: boolean;
+  maxLength?: number;
   error?: string;
 }) {
   return (
@@ -924,6 +942,7 @@ function Field({
         placeholderTextColor={colors.textMuted}
         keyboardType={keyboardType}
         multiline={multiline}
+        maxLength={maxLength}
         textAlignVertical={multiline ? "top" : "center"}
         style={[styles.input, multiline && styles.multiline]}
       />
