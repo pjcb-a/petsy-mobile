@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createNotificationEmail, type EmailNotification } from "./emailNotifications.js";
+import {
+  createNotificationEmail,
+  type EmailNotification,
+} from "./emailNotifications.js";
 
 test("notification emails use an internal app route and escape dynamic HTML", () => {
   const notification: EmailNotification = {
@@ -13,12 +16,21 @@ test("notification emails use an internal app route and escape dynamic HTML", ()
     buttonLabel: "Review request",
     path: "/sitters/inbox",
   };
-  const email = createNotificationEmail(notification, "https://petsy-mobile-delta.vercel.app");
+  const email = createNotificationEmail(
+    notification,
+    "https://petsy-ph.vercel.app/",
+  );
 
   assert.equal(email.subject, "New booking");
-  assert.match(email.text, /https:\/\/petsy-mobile-delta\.vercel\.app\/sitters\/inbox/);
+  assert.match(email.text, /https:\/\/petsy-ph\.vercel\.app\/sitters\/inbox/);
   assert.match(email.html, /background-color: #00788A/);
-  assert.match(email.html, /href="https:\/\/petsy-mobile-delta\.vercel\.app\/sitters\/inbox"/);
-  assert.match(email.html, /&lt;script&gt;alert\(&#39;x&#39;\)&lt;\/script&gt;/);
+  assert.match(
+    email.html,
+    /href="https:\/\/petsy-ph\.vercel\.app\/sitters\/inbox"/,
+  );
+  assert.match(
+    email.html,
+    /&lt;script&gt;alert\(&#39;x&#39;\)&lt;\/script&gt;/,
+  );
   assert.doesNotMatch(email.html, /<script>/);
 });

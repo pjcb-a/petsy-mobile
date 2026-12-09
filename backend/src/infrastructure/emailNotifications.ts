@@ -21,16 +21,24 @@ type OutboxRow = {
   attempts: number;
 };
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-})[character]!);
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]!,
+  );
 
 export function createNotificationEmail(
-  notification: Pick<EmailNotification, "subject" | "heading" | "message" | "buttonLabel" | "path">,
+  notification: Pick<
+    EmailNotification,
+    "subject" | "heading" | "message" | "buttonLabel" | "path"
+  >,
   appBaseUrl: string,
 ) {
   const url = new URL(notification.path, appBaseUrl).toString();
@@ -51,26 +59,36 @@ export class EmailNotifications {
   private readonly appBaseUrl: string;
   private warnedDisabled = false;
 
-  constructor(private readonly pool: pg.Pool, private readonly config: BackendConfig) {
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly config: BackendConfig,
+  ) {
     const { smtpHost, smtpPort, smtpUser, smtpPassword, smtpFrom } = config;
-    this.transporter = smtpHost && smtpPort && smtpUser && smtpPassword && smtpFrom
-      ? nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPassword },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-      })
-      : null;
-    this.smtpFrom = smtpHost && smtpPort && smtpUser && smtpPassword && smtpFrom ? smtpFrom : null;
-    this.appBaseUrl = config.appBaseUrl ?? "https://petsy-mobile-delta.vercel.app";
+    this.transporter =
+      smtpHost && smtpPort && smtpUser && smtpPassword && smtpFrom
+        ? nodemailer.createTransport({
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpPort === 465,
+            auth: { user: smtpUser, pass: smtpPassword },
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
+          })
+        : null;
+    this.smtpFrom =
+      smtpHost && smtpPort && smtpUser && smtpPassword && smtpFrom
+        ? smtpFrom
+        : null;
+    this.appBaseUrl = config.appBaseUrl ?? "https://petsy-ph.vercel.app/";
   }
 
   async enqueue(client: pg.PoolClient, notification: EmailNotification) {
     if (!notification.recipient) return;
-    if (!notification.path.startsWith("/") || notification.path.startsWith("//"))
+    if (
+      !notification.path.startsWith("/") ||
+      notification.path.startsWith("//")
+    )
       throw new Error("Email notification paths must be app-relative.");
     const { eventKey, recipient, ...template } = notification;
     await client.query(
@@ -84,7 +102,9 @@ export class EmailNotifications {
   async flush() {
     if (!this.transporter || !this.smtpFrom) {
       if (!this.warnedDisabled) {
-        console.warn("Email notifications are queued but disabled; configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM.");
+        console.warn(
+          "Email notifications are queued but disabled; configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM.",
+        );
         this.warnedDisabled = true;
       }
       return;
@@ -105,8 +125,12 @@ export class EmailNotifications {
           const row = result.rows[0];
           if (!row) return false;
           try {
-            if (!row.recipient_email || !row.template) throw new Error("Queued email content is missing.");
-            const content = createNotificationEmail(row.template, this.appBaseUrl);
+            if (!row.recipient_email || !row.template)
+              throw new Error("Queued email content is missing.");
+            const content = createNotificationEmail(
+              row.template,
+              this.appBaseUrl,
+            );
             await this.transporter!.sendMail({
               from: this.smtpFrom!,
               to: row.recipient_email,
@@ -120,15 +144,24 @@ export class EmailNotifications {
             );
           } catch (error) {
             const attempts = row.attempts + 1;
-            const retrySeconds = Math.min(60 * 2 ** Math.min(attempts - 1, 8), 21600);
-            const reason = error instanceof Error ? error.message.slice(0, 1000) : "Unknown email delivery error";
+            const retrySeconds = Math.min(
+              60 * 2 ** Math.min(attempts - 1, 8),
+              21600,
+            );
+            const reason =
+              error instanceof Error
+                ? error.message.slice(0, 1000)
+                : "Unknown email delivery error";
             await client.query(
               `update public.petsy_email_outbox
                set attempts = $2, next_attempt_at = now() + ($3 * interval '1 second'), last_error = $4
                where event_key = $1`,
               [row.event_key, attempts, retrySeconds, reason],
             );
-            console.error("Email delivery failed; queued for retry.", { eventKey: row.event_key, reason });
+            console.error("Email delivery failed; queued for retry.", {
+              eventKey: row.event_key,
+              reason,
+            });
           }
           return true;
         });
