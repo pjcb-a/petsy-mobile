@@ -89,8 +89,6 @@ function ServiceRow({ service, addOns, selected, onSelect }: { service: PublicCa
       <Text key={`${fee.policyId}:${fee.bandLabel}`} style={styles.detail}>
         {fee.bandLabel} size fee: ₱{(fee.amountCentavos / 100).toFixed(2)} / {fee.billingBasis.join(" + ")}
       </Text>)}
-    {service.sizeFeeMayApply ?
-      <Text style={styles.caution}>Size fees depend on each pet&apos;s measured weight and the applicable provider rule.</Text> : null}
     {service.additionalPetFee?.state === "configured" ? <Text style={styles.caution}>
       Additional-pet policy: ₱{(service.additionalPetFee.amountCentavos / 100).toFixed(2)} / {service.additionalPetFee.billingBasis.join(" + ")} for {service.additionalPetFee.petTypes.join(", ")}. This fee is not included in automatic estimates yet.
     </Text> : null}
@@ -113,24 +111,18 @@ export function PublicProviderCatalog({ catalog, onRequest, canRequest }: {
 }) {
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const selectedService = catalog.services.find((service) => service.id === selectedServiceId);
-  const dogPolicy = catalog.sizePolicies.find((policy) => policy.petType === "Dog" && policy.active);
   return <View style={styles.section}>
     <View style={styles.catalogHeading}><Text style={styles.sectionTitle}>Available services</Text>
       <Text style={styles.detail}>{catalog.services.length} {catalog.services.length === 1 ? "service" : "services"}</Text>
     </View>
+    {catalog.services.some((service) => service.sizeFeeMayApply) ?
+      <Text style={styles.detail}>Rates vary based on pet size.</Text> : null}
     {!catalog.services.length ? <Text style={styles.detail}>No active catalog services are published.</Text> : null}
     {catalog.services.length ? <View style={styles.serviceList}>{catalog.services.map((service) =>
       <ServiceRow key={service.id} service={service} addOns={catalog.addOns}
         selected={selectedServiceId === service.id} onSelect={() => setSelectedServiceId(service.id)} />)}
     </View> : null}
     {catalog.services.length ? <Text style={styles.detail}>Final estimates can depend on pet size, duration, selected services, and extras. Advertised figures are not a confirmed total.</Text> : null}
-    {dogPolicy ? <View style={styles.card} accessibilityLabel="Pet Size Guide for dogs, based on measured kilograms">
-      <Text style={styles.cardTitle}>Pet Size Guide · dogs</Text>
-      <Text style={styles.detail}>Measured weight determines the band. Breed alone does not set a size or price; these dog rules do not apply to other pets.</Text>
-      {dogPolicy.bands.map((band) => <Text key={band.label} style={styles.detail}>
-        {band.label}: greater than {band.minKg} kg{band.maxKg === null ? "" : ` through ${band.maxKg} kg`}
-      </Text>)}
-    </View> : null}
     {catalog.services.length ? <View style={styles.bookingBlock}>
       <Pressable accessibilityRole="button" accessibilityLabel="Book selected service"
         disabled={!selectedService?.bookingAvailable || !canRequest}
