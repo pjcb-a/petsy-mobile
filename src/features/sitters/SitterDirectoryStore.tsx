@@ -60,7 +60,7 @@ function toListing(item: SavedProvider): Sitter | null {
       ...(full ? { bookingDetails: {
         experienceYears: full.experienceYears, experienceYearsPlus: full.experienceYearsPlus,
         careApproach: full.careApproach, maxPets: full.maxPets, maxPetsPlus: full.maxPetsPlus,
-        longStayNights: full.longStayNights, introAvailable: full.introAvailable,
+        longStayNights: full.longStayNights, introAvailable: full.introAvailable, addOns: full.addOns,
         petTypes: full.petTypes, services: full.services,
       } } : {}) };
   }
@@ -87,6 +87,7 @@ function toListing(item: SavedProvider): Sitter | null {
     maxPetsPlus: listing.maxPetsPlus,
     longStayNights: listing.longStayNights,
     introAvailable: listing.introAvailable,
+    addOns: listing.addOns,
     services: listing.services,
   };
 }
