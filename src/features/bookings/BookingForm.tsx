@@ -1038,6 +1038,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               <Ionicons name={selected ? "checkbox" : "square-outline"} size={21} color={colors.primary} />
               <View style={styles.additionCopy}>
                 <Text style={styles.introTitle}>{addOn.name}</Text>
+                {addOn.description ? <Text style={styles.helper}>{addOn.description}</Text> : null}
                 <Text style={styles.helper}>{formatPeso(addOn.price)}</Text>
               </View>
             </Pressable>;

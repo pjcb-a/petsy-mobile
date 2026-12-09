@@ -116,6 +116,8 @@ function validatePet(pet: PetProfile): Errors {
     next.name = "Enter a name between 2 and 80 characters.";
   if (!pet.gender) next.gender = "Choose boy or girl.";
   if (!pet.petType) next.petType = "Choose a pet type.";
+  if (!pet.sizeCategory || !PET_SIZE_CATEGORIES.includes(pet.sizeCategory))
+    next.sizeCategory = "Choose a pet size.";
   if (pet.ageRange && !isPetAgeRange(pet.ageRange))
     next.ageRange = "Choose a valid age range.";
   if (breedOptionsFor(pet.petType).length > 0 && !pet.breed.trim())
@@ -531,10 +533,10 @@ export function OwnerProfileForm({
               if (PET_SIZE_CATEGORIES.includes(value as typeof PET_SIZE_CATEGORIES[number]))
                 updatePet("sizeCategory", value as typeof PET_SIZE_CATEGORIES[number]);
             }}
-            placeholder="Choose a size category (optional)"
+            placeholder="Choose a size category"
             error={errors.sizeCategory}
           />
-          <Text style={styles.agePreview}>Choose the category that matches your pet. Leave blank if unsure.</Text>
+          <Text style={styles.agePreview}>Choose the category that best matches your pet.</Text>
           <View style={styles.field}>
             <PetSelectField
               label="Age range"

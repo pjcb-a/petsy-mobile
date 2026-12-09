@@ -27,14 +27,13 @@ export function SignInScreen({ initialMode = "signin", registrationKind }: {
   const next = safeAuthReturnTo(returnTo);
   const intent = validMarketplaceIntent({ bookingSitterId, bookingServiceId, inquiryBusinessId });
   const roleRoute = { pathname: "/choose-role" as const, params: intent };
-  const destination = registrationKind || hasMarketplaceIntent(intent) ? roleRoute : next ?? "/";
 
   if (!isBackendConfigured) return <Screen><Text accessibilityRole="alert" style={styles.error}>{backendConfigurationError}</Text></Screen>;
 
-  return <RequireGuest authenticatedHref={creating ? roleRoute : destination}><Screen>
+  return <RequireGuest authenticatedHref={roleRoute}><Screen>
     <View style={styles.shell}>
       <AuthBackButton fallback={creating ? "/sign-in" : "/"} label={creating ? "Back to sign in" : "Back to Petsy"} useHistory={!next && !hasMarketplaceIntent(intent)} />
-      <View style={styles.card}><PetsyLogo variant="primary" showWordmark /><AuthForm initialMode={initialMode} intent={intent} registrationKind={registrationKind} onModeChange={setCreating} onAuthenticated={(createdAccount) => router.replace(createdAccount ? roleRoute : destination)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text>{!registrationKind ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)} style={styles.browse}><Text style={styles.browseText}>Register as a provider</Text></Pressable> : null}<Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
+      <View style={styles.card}><PetsyLogo variant="primary" showWordmark /><AuthForm initialMode={initialMode} intent={intent} registrationKind={registrationKind} onModeChange={setCreating} onAuthenticated={() => router.replace(roleRoute)} /><Text style={styles.note}>Explore sitter and business listings without an account.</Text>{!registrationKind ? <Pressable accessibilityRole="link" onPress={() => router.push("/providers" as Href)} style={styles.browse}><Text style={styles.browseText}>Register as a provider</Text></Pressable> : null}<Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={styles.browse}><Text style={styles.browseText}>Continue as a visitor</Text></Pressable></View>
     </View>
   </Screen></RequireGuest>;
 }

@@ -110,6 +110,11 @@ Resolve each open item by adding a dated decision and updating the affected requ
 - The payment details are not part of public listing data. Petsy does not take payment, record payment status, or verify proof; payment and proof review remain manual. Do not alter Pet Nanny's operational status, verification, partnership, or public visibility as part of this decision.
 - This approval resolves only display and manual-payment wording. O-01 remains open for provider billing, quote acceptance, and other commercial calculations; O-02–O-04 and O-08 remain open. Organization booking requests remain gated by those outstanding decisions.
 
+## Shared quotation discount decision (2026-12-09)
+
+- **Approved:** Pet Sitters may include itemized charges and one optional discount in a booking quotation. Charges appear first. The provider chooses a flat amount or a percentage of the full pre-discount charge subtotal; percentages are entered to two decimal places, capped at 100%, and rounded to the nearest centavo. A discount cannot produce a negative total.
+- The same validated mechanism applies to both provider classifications and remains inside the existing versioned quote and owner-approval flow. It does not set Pet Nanny-specific discount terms, catalog prices, or automatic calculations; O-01 remains open for those partner-specific rules.
+
 ## PS.1 registration decision (2026-12-07)
 
 Public independent and organization Pet Sitter signup is approved through one `pet_sitter` account path with explicit provider classification. Pet Nanny uses the ordinary organization path. Admin provisioning is optional; Admin review, verification, operational activation, public eligibility, single-role identity, and duplicate-email restrictions remain. This supersedes the Phase 05 closed-sitter policy and resolves O-05/O-09 for registration; provider evidence standards remain open under O-06. Organization booking policy O-01–O-04/O-08 remains unresolved.

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Screen } from "@/components/ui/Screen";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { useRole } from "@/features/roles/RoleStore";
 import { useProfiles } from "@/features/profiles/ProfileStore";
-import { formatPeso } from "@/features/sitters/model";
+import { formatPeso, PET_SIZE_LABELS, type AdditionalPricingOptions } from "@/features/sitters/model";
 import { apiRequest } from "@/lib/api";
 import { colors, fontFamily, radius, spacing } from "@/styles/global";
 
@@ -19,8 +19,261 @@ import { DOG_BANDS, advertisedPriceText, pesosText, type CatalogAddOn, type Cata
 type Editing = { kind: "service"; item: CatalogService } | { kind: "addOn"; item: CatalogAddOn } | null;
 type Pending = { next: ProviderCatalog; editing: Editing; expectedVersion: number };
 const offeredAddOnNames = new Set(["Medication care", "Premium add-ons", "Meet & Greet"]);
+const SERVICE_CATALOG_MANAGEMENT_VISIBLE = false;
 
 export function ServicesScreen() {
+  return SERVICE_CATALOG_MANAGEMENT_VISIBLE ? <ServicesManagementScreen /> : <CurrentProfileServicesScreen />;
+}
+
+function ProfilePriceSummary({ price, label = "Starting price" }: { price?: number; label?: string }) {
+  return typeof price === "number" ? <>
+    <Text style={styles.price}>{label}: {formatPeso(price)}</Text>
+  </> : <Text style={styles.caution}>Price incomplete</Text>;
+}
+
+function cloneProfilePricing(pricing: AdditionalPricingOptions): AdditionalPricingOptions {
+  return {
+    ...pricing,
+    sizeRates: { ...pricing.sizeRates },
+    ...(pricing.additionalDogRates ? { additionalDogRates: { ...pricing.additionalDogRates } } : {}),
+    overtimeRates: pricing.overtimeRates.map((rate) => ({ ...rate })),
+  };
+}
+
+function CurrentProfileServicesScreen() {
+  const { providerClassification } = useRole();
+  const { sitter: profile, saveSitter } = useProfiles();
+  const [editing, setEditing] = useState<
+    | { kind: "service"; index: number; description: string; price: string; pricing?: AdditionalPricingOptions }
+    | { kind: "addOn"; name: string; price: string; description: string }
+    | null
+  >(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const profileServices: { name: string; description: string; price?: number; unit?: string; additionalPricing?: AdditionalPricingOptions }[] =
+    providerClassification === "independent" ? profile?.listing?.services ?? []
+      : providerClassification === "organization" ? profile?.listing?.services ??
+        (profile && "services" in profile && Array.isArray(profile.services)
+          ? profile.services as { name: string; description: string }[] : []) : [];
+  const profileAddOns = profile?.listing?.addOns ?? [];
+
+  function editService(index: number, service: (typeof profileServices)[number]) {
+    setSaveError("");
+    setEditing({ kind: "service", index, description: service.description,
+      price: service.price == null ? "" : String(service.price),
+      ...(service.additionalPricing ? { pricing: cloneProfilePricing(service.additionalPricing) } : {}) });
+  }
+
+  function editAddOn(addOn: (typeof profileAddOns)[number]) {
+    setSaveError("");
+    setEditing({ kind: "addOn", name: addOn.name, price: String(addOn.price), description: addOn.description ?? "" });
+  }
+
+  function validatePrice(price: string) {
+    const amount = Number(price);
+    return Number.isInteger(amount) && amount >= 1 && amount <= 100000 ? amount : null;
+  }
+
+  async function saveService(index: number) {
+    if (!profile?.listing || editing?.kind !== "service" || editing.index !== index || saving) return;
+    const amount = validatePrice(editing.price);
+    if (amount === null) { setSaveError("Enter a whole-peso price from ₱1 to ₱100,000."); return; }
+    if (editing.description.trim().length > 120) { setSaveError("Keep the description under 120 characters."); return; }
+    const sizeRatesValid = !editing.pricing || PET_SIZE_LABELS.every((label) => Number.isInteger(editing.pricing?.sizeRates[label]) &&
+      editing.pricing!.sizeRates[label] >= 1 && editing.pricing!.sizeRates[label] <= 100000);
+    const overtimeValid = !editing.pricing || editing.pricing.overtimeRates.every((rate) => Number.isInteger(rate.amount) &&
+      rate.amount >= 1 && rate.amount <= 100000);
+    if (!sizeRatesValid || !overtimeValid) { setSaveError("Enter whole-peso size and overtime rates from ₱1 to ₱100,000."); return; }
+    const listing = profile.listing;
+    setSaving(true); setSaveError("");
+    try {
+      await saveSitter({ ...profile, listing: { ...listing, services: listing.services.map((service, serviceIndex) =>
+        serviceIndex === index ? { ...service, description: editing.description.trim(), price: amount,
+          ...(editing.pricing ? { additionalPricing: { ...editing.pricing,
+            sizeRates: { ...editing.pricing.sizeRates, Small: amount } } } : {}) } : service) } });
+      setEditing(null);
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Service could not be saved.");
+    } finally { setSaving(false); }
+  }
+
+  async function saveAddOn(name: string) {
+    if (!profile?.listing || editing?.kind !== "addOn" || editing.name !== name || saving) return;
+    const amount = validatePrice(editing.price);
+    if (amount === null) { setSaveError("Enter a whole-peso price from ₱1 to ₱100,000."); return; }
+    if (editing.description.trim().length > 120) { setSaveError("Keep the description under 120 characters."); return; }
+    const description = editing.description.trim();
+    const listing = profile.listing;
+    setSaving(true); setSaveError("");
+    try {
+      await saveSitter({ ...profile, listing: { ...listing, addOns: (listing.addOns ?? []).map((addOn) =>
+        addOn.name === name ? { ...addOn, price: amount, description: description || undefined } : addOn) } });
+      setEditing(null);
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Add-on could not be saved.");
+    } finally { setSaving(false); }
+  }
+
+  return <Screen bottomNavigation><View style={styles.content}>
+    <Text style={styles.eyebrow}>PET SITTER WORKSPACE</Text>
+    <Text style={styles.title}>Services & pricing</Text>
+    <Text style={styles.help}>Your current profile services and add-ons.</Text>
+    {profileServices.length ? <>
+      <View style={styles.catalogHeading}>
+        <Text style={styles.heading}>Current profile services</Text>
+        <Text style={styles.priceDetail}>{profileServices.length} {profileServices.length === 1 ? "service" : "services"}</Text>
+      </View>
+      {profileServices.map((service, index) => {
+        const isEditing = editing?.kind === "service" && editing.index === index;
+        return <View key={`${service.name}:${index}`} style={styles.card}>
+          <View style={styles.between}>
+            <Text style={styles.cardTitle}>{service.name}</Text>
+            {!isEditing ? <Pressable accessibilityRole="button" disabled={editing !== null || saving || !profile?.listing?.services[index]}
+              onPress={() => editService(index, service)}><Text style={[styles.link, (editing !== null || saving) && styles.disabledLink]}>Edit</Text></Pressable> : null}
+          </View>
+          {isEditing && editing.kind === "service" ? <>
+            <Text style={styles.label}>Description</Text>
+            <TextInput
+              accessibilityLabel={`${service.name} description`}
+              value={editing.description}
+              onChangeText={(description) => setEditing((current) => current?.kind === "service" && current.index === index
+                ? { ...current, description } : current)}
+              maxLength={120}
+              multiline
+              placeholder="Service description"
+              placeholderTextColor={colors.textMuted}
+              style={[styles.input, styles.multiline]}
+            />
+            <Text style={styles.label}>Starting price (₱)</Text>
+            <TextInput
+              accessibilityLabel={`${service.name} price`}
+              value={editing.price}
+              onChangeText={(price) => setEditing((current) => current?.kind === "service" && current.index === index
+                ? { ...current, price: price.replace(/\D/g, "").slice(0, 6),
+                  ...(current.pricing ? { pricing: { ...current.pricing,
+                    sizeRates: { ...current.pricing.sizeRates, Small: Number(price.replace(/\D/g, "").slice(0, 6)) } } } : {}) } : current)}
+              keyboardType="number-pad"
+              placeholder="Enter price"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+            {editing.pricing ? <>
+              <View style={styles.pricingGroup}>
+                <Text style={styles.pricingHeading}>Breed size rates</Text>
+                <Text style={styles.priceDetail}>Small matches the starting price: ₱{editing.price || "0"}.</Text>
+                {PET_SIZE_LABELS.filter((label) => label !== "Small").map((label) =>
+                  <View key={label} style={styles.rateField}>
+                    <Text style={styles.label}>{label} (₱)</Text>
+                    <TextInput
+                      accessibilityLabel={`${service.name} ${label} size rate`}
+                      value={String(editing.pricing!.sizeRates[label])}
+                      onChangeText={(text) => setEditing((current) => current?.kind === "service" && current.index === index && current.pricing
+                        ? { ...current, pricing: { ...current.pricing, sizeRates: { ...current.pricing.sizeRates,
+                          [label]: Number(text.replace(/\D/g, "").slice(0, 6)) } } } : current)}
+                      keyboardType="number-pad"
+                      placeholder="Enter rate"
+                      placeholderTextColor={colors.textMuted}
+                      style={styles.input}
+                    />
+                  </View>)}
+              </View>
+              <View style={styles.pricingGroup}>
+                <Text style={styles.pricingHeading}>Overtime charges</Text>
+                {editing.pricing.overtimeRates.length ? editing.pricing.overtimeRates.map((rate, rateIndex) =>
+                  <View key={`${rate.label}:${rateIndex}`} style={styles.rateField}>
+                    <Text style={styles.label}>{rate.label} (₱ per {rate.unit})</Text>
+                    <TextInput
+                      accessibilityLabel={`${service.name} ${rate.label} overtime charge`}
+                      value={String(rate.amount)}
+                      onChangeText={(text) => setEditing((current) => current?.kind === "service" && current.index === index && current.pricing
+                        ? { ...current, pricing: { ...current.pricing, overtimeRates: current.pricing.overtimeRates.map((item, itemIndex) =>
+                          itemIndex === rateIndex ? { ...item, amount: Number(text.replace(/\D/g, "").slice(0, 6)) } : item) } } : current)}
+                      keyboardType="number-pad"
+                      placeholder="Enter charge"
+                      placeholderTextColor={colors.textMuted}
+                      style={styles.input}
+                    />
+                  </View>) : <Text style={styles.priceDetail}>No overtime charges configured.</Text>}
+              </View>
+            </> : <Text style={styles.priceDetail}>No breed-size rates or overtime charges are configured for this service.</Text>}
+            {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
+            <PrimaryButton label="Save service" onPress={() => { void saveService(index); }} busy={saving} />
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => { setEditing(null); setSaveError(""); }}>
+              <Text style={styles.link}>Cancel</Text>
+            </Pressable>
+          </> : <>
+            {service.description ? <Text style={styles.priceDetail}>{service.description}</Text> : null}
+            <ProfilePriceSummary price={service.price} />
+            {service.additionalPricing ? <View style={styles.pricingGroup}>
+              <Text style={styles.pricingHeading}>Breed size rates</Text>
+              {PET_SIZE_LABELS.map((label) => <Text key={label} style={styles.priceDetail}>
+                {label}: {formatPeso(service.additionalPricing!.sizeRates[label])}
+              </Text>)}
+              {service.additionalPricing.overtimeRates.length ? <>
+                <Text style={styles.pricingHeading}>Overtime charges</Text>
+                {service.additionalPricing.overtimeRates.map((rate, rateIndex) => <Text key={`${rate.label}:${rateIndex}`} style={styles.priceDetail}>
+                  {rate.label}: {formatPeso(rate.amount)} per {rate.unit}
+                </Text>)}
+              </> : null}
+            </View> : null}
+          </>}
+        </View>;
+      })}
+    </> : null}
+    {!profileServices.length ? <Text style={styles.priceDetail}>No current profile services.</Text> : null}
+    {profileAddOns.length ? <>
+      <View style={styles.catalogHeading}>
+        <Text style={styles.heading}>Current profile add-ons</Text>
+        <Text style={styles.priceDetail}>{profileAddOns.length} {profileAddOns.length === 1 ? "add-on" : "add-ons"}</Text>
+      </View>
+      {profileAddOns.map((addOn) => {
+        const isEditing = editing?.kind === "addOn" && editing.name === addOn.name;
+        return <View key={addOn.name} style={styles.card}>
+          <View style={styles.between}>
+            <Text style={styles.cardTitle}>{addOn.name}</Text>
+            {!isEditing ? <Pressable accessibilityRole="button" disabled={editing !== null || saving || !profile?.listing}
+              onPress={() => editAddOn(addOn)}><Text style={[styles.link, (editing !== null || saving) && styles.disabledLink]}>Edit</Text></Pressable> : null}
+          </View>
+          {isEditing && editing.kind === "addOn" ? <>
+            <Text style={styles.label}>Description (optional)</Text>
+            <TextInput
+              accessibilityLabel={`${addOn.name} description`}
+              value={editing.description}
+              onChangeText={(description) => setEditing((current) => current?.kind === "addOn" && current.name === addOn.name
+                ? { ...current, description } : current)}
+              maxLength={120}
+              multiline
+              placeholder="Add details about this add-on"
+              placeholderTextColor={colors.textMuted}
+              style={[styles.input, styles.multiline]}
+            />
+            <Text style={styles.label}>Price (₱)</Text>
+            <TextInput
+              accessibilityLabel={`${addOn.name} price`}
+              value={editing.price}
+              onChangeText={(price) => setEditing((current) => current?.kind === "addOn" && current.name === addOn.name
+                ? { ...current, price: price.replace(/\D/g, "").slice(0, 6) } : current)}
+              keyboardType="number-pad"
+              placeholder="Enter price"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+            {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
+            <PrimaryButton label="Save add-on" onPress={() => { void saveAddOn(addOn.name); }} busy={saving} />
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => { setEditing(null); setSaveError(""); }}>
+              <Text style={styles.link}>Cancel</Text>
+            </Pressable>
+          </> : <>
+            {addOn.description ? <Text style={styles.priceDetail}>{addOn.description}</Text> : null}
+            <ProfilePriceSummary price={addOn.price} label="Fixed price" />
+          </>}
+        </View>;
+      })}
+    </> : <Text style={styles.priceDetail}>No current profile add-ons.</Text>}
+  </View></Screen>;
+}
+
+function ServicesManagementScreen() {
   const { accountId, providerClassification } = useRole();
   const { sitter: profile } = useProfiles();
   const existingServices: { name: string; description: string; price?: number; unit?: string }[] =
@@ -309,13 +562,26 @@ const styles = StyleSheet.create({
   content: { gap: spacing.lg }, eyebrow: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 12 },
   title: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 28 },
   heading: { color: colors.text, fontFamily: fontFamily.extrabold, fontSize: 19 },
+  catalogHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   cardTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 16, flex: 1 },
   help: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21 },
+  label: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  input: { minHeight: 48, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.input,
+    backgroundColor: colors.background, color: colors.text, paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm, fontFamily: fontFamily.regular, fontSize: 14 },
+  multiline: { minHeight: 88, textAlignVertical: "top" },
+  price: { color: colors.primary, fontFamily: fontFamily.extrabold, fontSize: 17 },
+  priceDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
+  caution: { color: colors.warning, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 19 },
+  pricingGroup: { gap: spacing.xs, paddingTop: spacing.xs },
+  pricingHeading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  rateField: { gap: spacing.xs },
   catalogMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   version: { color: colors.textMuted, fontFamily: fontFamily.semibold, fontSize: 12 },
   directPricing: { color: colors.success, backgroundColor: colors.successSoft, borderRadius: radius.pill,
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs, fontFamily: fontFamily.bold, fontSize: 12 },
   link: { color: colors.primary, fontFamily: fontFamily.bold, fontSize: 14, paddingVertical: spacing.xs },
+  disabledLink: { opacity: 0.5 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md },
   pricingOptionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     gap: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },

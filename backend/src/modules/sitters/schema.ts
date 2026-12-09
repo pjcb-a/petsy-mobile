@@ -103,6 +103,7 @@ const service = z.object({
 const sitterAddOn = z.object({
   name: z.enum(["Medication care", "Premium add-ons", "Meet & Greet"]),
   price: z.number().int().min(1).max(100000),
+  description: z.string().trim().max(120).optional(),
 });
 
 const listing = z.object({

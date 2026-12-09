@@ -423,7 +423,10 @@ export function isSitterListing(value: unknown): value is SitterListing {
       typeof (addOn as Record<string, unknown>).name === "string" &&
       ["Medication care", "Premium add-ons", "Meet & Greet"].includes((addOn as Record<string, unknown>).name as string) &&
       Number.isInteger((addOn as Record<string, unknown>).price) && Number((addOn as Record<string, unknown>).price) > 0 &&
-      Number((addOn as Record<string, unknown>).price) <= 100000) ||
+      Number((addOn as Record<string, unknown>).price) <= 100000 &&
+      ((addOn as Record<string, unknown>).description === undefined ||
+        (typeof (addOn as Record<string, unknown>).description === "string" &&
+          ((addOn as Record<string, unknown>).description as string).length <= 120))) ||
     new Set((item.addOns as { name: string }[]).map((addOn) => addOn.name)).size !== (item.addOns as unknown[]).length)) return false;
   if (
     !Array.isArray(item.petTypes) ||

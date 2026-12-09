@@ -117,7 +117,7 @@ These criteria are verification targets. A staged migration is not a deployed fe
 ### Pet Nanny manual payment information amendment (2026-12-08)
 
 - [x] The existing Pet Nanny - Bicol organization profile stores the supplied BDO, GCash, deposit, and first Meet & Greet day balance instructions; migration 0037 targets that profile and preserves operational/public status.
-- [x] The owner booking status and receipt surfaces request payment information only after the latest quote is approved; the copy actions copy the account and phone numbers.
+- [x] The owner booking status and receipt surfaces request payment information only after the latest quote is approved; the status page opens a pop-up immediately after explicit owner approval and retains the inline details. Copy actions copy the account and phone numbers.
 - [x] Public sitter responses omit payment details; the booking endpoint scopes disclosure to the booking owner and approved latest quote. Payments and proof review remain outside Petsy.
 - [ ] Apply migration 0037 after migrations 0001–0036 and verify the exact profile match, API authorization, latest-quote gating, and device copy behavior on staging. Pet Nanny booking requests remain gated by other open O-01–O-04/O-08 decisions.
 
@@ -190,3 +190,9 @@ These criteria are verification targets. A staged migration is not a deployed fe
 - [x] Public Pet Business Owner registration, legacy business profile writes, and customer inquiry/inbox actions are disabled. Public business profiles and existing customer reviews remain available; legacy account records are retained.
 - [ ] Apply migration `0029` after `0028`; verify profile import, image access, Admin creation/visibility, public discovery/reviews, and inquiry denial against a migrated staging backend.
 - [ ] Verify Admin creation and visibility states, public read-only business details, and retained review flow on Android, iOS, and web with real accounts.
+
+## Shared quotation charges and discounts — RULE-19
+
+- [x] Sitter quotation editing supports charges and a discount in the same quote, lists charges before the discount, and supports flat or percentage discounts.
+- [x] Percentage discounts use the pre-discount charge subtotal, are rounded to the nearest centavo, and are validated by the server; owners see the rate and final discount amount on quote review and accepted receipts.
+- [ ] Verify revised quotations, discount review, approval, and accepted receipts on Android, iOS, and web against a migrated staging backend.

@@ -4,7 +4,7 @@ export const PET_SIZE_LABELS = ["Small", "Medium", "Large", "XL/Giant"] as const
 export type PetSizeLabel = (typeof PET_SIZE_LABELS)[number];
 export type SizePricing = Record<PetSizeLabel, number>;
 export type OvertimePricing = { label: string; amount: number; unit: "minute" | "hour" };
-export type SitterAddOn = { name: string; price: number };
+export type SitterAddOn = { name: string; price: number; description?: string };
 export type AdditionalPricingOptions = {
   sizeRates: SizePricing;
   additionalDogRates?: SizePricing;

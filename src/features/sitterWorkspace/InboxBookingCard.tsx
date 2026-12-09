@@ -8,7 +8,7 @@ import { formatBookingDates } from "@/features/bookings/bookingDates";
 import { BookingPriceBreakdown } from "@/features/bookings/BookingPriceBreakdown";
 import { bookingPriceSummary } from "@/features/bookings/bookingPricing";
 import { BookingStatusBadge } from "@/features/bookings/BookingStatusBadge";
-import { useBookings, type Booking, type BookingQuote } from "@/features/bookings/BookingStore";
+import { bookingQuoteLineLabel, useBookings, type Booking, type BookingQuote } from "@/features/bookings/BookingStore";
 import { bookingScheduleLines } from "@/features/bookings/bookingTime";
 import { petAgeRange } from "@/features/profiles/petAge";
 import { formatPeso } from "@/features/sitters/model";
@@ -143,7 +143,7 @@ export function InboxBookingCard({ booking, busy, responseError, onRespond }: {
               {bookingScheduleLines({ ...quote.schedule, overnightStay: booking.overnightStay,
                 serviceDurationMinutes: quote.schedule.durationMinutes }).map((line, index) => <Text key={index} style={styles.detail}>{line}</Text>)}
               {quote.lineItems.map((line, index) => <Text key={index} style={styles.detail}>
-                {line.label} · {line.kind === "discount" ? "−" : ""}{formatPeso(line.amountCentavos / 100)}
+                {bookingQuoteLineLabel(line)} · {line.kind === "discount" ? "−" : ""}{formatPeso(line.amountCentavos / 100)}
               </Text>)}
               {quote.explanation ? <Text style={styles.detail}>{quote.explanation}</Text> : null}
             </> : <Text style={styles.detail}>{formatBookingDates(quote.schedule.dates, booking.overnightStay)}</Text>}

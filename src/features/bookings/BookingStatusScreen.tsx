@@ -27,7 +27,7 @@ import { formatBookingDates } from "./bookingDates";
 import { formatBookingPets } from "./bookingPets";
 import { BookingStatusBadge } from "./BookingStatusBadge";
 import { BookingSchedulePicker, bookingScheduleError } from "./BookingSchedulePicker";
-import { isBookingOwner, useBookings, type BookingQuote, type BookingSchedule } from "./BookingStore";
+import { bookingQuoteLineLabel, isBookingOwner, useBookings, type BookingQuote, type BookingSchedule } from "./BookingStore";
 
 export function BookingStatusScreen({
   bookingId,
@@ -47,6 +47,7 @@ export function BookingStatusScreen({
   const [quoteRetry, setQuoteRetry] = useState(0);
   const [quoteLoadError, setQuoteLoadError] = useState(false);
   const [quoteActionBusy, setQuoteActionBusy] = useState(false);
+  const [showPaymentPopupAfterApproval, setShowPaymentPopupAfterApproval] = useState(false);
   const quoteActionRef = useRef(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<{ quoteId: string; schedule: BookingSchedule; note: string } | null>(null);
@@ -77,6 +78,7 @@ export function BookingStatusScreen({
     setQuoteError(null);
     try {
       await respondToBookingQuote(booking.id, latestQuote.id, action, draft?.note, draft?.schedule);
+      setShowPaymentPopupAfterApproval(action === "approved");
       setSuggestion(null);
       const updated = await getBookingQuotes(booking.id);
       setQuotes(updated);
@@ -180,7 +182,7 @@ export function BookingStatusScreen({
           serviceDurationMinutes: latestQuote.schedule.durationMinutes }).map((line, index) =>
           <Text key={index} style={styles.detail}>{line}</Text>)}
         {latestQuote.lineItems.map((line, index) => <Row key={`${latestQuote.id}-${index}`}
-          label={`${line.label}${line.explanation ? ` · ${line.explanation}` : ""}`}
+          label={`${bookingQuoteLineLabel(line)}${line.explanation ? ` · ${line.explanation}` : ""}`}
           value={`${line.kind === "discount" ? "−" : ""}${formatPeso(line.amountCentavos / 100)}`} />)}
         {latestQuote.explanation ? <Text style={styles.detail}>{latestQuote.explanation}</Text> : null}
         <Row label="Final quotation" value={formatPeso(latestQuote.totalCentavos / 100)} />
@@ -219,7 +221,9 @@ export function BookingStatusScreen({
           </Pressable> : null}
         </View>}
       </View> : null}
-      <BookingPaymentDetails bookingId={booking.id} status={booking.status} isOwner={isOwner} revision={booking.revision} />
+      <BookingPaymentDetails bookingId={booking.id} status={booking.status} isOwner={isOwner} revision={booking.revision}
+        quoteId={latestQuote?.id} showPopupAfterApproval={showPaymentPopupAfterApproval}
+        onPopupDismiss={() => setShowPaymentPopupAfterApproval(false)} />
       <View style={styles.card}>
         <Row label="Service" value={booking.serviceName} />
         {booking.servicePrice !== undefined && booking.serviceUnit ? <Row
