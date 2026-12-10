@@ -1,6 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import {
   ActivityIndicator,
   Image,
@@ -25,6 +28,7 @@ import {
   formatTimeRange,
   formatTimeSlot,
   formatClock,
+  isValidTimeSlot,
   minuteOf,
   type TimeRange,
 } from "@/features/availability/timeSlots";
@@ -88,6 +92,30 @@ function timesInWindow(window: { start: string; end: string }): string[] {
     times.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
   if (times.at(-1) !== window.end) times.push(window.end);
   return times;
+}
+
+function timeFromMinute(value: number): string {
+  const minute = Math.min(1410, Math.max(0, Math.round(value / 30) * 30));
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+function clockTimeFromMinute(value: number): string {
+  const minute = Math.min(1439, Math.max(0, Math.round(value)));
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+function nearestAvailableTime(times: string[], preferredMinute: number): string {
+  return times.reduce<string | null>((best, time) =>
+    best === null || Math.abs(minuteOf(time) - preferredMinute) < Math.abs(minuteOf(best) - preferredMinute)
+      ? time : best, null) ?? "";
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes >= 60 && minutes % 30 === 0) {
+    const hours = minutes / 60;
+    return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  }
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 
 type Field =
@@ -194,8 +222,12 @@ function validate(
     }
   }
   if (input.dates.length && (input.timePreferences
-    ? input.dates.some((date) => !availableTimesByDate[date]?.includes(input.timePreferences![date]))
-    : !availableTimes.includes(input.timePreference)))
+    ? input.dates.some((date) => sitter.providerClassification === "organization"
+      ? !isValidTimeSlot(input.timePreferences?.[date] ?? "")
+      : !availableTimesByDate[date]?.includes(input.timePreferences![date]))
+    : sitter.providerClassification === "organization"
+      ? !isValidTimeSlot(input.timePreference)
+      : !availableTimes.includes(input.timePreference)))
     errors.timePreference = sitter.providerClassification === "organization"
       ? "Choose a preferred time for each requested date."
       : "Choose an available time for every selected care date.";
@@ -240,6 +272,131 @@ function TimeSelector({ label, times, selected, open, onToggle, onSelect,
       </Pressable>)}
     </ScrollView> : null}
   </>;
+}
+
+function PreferredTimeSlider({ label, selected, times, onSelect }: {
+  label: string;
+  selected: string;
+  times?: string[];
+  onSelect: (time: string) => void;
+}) {
+  const currentTime = selected || "07:00";
+  const [previewTime, setPreviewTime] = useState(currentTime);
+  const progress = useSharedValue(minuteOf(currentTime) / 1439);
+  const trackWidth = useSharedValue(0);
+  const lastPreviewMinute = useSharedValue(minuteOf(currentTime));
+  const timesKey = times?.join(",") ?? "";
+  const hasTimeConstraints = times !== undefined;
+  const availableTimes = useMemo(() => timesKey ? timesKey.split(",") : [], [timesKey]);
+  const availableMinutes = useMemo(() => availableTimes.map(minuteOf), [availableTimes]);
+
+  useEffect(() => {
+    // Reanimated shared values intentionally synchronize the thumb with external selections.
+    progress.value = withTiming(minuteOf(currentTime) / 1439, { duration: 120 });
+    lastPreviewMinute.value = minuteOf(currentTime);
+    // Sync the live readout when the selected date or service changes externally.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPreviewTime(currentTime);
+  }, [currentTime, lastPreviewMinute, progress]);
+
+  const updatePreview = useCallback((minute: number) => setPreviewTime(clockTimeFromMinute(minute)), []);
+
+  const commitMinute = useCallback((minute: number) => {
+    const snapped = timeFromMinute(minute);
+    const selectedTime = hasTimeConstraints ? nearestAvailableTime(availableTimes, minuteOf(snapped)) : snapped;
+    if (!selectedTime) return;
+    // Animate the thumb to the committed half-hour after the UI-thread drag completes.
+    // eslint-disable-next-line react-hooks/immutability
+    progress.value = withTiming(minuteOf(selectedTime) / 1439, { duration: 120 });
+    // Reanimated worklet threshold state is intentionally shared across render cycles.
+    // eslint-disable-next-line react-hooks/immutability
+    lastPreviewMinute.value = minuteOf(selectedTime);
+    setPreviewTime(selectedTime);
+    onSelect(selectedTime);
+  }, [availableTimes, hasTimeConstraints, lastPreviewMinute, onSelect, progress]);
+
+  const panGesture = useMemo(() => Gesture.Pan()
+    .enabled(!hasTimeConstraints || availableMinutes.length > 0)
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-10, 10])
+    .onUpdate((event) => {
+      "worklet";
+      const usableWidth = Math.max(trackWidth.value - 20, 1);
+      // Reanimated shared values keep thumb animation off the React render path.
+      // eslint-disable-next-line react-hooks/immutability
+      progress.value = Math.min(1, Math.max(0, (event.x - 10) / usableWidth));
+      const snapped = Math.min(1410, Math.max(0, Math.round((progress.value * 1439) / 30) * 30));
+      let nearest = snapped;
+      if (hasTimeConstraints && availableMinutes.length > 0) {
+        nearest = availableMinutes[0];
+        for (let index = 1; index < availableMinutes.length; index += 1) {
+          if (Math.abs(availableMinutes[index] - snapped) < Math.abs(nearest - snapped)) nearest = availableMinutes[index];
+        }
+      }
+      if (nearest !== lastPreviewMinute.value) {
+        // Reanimated worklet threshold state avoids per-frame React updates.
+        // eslint-disable-next-line react-hooks/immutability
+        lastPreviewMinute.value = nearest;
+        scheduleOnRN(updatePreview, nearest);
+      }
+    })
+    .onEnd(() => {
+      "worklet";
+      const snapped = Math.min(1410, Math.max(0, Math.round((progress.value * 1439) / 30) * 30));
+      let nearest = snapped;
+      if (hasTimeConstraints && availableMinutes.length > 0) {
+        nearest = availableMinutes[0];
+        for (let index = 1; index < availableMinutes.length; index += 1) {
+          if (Math.abs(availableMinutes[index] - snapped) < Math.abs(nearest - snapped)) nearest = availableMinutes[index];
+        }
+      }
+      scheduleOnRN(commitMinute, nearest);
+    }),
+  [availableMinutes, commitMinute, hasTimeConstraints, lastPreviewMinute, progress, trackWidth, updatePreview]);
+  const tapGesture = useMemo(() => Gesture.Tap()
+    .enabled(!hasTimeConstraints || availableMinutes.length > 0)
+    .onEnd((event) => {
+      "worklet";
+      const usableWidth = Math.max(trackWidth.value - 20, 1);
+      const rawProgress = Math.min(1, Math.max(0, (event.x - 10) / usableWidth));
+      const snapped = Math.min(1410, Math.max(0, Math.round((rawProgress * 1439) / 30) * 30));
+      let nearest = snapped;
+      if (hasTimeConstraints && availableMinutes.length > 0) {
+        nearest = availableMinutes[0];
+        for (let index = 1; index < availableMinutes.length; index += 1) {
+          if (Math.abs(availableMinutes[index] - snapped) < Math.abs(nearest - snapped)) nearest = availableMinutes[index];
+        }
+      }
+      scheduleOnRN(commitMinute, nearest);
+    }), [availableMinutes, commitMinute, hasTimeConstraints, trackWidth]);
+  const sliderGesture = useMemo(() => Gesture.Race(panGesture, tapGesture), [panGesture, tapGesture]);
+  const activeTrackStyle = useAnimatedStyle(() => ({
+    width: Math.max(0, (trackWidth.value - 20) * progress.value),
+  }));
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(0, (trackWidth.value - 20) * progress.value) }],
+  }));
+
+  return <View style={styles.timeSlider}>
+    <View style={styles.timeSliderHeading}>
+      <Text style={[styles.label, styles.timeSliderTitle]}>{label}</Text>
+      <Text style={styles.timeSliderValue}>{formatClock(previewTime)}</Text>
+    </View>
+    <GestureDetector gesture={sliderGesture}>
+      <Animated.View collapsable={false} accessibilityRole="adjustable"
+        accessibilityLabel={label} accessibilityValue={{ min: 0, max: 1439, now: minuteOf(previewTime), text: formatClock(previewTime) }}
+        onLayout={(event) => {
+          // Layout measurements stay in shared state to avoid a render during interaction.
+          // eslint-disable-next-line react-hooks/immutability
+          trackWidth.value = event.nativeEvent.layout.width;
+        }}
+        style={[styles.timeSliderGesture, times?.length === 0 && styles.timeSliderDisabled]}>
+        <View pointerEvents="none" style={styles.timeSliderTrack} />
+        <Animated.View pointerEvents="none" style={[styles.timeSliderActiveTrack, activeTrackStyle]} />
+        <Animated.View pointerEvents="none" style={[styles.timeSliderThumb, thumbStyle]} />
+      </Animated.View>
+    </GestureDetector>
+  </View>;
 }
 
 export function BookingForm({ sitter, initialServiceName, catalogServiceId, catalogService,
@@ -341,7 +498,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   const [firstMonth] = useState(visibleMonth);
   const [monthNavigated, setMonthNavigated] = useState(false);
   const monthCorrected = useRef(false);
-  const [timePreference, setTimePreference] = useState("");
+  const [timePreference, setTimePreference] = useState("07:00");
   const [checkOutTime, setCheckOutTime] = useState("");
   const [timePreferences, setTimePreferences] = useState<Record<string, string>>({});
   const [bulkTime, setBulkTime] = useState("");
@@ -473,7 +630,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         ),
       );
 
-  const selectedTime = availableTimes.includes(timePreference)
+  const selectedTime = organizationRequests ? timePreference : availableTimes.includes(timePreference)
     ? timePreference
     : "";
   const dateTimes = (date: string, slots = serverSlots.slots, records = bookings) =>
@@ -491,14 +648,15 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   }
   const bulkTimes = Object.keys(bulkFrames).sort();
   const selectedForDate = (date: string) => scheduleMode === "same"
-    ? selectedTime : availableTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : "";
+    ? selectedTime : organizationRequests ? timePreferences[date] ?? ""
+    : availableTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : "";
   const scheduleValid = bookingAvailabilityReady && selectedDates.length > 0 && (organizationRequests
     ? (serviceName === "Overnight care"
-      ? organizationTimes.includes(timePreference) && organizationTimes.includes(checkOutTime) &&
+      ? isValidTimeSlot(timePreference) && organizationTimes.includes(checkOutTime) &&
         selectedDates.every((date, index) => index === 0 || followingDate(selectedDates[index - 1]) === date)
       : individualTimes
-        ? selectedDates.every((date) => organizationTimes.includes(timePreferences[date]))
-        : organizationTimes.includes(timePreference))
+        ? selectedDates.every((date) => isValidTimeSlot(timePreferences[date] ?? ""))
+        : isValidTimeSlot(timePreference))
     :
     (serviceName === "Overnight care"
       ? !stayLoading && !stayError && stayOptions.some((option) =>
@@ -508,11 +666,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   useEffect(() => {
     if (!bookingAvailabilityReady || serviceName === "Overnight care") return;
     const timer = setTimeout(() => {
-      setTimePreference((current) => availableTimes.includes(current) ? current : "");
+      setTimePreference((current) => organizationRequests || availableTimes.includes(current)
+        ? current : nearestAvailableTime(availableTimes, minuteOf(current || "07:00")));
       setBulkTime((current) => bulkTimes.includes(current) ? current : "");
       setTimePreferences((current) => {
-        const valid = Object.fromEntries(selectedDates.filter((date) =>
-          dateTimes(date).includes(current[date])).map((date) => [date, current[date]]));
+        const valid = Object.fromEntries(selectedDates.filter((date) => organizationRequests
+          ? isValidTimeSlot(current[date] ?? "") : dateTimes(date).includes(current[date]))
+          .map((date) => [date, current[date]]));
         return JSON.stringify(valid) === JSON.stringify(current) ? current : valid;
       });
     }, 0);
@@ -523,8 +683,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
   useEffect(() => {
     if (organizationRequests || serviceName !== "Overnight care" || stayLoading) return;
     const timer = setTimeout(() => {
-      setTimePreference((current) => stayOptions.some((option) => option.checkIn === current)
-        ? current : "");
+      const checkInTimes = [...new Set(stayOptions.map((option) => option.checkIn))];
+      setTimePreference((current) => checkInTimes.includes(current)
+        ? current : nearestAvailableTime(checkInTimes, minuteOf(current || "07:00")));
       setCheckOutTime((current) => stayOptions.some((option) => option.checkOut === current)
         ? current : "");
     }, 0);
@@ -612,7 +773,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
     const freshTimesByDate = Object.fromEntries(selectedDates.map((date) =>
       [date, organizationRequests ? organizationTimes : serviceName === "Overnight care" ? freshTimes : dateTimes(date, freshSlots, freshBookings)]));
     const chosenTimes = individualTimes && serviceName !== "Overnight care" ? Object.fromEntries(selectedDates.map((date) =>
-      [date, freshTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : ""])) : undefined;
+      [date, organizationRequests ? timePreferences[date] ?? ""
+        : freshTimesByDate[date]?.includes(timePreferences[date]) ? timePreferences[date] : ""])) : undefined;
     const primaryTime = serviceName !== "Overnight care" && (organizationRequests ? individualTimes : scheduleMode === "individual")
       ? chosenTimes?.[selectedDates[0]] ?? timePreferences[selectedDates[0]] ?? ""
       : timePreference;
@@ -950,8 +1112,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           )}
           {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             {formatPeso(displayedService.price)} /{displayedService.unit}
-            {serviceName !== "Overnight care" ? ` · ${isBackendConfigured
-              ? serverSlots.service?.durationMinutes : durationMinutes}-minute appointment` : ""}
           </Text> : null}
           {!catalogEnabled && selectedService?.additionalPricing ? <View style={styles.field}>
             {selectedPets.map((pet, index) => {
@@ -985,6 +1145,9 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           <View style={styles.stepMark}><Text style={styles.stepText}>3</Text></View>
           <Text style={styles.sectionTitle}>Service options</Text>
         </View>
+        {serviceName ? <Text style={styles.helper}>Standard duration: {serviceName === "Overnight care"
+          ? "Overnight stay" : formatDuration(isBackendConfigured
+            ? serverSlots.service?.durationMinutes ?? durationMinutes : durationMinutes)}</Text> : null}
         {!catalogEnabled ? selectedService?.additionalPricing?.overtimeRates.map((rate, index) => {
           const selected = selectedOvertimeRates.includes(index);
           return <Pressable key={`${rate.label}-${index}`} accessibilityRole="switch"
@@ -1193,7 +1356,7 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                 setScheduleMode("same");
                 setTimePreference((current) => timePreferences[dates[0]] || current);
               } else {
-                setTimePreference((current) => serviceName === "Overnight care" ||
+                setTimePreference((current) => organizationRequests || serviceName === "Overnight care" ||
                   nextTimes.includes(current) ? current : "");
               }
               setErrors((current) => ({
@@ -1217,8 +1380,6 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
         ) : null}
         <ErrorText message={errors.dates} prominent />
         <View style={styles.field}>
-          <Text style={styles.label}>{serviceName === "Overnight care"
-            ? "Check-in and check-out" : "Preferred time"}</Text>
           {selectedDates.length === 0 ? (
             <Text style={styles.helper}>
               {organizationRequests ? "Choose care dates, then select your preferred times."
@@ -1229,10 +1390,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
               {serviceName === "Overnight care" ? <>
                 <Text style={styles.helper}>Preferred check-in and check-out times · subject to provider confirmation.</Text>
                 <Text style={styles.helper}>Check-in · {readableDate(selectedDates[0])}</Text>
-                <TimeSelector label="Preferred check-in time" times={organizationTimes}
-                  selected={timePreference} open={openTimeField === "checkin"}
-                  onToggle={() => setOpenTimeField(openTimeField === "checkin" ? null : "checkin")}
-                  onSelect={(time) => { setTimePreference(time); setOpenTimeField(null); clearError("timePreference"); }} format={formatClock} />
+                <PreferredTimeSlider label="Preferred check-in time" selected={timePreference}
+                  onSelect={(time) => { setTimePreference(time); clearError("timePreference"); }} />
                 <Text style={styles.helper}>Check-out · {readableDate(followingDate(selectedDates.at(-1)!))}</Text>
                 <TimeSelector label="Preferred check-out time" times={organizationTimes}
                   selected={checkOutTime} open={openTimeField === "checkout"}
@@ -1249,14 +1408,11 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                 </View> : null}
                 {individualTimes ? selectedDates.map((date) => <View key={date} style={styles.field}>
                   <Text style={styles.label}>{readableDate(date)}</Text>
-                  <TimeSelector label={`Preferred time for ${readableDate(date)}`} times={organizationTimes}
-                    selected={timePreferences[date] ?? ""} open={openTimeField === date}
-                    onToggle={() => setOpenTimeField(openTimeField === date ? null : date)}
-                    onSelect={(time) => { setTimePreferences((current) => ({ ...current, [date]: time })); setOpenTimeField(null); clearError("timePreference"); }} format={formatClock} />
-                </View>) : <TimeSelector label="Preferred time" times={organizationTimes}
-                  selected={timePreference} open={openTimeField === "same"}
-                  onToggle={() => setOpenTimeField(openTimeField === "same" ? null : "same")}
-                  onSelect={(time) => { setTimePreference(time); setOpenTimeField(null); clearError("timePreference"); }} format={formatClock} />}
+                  <PreferredTimeSlider label={`Preferred time for ${readableDate(date)}`}
+                    selected={timePreferences[date] ?? ""}
+                    onSelect={(time) => { setTimePreferences((current) => ({ ...current, [date]: time })); clearError("timePreference"); }} />
+                </View>) : <PreferredTimeSlider label="Preferred time" selected={timePreference}
+                  onSelect={(time) => { setTimePreference(time); clearError("timePreference"); }} />}
               </>}
               <Text style={styles.label}>Scheduling flexibility</Text>
               <View style={styles.modeRow}>{(["specific", "flexible"] as const).map((option) => <Pressable key={option}
@@ -1281,17 +1437,14 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                   No check-in and check-out combination is available for this stay.
                 </Text> : <>
                   <Text style={styles.helper}>Check-in · {readableDate(selectedDates[0])}</Text>
-                  <TimeSelector label="Choose check-in time"
+                  <PreferredTimeSlider label="Preferred check-in time" selected={timePreference}
                     times={[...new Set(stayOptions.map((option) => option.checkIn))]}
-                    selected={timePreference} open={openTimeField === "checkin"}
-                    onToggle={() => setOpenTimeField(openTimeField === "checkin" ? null : "checkin")}
                     onSelect={(time) => {
                       setTimePreference(time);
                       if (!stayOptions.some((option) => option.checkIn === time && option.checkOut === checkOutTime))
                         setCheckOutTime("");
-                      setOpenTimeField(null);
                       clearError("timePreference");
-                    }} format={formatClock} />
+                    }} />
                   <Text style={styles.helper}>Check-out · {readableDate(followingDate(selectedDates.at(-1)!))}</Text>
                   <TimeSelector label="Choose check-out time"
                     times={[...new Set(stayOptions.filter((option) => option.checkIn === timePreference)
@@ -1312,8 +1465,10 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                   accessibilityRole="button" accessibilityState={{ selected: scheduleMode === mode }}
                   onPress={() => {
                     if (mode === "individual" && scheduleMode === "same" && selectedTime)
-                      setTimePreferences((current) => ({ ...Object.fromEntries(selectedDates.map((date) =>
-                        [date, current[date] ?? selectedTime])), ...current }));
+                      setTimePreferences((current) => ({ ...Object.fromEntries(selectedDates.map((date) => [date,
+                        current[date] ?? (organizationRequests ? selectedTime : nearestAvailableTime(
+                          availableTimesByDate[date] ?? [], minuteOf(selectedTime || "07:00"),
+                        ))])), ...current }));
                     if (mode === "same" && scheduleMode === "individual") {
                       const first = timePreferences[selectedDates[0]];
                       setTimePreference(first && selectedDates.every((date) => timePreferences[date] === first) &&
@@ -1349,15 +1504,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                 <View key={date} style={styles.field}>
                   <Text style={styles.label}>{readableDate(date)}</Text>
                   <Text style={styles.helper}>Sitter hours: {availableHours(date)}</Text>
-                  <TimeSelector label={`Preferred time for ${readableDate(date)}`}
-                    times={availableTimesByDate[date] ?? []} selected={selectedForDate(date)}
-                    open={openTimeField === date}
-                    onToggle={() => setOpenTimeField(openTimeField === date ? null : date)}
+                  <PreferredTimeSlider label={`Preferred time for ${readableDate(date)}`}
+                    selected={timePreferences[date] ?? ""}
+                    times={availableTimesByDate[date] ?? []}
                     onSelect={(time) => {
                       setTimePreferences((current) => ({ ...current, [date]: time }));
-                      setOpenTimeField(null);
                       clearError("timePreference");
-                    }} format={(time) => timeLabel(date, time)} />
+                    }} />
                 </View>)}
               </> : <>
                   {selectedDates.length === 1 ? <Text style={styles.helper}>
@@ -1369,16 +1522,13 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
                   </ScrollView>}
                   {selectedDates.length > 1 && availableTimes.length === 0 ? <Text style={styles.helper}>
                     No common timeframe fits every selected date. Choose different times per date.
-                  </Text> : <TimeSelector label="Choose an available time" times={availableTimes}
-                    selected={selectedForDate(selectedDates[0])} open={openTimeField === "same"}
-                    onToggle={() => setOpenTimeField(openTimeField === "same" ? null : "same")}
+                  </Text> : <PreferredTimeSlider label="Preferred time" selected={timePreference} times={availableTimes}
                     onSelect={(time) => {
                       if (scheduleMode === "individual")
                         setTimePreferences((current) => ({ ...current, [selectedDates[0]]: time }));
                       else setTimePreference(time);
-                      setOpenTimeField(null);
                       clearError("timePreference");
-                    }} format={(time) => timeLabel(selectedDates[0], time)} />}
+                    }} />}
                   {selectedDates.length > 1 ? <Text style={styles.helper}>
                     Sitter hours vary by date; the listed time fits every selected date.
                   </Text> : null}
@@ -1401,7 +1551,8 @@ export function BookingForm({ sitter, initialServiceName, catalogServiceId, cata
           <Text style={styles.helper}>Care dates: {selectedDates.length}</Text>
           {serviceName !== "Overnight care" && displayedService ?
             <Text style={styles.helper}>Appointment duration: {isBackendConfigured
-              ? serverSlots.service?.durationMinutes : durationMinutes} minutes</Text> : null}
+              ? formatDuration(serverSlots.service?.durationMinutes ?? durationMinutes)
+              : formatDuration(durationMinutes)}</Text> : null}
           {displayedService && !catalogEnabled && !managedWithoutSelection ? <Text style={styles.helper}>
             Listed rate: {formatPeso(displayedService.price)} /{displayedService.unit}
           </Text> : null}
@@ -1750,6 +1901,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     backgroundColor: colors.surface,
   },
+  timeSlider: { gap: spacing.xs },
+  timeSliderHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  timeSliderTitle: { flex: 1 },
+  timeSliderValue: { color: colors.text, fontFamily: fontFamily.bold, fontSize: fontSize.body },
+  timeSliderGesture: { width: "100%", height: 44, justifyContent: "center" },
+  timeSliderDisabled: { opacity: 0.45 },
+  timeSliderTrack: { position: "absolute", left: 10, right: 10, top: 20, height: 4, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
+  timeSliderActiveTrack: { position: "absolute", left: 10, top: 20, height: 4, borderRadius: radius.pill, backgroundColor: colors.primary },
+  timeSliderThumb: { position: "absolute", left: 0, top: 12, width: 20, height: 20, borderWidth: 2, borderColor: colors.surface, borderRadius: radius.pill, backgroundColor: colors.primary },
   summaryDates: { maxHeight: 180 },
   hoursList: { maxHeight: 120 },
   modeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

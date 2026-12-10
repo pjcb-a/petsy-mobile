@@ -26,12 +26,12 @@ function BookingDetails({ booking, schedule }: { booking: Booking; schedule: str
   return <View style={styles.details}>
     <View style={styles.detailsSection}>
       <Text accessibilityRole="header" style={styles.heading}>Schedule and care</Text>
-      <DetailField label={booking.status === "pending" ? "Owner’s requested dates and times" : "Booking schedule"} value={schedule.join("\n")} />
+      <DetailField label="Service requested" value={booking.serviceName} />
+      <DetailField label={booking.status === "pending" ? "Requested dates and times" : "Booking schedule"} value={schedule.join("\n")} />
       <DetailField label="Flexibility" value={booking.schedulingFlexibility === "flexible" ? "Owner is flexible"
         : booking.schedulingFlexibility === "specific" ? "Owner prefers these times" : undefined} />
       <DetailField label="Scheduling instructions" value={booking.schedulingInstructions} />
       <DetailField label="Care notes" value={booking.careNotes} />
-      {booking.introPreferred ? <DetailField label="Meet-and-greet" value="Requested before care" /> : null}
     </View>
     <View style={styles.detailsSection}>
       <Text accessibilityRole="header" style={styles.heading}>Pets</Text>

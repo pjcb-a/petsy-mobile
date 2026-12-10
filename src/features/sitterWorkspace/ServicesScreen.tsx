@@ -50,6 +50,9 @@ function CurrentProfileServicesScreen() {
   >(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [showBreedSizeRates, setShowBreedSizeRates] = useState(false);
+  const [showAdditionalPetRates, setShowAdditionalPetRates] = useState(false);
+  const [showOvertimeRates, setShowOvertimeRates] = useState(false);
   const profileServices: { name: string; description: string; price?: number; unit?: string; additionalPricing?: AdditionalPricingOptions }[] =
     providerClassification === "independent" ? profile?.listing?.services ?? []
       : providerClassification === "organization" ? profile?.listing?.services ??
@@ -59,6 +62,9 @@ function CurrentProfileServicesScreen() {
 
   function editService(index: number, service: (typeof profileServices)[number]) {
     setSaveError("");
+    setShowBreedSizeRates(false);
+    setShowAdditionalPetRates(false);
+    setShowOvertimeRates(false);
     setEditing({ kind: "service", index, description: service.description,
       price: service.price == null ? "" : String(service.price),
       ...(service.additionalPricing ? { pricing: cloneProfilePricing(service.additionalPricing) } : {}) });
@@ -81,9 +87,17 @@ function CurrentProfileServicesScreen() {
     if (editing.description.trim().length > 120) { setSaveError("Keep the description under 120 characters."); return; }
     const sizeRatesValid = !editing.pricing || PET_SIZE_LABELS.every((label) => Number.isInteger(editing.pricing?.sizeRates[label]) &&
       editing.pricing!.sizeRates[label] >= 1 && editing.pricing!.sizeRates[label] <= 100000);
+    const additionalDogRates = editing.pricing?.additionalDogRates;
+    const additionalDogRatesValid = !additionalDogRates || PET_SIZE_LABELS.every((label) => Number.isInteger(additionalDogRates[label]) &&
+      additionalDogRates[label] >= 1 && additionalDogRates[label] <= 100000);
+    const additionalCatRate = editing.pricing?.additionalCatRate;
+    const additionalCatRateValid = additionalCatRate === undefined || (Number.isInteger(additionalCatRate) &&
+      additionalCatRate >= 1 && additionalCatRate <= 100000);
     const overtimeValid = !editing.pricing || editing.pricing.overtimeRates.every((rate) => Number.isInteger(rate.amount) &&
       rate.amount >= 1 && rate.amount <= 100000);
-    if (!sizeRatesValid || !overtimeValid) { setSaveError("Enter whole-peso size and overtime rates from ₱1 to ₱100,000."); return; }
+    if (!sizeRatesValid || !additionalDogRatesValid || !additionalCatRateValid || !overtimeValid) {
+      setSaveError("Enter whole-peso pricing rates from ₱1 to ₱100,000."); return;
+    }
     const listing = profile.listing;
     setSaving(true); setSaveError("");
     try {
@@ -159,7 +173,12 @@ function CurrentProfileServicesScreen() {
             />
             {editing.pricing ? <>
               <View style={styles.pricingGroup}>
-                <Text style={styles.pricingHeading}>Breed size rates</Text>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showBreedSizeRates }}
+                  onPress={() => setShowBreedSizeRates((current) => !current)} style={styles.pricingCategoryToggle}>
+                  <Text style={styles.label}>Breed size rates</Text>
+                  <Ionicons name={showBreedSizeRates ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+                </Pressable>
+                {showBreedSizeRates ? <>
                 <Text style={styles.priceDetail}>Small matches the starting price: ₱{editing.price || "0"}.</Text>
                 {PET_SIZE_LABELS.filter((label) => label !== "Small").map((label) =>
                   <View key={label} style={styles.rateField}>
@@ -176,9 +195,58 @@ function CurrentProfileServicesScreen() {
                       style={styles.input}
                     />
                   </View>)}
+                </> : null}
               </View>
               <View style={styles.pricingGroup}>
-                <Text style={styles.pricingHeading}>Overtime charges</Text>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAdditionalPetRates }}
+                  onPress={() => setShowAdditionalPetRates((current) => !current)} style={styles.pricingCategoryToggle}>
+                  <Text style={styles.label}>Additional pet rates</Text>
+                  <Ionicons name={showAdditionalPetRates ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+                </Pressable>
+                {showAdditionalPetRates ? <>
+                {editing.pricing.additionalDogRates ? <>
+                  <Text style={styles.priceDetail}>Additional dog price by size (₱)</Text>
+                  {PET_SIZE_LABELS.map((label) =>
+                    <View key={`additional-dog-${label}`} style={styles.rateField}>
+                      <Text style={styles.label}>{label} (₱)</Text>
+                      <TextInput
+                        accessibilityLabel={`${service.name} additional dog ${label} rate`}
+                        value={String(editing.pricing!.additionalDogRates?.[label] ?? "")}
+                        onChangeText={(text) => setEditing((current) => current?.kind === "service" && current.index === index && current.pricing?.additionalDogRates
+                          ? { ...current, pricing: { ...current.pricing, additionalDogRates: { ...current.pricing.additionalDogRates,
+                            [label]: Number(text.replace(/\D/g, "").slice(0, 6)) } } } : current)}
+                        keyboardType="number-pad"
+                        placeholder="Enter rate"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.input}
+                      />
+                    </View>)}
+                </> : null}
+                {service.name === "Drop-in visits" || service.name === "Overnight-Pet Sitting" ? <View style={styles.rateField}>
+                  <Text style={styles.label}>Additional cat price (₱)</Text>
+                  <TextInput
+                    accessibilityLabel={`${service.name} additional cat price`}
+                    value={String(editing.pricing.additionalCatRate ?? "")}
+                    onChangeText={(text) => setEditing((current) => current?.kind === "service" && current.index === index && current.pricing
+                      ? { ...current, pricing: { ...current.pricing,
+                        additionalCatRate: Number(text.replace(/\D/g, "").slice(0, 6)) } } : current)}
+                    keyboardType="number-pad"
+                    placeholder="Enter rate"
+                    placeholderTextColor={colors.textMuted}
+                    style={styles.input}
+                  />
+                </View> : null}
+                {!editing.pricing.additionalDogRates && service.name !== "Drop-in visits" && service.name !== "Overnight-Pet Sitting"
+                  ? <Text style={styles.priceDetail}>No additional pet rates configured for this service.</Text> : null}
+                </> : null}
+              </View>
+              <View style={styles.pricingGroup}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showOvertimeRates }}
+                  onPress={() => setShowOvertimeRates((current) => !current)} style={styles.pricingCategoryToggle}>
+                  <Text style={styles.label}>Overtime charges</Text>
+                  <Ionicons name={showOvertimeRates ? "chevron-up" : "chevron-down"} size={17} color={colors.primary} />
+                </Pressable>
+                {showOvertimeRates ? <>
                 {editing.pricing.overtimeRates.length ? editing.pricing.overtimeRates.map((rate, rateIndex) =>
                   <View key={`${rate.label}:${rateIndex}`} style={styles.rateField}>
                     <Text style={styles.label}>{rate.label} (₱ per {rate.unit})</Text>
@@ -194,6 +262,7 @@ function CurrentProfileServicesScreen() {
                       style={styles.input}
                     />
                   </View>) : <Text style={styles.priceDetail}>No overtime charges configured.</Text>}
+                </> : null}
               </View>
             </> : <Text style={styles.priceDetail}>No breed-size rates or overtime charges are configured for this service.</Text>}
             {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
@@ -202,20 +271,7 @@ function CurrentProfileServicesScreen() {
               <Text style={styles.link}>Cancel</Text>
             </Pressable>
           </> : <>
-            {service.description ? <Text style={styles.priceDetail}>{service.description}</Text> : null}
             <ProfilePriceSummary price={service.price} />
-            {service.additionalPricing ? <View style={styles.pricingGroup}>
-              <Text style={styles.pricingHeading}>Breed size rates</Text>
-              {PET_SIZE_LABELS.map((label) => <Text key={label} style={styles.priceDetail}>
-                {label}: {formatPeso(service.additionalPricing!.sizeRates[label])}
-              </Text>)}
-              {service.additionalPricing.overtimeRates.length ? <>
-                <Text style={styles.pricingHeading}>Overtime charges</Text>
-                {service.additionalPricing.overtimeRates.map((rate, rateIndex) => <Text key={`${rate.label}:${rateIndex}`} style={styles.priceDetail}>
-                  {rate.label}: {formatPeso(rate.amount)} per {rate.unit}
-                </Text>)}
-              </> : null}
-            </View> : null}
           </>}
         </View>;
       })}
@@ -574,6 +630,8 @@ const styles = StyleSheet.create({
   priceDetail: { color: colors.textMuted, fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 19 },
   caution: { color: colors.warning, fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 19 },
   pricingGroup: { gap: spacing.xs, paddingTop: spacing.xs },
+  pricingCategoryToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
   pricingHeading: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
   rateField: { gap: spacing.xs },
   catalogMeta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
